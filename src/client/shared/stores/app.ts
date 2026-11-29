@@ -25,6 +25,10 @@ import {
   type SessionService,
 } from "~/client/modules/identity/app/services/SessionService";
 import {
+  createKanbanService,
+  type KanbanService,
+} from "~/client/modules/kanban/app/services/KanbanService";
+import {
   createOAuthConsentService,
   type OAuthConsentService,
 } from "~/client/modules/mcp/app/services/OAuthConsentService";
@@ -56,6 +60,7 @@ export type AppServices = SessionService &
   PrefsService &
   PrivacyService &
   NoteService &
+  KanbanService &
   OAuthConsentService &
   TodoService;
 
@@ -67,6 +72,7 @@ export const useApp = create<AppServices>()(
         resetRecording,
         resetChat,
         resetNotes,
+        resetKanban,
         resetTodos,
         resetCashFlow,
         resetMonthlyExpenses,
@@ -75,6 +81,7 @@ export const useApp = create<AppServices>()(
       resetRecording();
       resetChat();
       resetNotes();
+      resetKanban();
       resetTodos();
       resetCashFlow();
       resetMonthlyExpenses();
@@ -89,6 +96,7 @@ export const useApp = create<AppServices>()(
       createChatService(...args),
       createRecordingService(...args),
       createNoteService(...args),
+      createKanbanService(...args),
       createOAuthConsentService(...args),
       createTodoService(...args),
       createArtifactService(...args),

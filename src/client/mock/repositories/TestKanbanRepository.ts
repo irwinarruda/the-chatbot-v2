@@ -1,0 +1,225 @@
+import { DemoNow, mockDb } from "~/client/mock/db";
+import type { KanbanRepository } from "~/client/modules/kanban/app/repositories/KanbanRepository";
+import {
+  applyKanbanCardMove,
+  applyKanbanColumnReorder,
+  getColumnCards,
+} from "~/client/modules/kanban/parsers/KanbanBoardOrder";
+import type {
+  CreateKanbanCardRequestDTO,
+  CreateKanbanColumnRequestDTO,
+  CreateKanbanTagRequestDTO,
+  KanbanBoardResponseDTO,
+  KanbanCardItemResponseDTO,
+  KanbanCardResponseDTO,
+  KanbanColumnResponseDTO,
+  KanbanTagResponseDTO,
+  MoveKanbanCardRequestDTO,
+  ReorderKanbanColumnsRequestDTO,
+  UpdateKanbanCardRequestDTO,
+  UpdateKanbanColumnRequestDTO,
+  UpdateKanbanTagRequestDTO,
+} from "~/contracts/http/kanban/kanban";
+import { NotFoundError } from "./NotFoundError";
+
+export class TestKanbanRepository implements KanbanRepository {
+  async getBoard(): Promise<KanbanBoardResponseDTO> {
+    return cloneBoard(mockDb.kanban);
+  }
+
+  async createColumn(
+    dto: CreateKanbanColumnRequestDTO,
+  ): Promise<KanbanColumnResponseDTO> {
+    const column: KanbanColumnResponseDTO = {
+      id: crypto.randomUUID(),
+      name: dto.name,
+      position: mockDb.kanban.columns.length,
+      createdAt: DemoNow,
+      updatedAt: DemoNow,
+    };
+    mockDb.kanban.columns.push(column);
+    return { ...column };
+  }
+
+  async renameColumn(
+    columnId: string,
+    dto: UpdateKanbanColumnRequestDTO,
+  ): Promise<KanbanColumnResponseDTO> {
+    const column = mockDb.kanban.columns.find((item) => item.id === columnId);
+    if (!column) throw new NotFoundError("Kanban column not found");
+    column.name = dto.name;
+    column.updatedAt = DemoNow;
+    return { ...column };
+  }
+
+  async reorderColumns(
+    dto: ReorderKanbanColumnsRequestDTO,
+  ): Promise<KanbanColumnResponseDTO[]> {
+    mockDb.kanban.columns = applyKanbanColumnReorder(
+      mockDb.kanban.columns,
+      dto.columnIds,
+    );
+    return mockDb.kanban.columns.map((column) => ({ ...column }));
+  }
+
+  async deleteColumn(columnId: string): Promise<KanbanColumnResponseDTO[]> {
+    const exists = mockDb.kanban.columns.some((item) => item.id === columnId);
+    if (!exists) throw new NotFoundError("Kanban column not found");
+    mockDb.kanban.columns = mockDb.kanban.columns
+      .filter((item) => item.id !== columnId)
+      .map((item, index) => ({ ...item, position: index }));
+    mockDb.kanban.cards = mockDb.kanban.cards.filter(
+      (card) => card.columnId !== columnId,
+    );
+    return mockDb.kanban.columns.map((column) => ({ ...column }));
+  }
+
+  async createTag(
+    dto: CreateKanbanTagRequestDTO,
+  ): Promise<KanbanTagResponseDTO> {
+    const tag: KanbanTagResponseDTO = {
+      id: crypto.randomUUID(),
+      name: dto.name,
+      color: dto.color,
+      createdAt: DemoNow,
+      updatedAt: DemoNow,
+    };
+    mockDb.kanban.tags.push(tag);
+    return { ...tag };
+  }
+
+  async updateTag(
+    tagId: string,
+    dto: UpdateKanbanTagRequestDTO,
+  ): Promise<KanbanTagResponseDTO> {
+    const tag = mockDb.kanban.tags.find((item) => item.id === tagId);
+    if (!tag) throw new NotFoundError("Kanban tag not found");
+    if (dto.name !== undefined) tag.name = dto.name;
+    if (dto.color !== undefined) tag.color = dto.color;
+    tag.updatedAt = DemoNow;
+    return { ...tag };
+  }
+
+  async deleteTag(tagId: string): Promise<void> {
+    const exists = mockDb.kanban.tags.some((item) => item.id === tagId);
+    if (!exists) throw new NotFoundError("Kanban tag not found");
+    mockDb.kanban.tags = mockDb.kanban.tags.filter((item) => item.id !== tagId);
+    mockDb.kanban.cards = mockDb.kanban.cards.map((card) => ({
+      ...card,
+      tagIds: card.tagIds.filter((id) => id !== tagId),
+    }));
+  }
+
+  async createCard(
+    dto: CreateKanbanCardRequestDTO,
+  ): Promise<KanbanCardItemResponseDTO> {
+    const columnExists = mockDb.kanban.columns.some(
+      (column) => column.id === dto.columnId,
+    );
+    if (!columnExists) throw new NotFoundError("Kanban column not found");
+    const columnCards = getColumnCards(mockDb.kanban.cards, dto.columnId);
+    const isTop = dto.placement === "top";
+    const card: KanbanCardResponseDTO = {
+      id: crypto.randomUUID(),
+      columnId: dto.columnId,
+      title: dto.title,
+      description: dto.description ?? "",
+      dueDate: dto.dueDate ? `${dto.dueDate}T12:00:00.000Z` : undefined,
+      position: isTop ? 0 : columnCards.length,
+      tagIds: [...new Set(dto.tagIds ?? [])],
+      createdAt: DemoNow,
+      updatedAt: DemoNow,
+    };
+    if (isTop) {
+      mockDb.kanban.cards = mockDb.kanban.cards.map((item) =>
+        item.columnId === dto.columnId
+          ? { ...item, position: item.position + 1 }
+          : item,
+      );
+    }
+    mockDb.kanban.cards.push(card);
+    return {
+      card: { ...card, tagIds: [...card.tagIds] },
+      cards: cloneCards(mockDb.kanban.cards),
+    };
+  }
+
+  async updateCard(
+    cardId: string,
+    dto: UpdateKanbanCardRequestDTO,
+  ): Promise<KanbanCardItemResponseDTO> {
+    const card = mockDb.kanban.cards.find((item) => item.id === cardId);
+    if (!card) throw new NotFoundError("Kanban card not found");
+    if (dto.title !== undefined) card.title = dto.title;
+    if (dto.description !== undefined) card.description = dto.description;
+    if (dto.dueDate !== undefined) {
+      card.dueDate = dto.dueDate ? `${dto.dueDate}T12:00:00.000Z` : undefined;
+    }
+    if (dto.tagIds !== undefined) card.tagIds = [...new Set(dto.tagIds)];
+    if (dto.columnId !== undefined && dto.columnId !== card.columnId) {
+      const targetLength = getColumnCards(
+        mockDb.kanban.cards,
+        dto.columnId,
+      ).length;
+      mockDb.kanban.cards = applyKanbanCardMove(
+        mockDb.kanban.cards,
+        cardId,
+        dto.columnId,
+        targetLength,
+      );
+    }
+    const updated = mockDb.kanban.cards.find((item) => item.id === cardId);
+    if (!updated) throw new NotFoundError("Kanban card not found");
+    updated.updatedAt = DemoNow;
+    return {
+      card: { ...updated, tagIds: [...updated.tagIds] },
+      cards: cloneCards(mockDb.kanban.cards),
+    };
+  }
+
+  async moveCard(
+    cardId: string,
+    dto: MoveKanbanCardRequestDTO,
+  ): Promise<KanbanCardResponseDTO[]> {
+    const exists = mockDb.kanban.cards.some((item) => item.id === cardId);
+    if (!exists) throw new NotFoundError("Kanban card not found");
+    mockDb.kanban.cards = applyKanbanCardMove(
+      mockDb.kanban.cards,
+      cardId,
+      dto.columnId,
+      dto.position,
+    );
+    return cloneCards(mockDb.kanban.cards);
+  }
+
+  async deleteCard(cardId: string): Promise<KanbanCardResponseDTO[]> {
+    const card = mockDb.kanban.cards.find((item) => item.id === cardId);
+    if (!card) throw new NotFoundError("Kanban card not found");
+    const columnId = card.columnId;
+    const remaining = mockDb.kanban.cards.filter((item) => item.id !== cardId);
+    const columnOrder = new Map(
+      getColumnCards(remaining, columnId).map((item, index) => [
+        item.id,
+        index,
+      ]),
+    );
+    mockDb.kanban.cards = remaining.map((item) => {
+      const position = columnOrder.get(item.id);
+      return position === undefined ? item : { ...item, position };
+    });
+    return cloneCards(mockDb.kanban.cards);
+  }
+}
+
+function cloneCards(cards: KanbanCardResponseDTO[]): KanbanCardResponseDTO[] {
+  return cards.map((card) => ({ ...card, tagIds: [...card.tagIds] }));
+}
+
+function cloneBoard(board: KanbanBoardResponseDTO): KanbanBoardResponseDTO {
+  return {
+    ...board,
+    columns: board.columns.map((column) => ({ ...column })),
+    tags: board.tags.map((tag) => ({ ...tag })),
+    cards: cloneCards(board.cards),
+  };
+}

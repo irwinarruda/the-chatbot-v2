@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  Kanban,
   ListTodo,
   MessageSquareText,
   NotebookText,
@@ -20,6 +21,7 @@ import { HomeSummary } from "./HomeSummary";
 const welcomeFeatures = [
   { href: "/chat", icon: MessageSquareText, key: "chat" },
   { href: "/todo", icon: ListTodo, key: "todos" },
+  { href: "/kanban", icon: Kanban, key: "kanban" },
   { href: "/notes", icon: NotebookText, key: "notes" },
   { href: "/artifacts", icon: PanelsTopLeft, key: "artifacts" },
   { href: "/cash-flow", icon: WalletCards, key: "cashFlow" },

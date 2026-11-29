@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import {
   Ellipsis,
   House,
+  Kanban,
   ListTodo,
   LogOut,
   type LucideIcon,
@@ -46,6 +47,7 @@ export type AppPath =
   | "/privacy"
   | "/chat"
   | "/todo"
+  | "/kanban"
   | "/notes"
   | "/artifacts"
   | "/cash-flow"
@@ -176,6 +178,7 @@ export function AppShell({
         { label: dictionary.nav.home, href: "/", icon: House },
         { label: dictionary.nav.chat, href: "/chat", icon: MessageSquare },
         { label: dictionary.nav.todo, href: "/todo", icon: ListTodo },
+        { label: dictionary.nav.kanban, href: "/kanban", icon: Kanban },
         { label: dictionary.nav.notes, href: "/notes", icon: NotebookPen },
         {
           label: dictionary.nav.artifacts,

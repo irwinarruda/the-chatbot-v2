@@ -33,6 +33,8 @@ import { GoogleAuthChallengeRepository } from "~/server/modules/identity/reposit
 import { UserRepository } from "~/server/modules/identity/repositories/user.repository";
 import { AuthService } from "~/server/modules/identity/services/auth.service";
 import { GoogleCredentialEncryptionService } from "~/server/modules/identity/utils/google-credential-encryption";
+import { KanbanRepository } from "~/server/modules/kanban/repositories/kanban.repository";
+import { KanbanService } from "~/server/modules/kanban/services/kanban.service";
 import { McpOAuthRepository } from "~/server/modules/mcp/repositories/mcp-oauth.repository";
 import { McpService } from "~/server/modules/mcp/services/mcp.service";
 import { McpOAuthService } from "~/server/modules/mcp/services/mcp-oauth.service";
@@ -109,6 +111,7 @@ export function createServer(
   const context = new ChatContextService(chats, aiChat);
   const accounts = new AccountsService(auth, chats, delivery);
   const todos = new TodoService(new TodoRepository(database), chats);
+  const kanban = new KanbanService(database, new KanbanRepository(database));
   const notes = new NoteService(new NoteRepository(database), aiModels);
   const monthlyExpenses = new MonthlyExpenseService(
     new MonthlyExpenseRepository(database),
@@ -187,6 +190,7 @@ export function createServer(
       aiModels,
       cashFlow,
       delivery,
+      kanban,
       monthlyExpenses,
       monthlyExpensePayments: new MonthlyExpensePaymentService(
         monthlyExpenses,

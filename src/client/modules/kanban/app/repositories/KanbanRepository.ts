@@ -1,0 +1,48 @@
+import type {
+  CreateKanbanCardRequestDTO,
+  CreateKanbanColumnRequestDTO,
+  CreateKanbanTagRequestDTO,
+  KanbanBoardResponseDTO,
+  KanbanCardItemResponseDTO,
+  KanbanCardResponseDTO,
+  KanbanColumnResponseDTO,
+  KanbanTagResponseDTO,
+  MoveKanbanCardRequestDTO,
+  ReorderKanbanColumnsRequestDTO,
+  UpdateKanbanCardRequestDTO,
+  UpdateKanbanColumnRequestDTO,
+  UpdateKanbanTagRequestDTO,
+} from "~/contracts/http/kanban/kanban";
+
+export interface KanbanRepository {
+  getBoard(): Promise<KanbanBoardResponseDTO>;
+  createColumn(
+    dto: CreateKanbanColumnRequestDTO,
+  ): Promise<KanbanColumnResponseDTO>;
+  renameColumn(
+    columnId: string,
+    dto: UpdateKanbanColumnRequestDTO,
+  ): Promise<KanbanColumnResponseDTO>;
+  reorderColumns(
+    dto: ReorderKanbanColumnsRequestDTO,
+  ): Promise<KanbanColumnResponseDTO[]>;
+  deleteColumn(columnId: string): Promise<KanbanColumnResponseDTO[]>;
+  createTag(dto: CreateKanbanTagRequestDTO): Promise<KanbanTagResponseDTO>;
+  updateTag(
+    tagId: string,
+    dto: UpdateKanbanTagRequestDTO,
+  ): Promise<KanbanTagResponseDTO>;
+  deleteTag(tagId: string): Promise<void>;
+  createCard(
+    dto: CreateKanbanCardRequestDTO,
+  ): Promise<KanbanCardItemResponseDTO>;
+  updateCard(
+    cardId: string,
+    dto: UpdateKanbanCardRequestDTO,
+  ): Promise<KanbanCardItemResponseDTO>;
+  moveCard(
+    cardId: string,
+    dto: MoveKanbanCardRequestDTO,
+  ): Promise<KanbanCardResponseDTO[]>;
+  deleteCard(cardId: string): Promise<KanbanCardResponseDTO[]>;
+}

@@ -20,6 +20,7 @@ import type { MessagingService } from "~/server/modules/chat/services/messaging.
 import type { ToolExecutor } from "~/server/modules/chat/services/tool-executor.service";
 import { TestAuthGateway } from "~/server/modules/identity/gateways/test.auth";
 import type { AuthService } from "~/server/modules/identity/services/auth.service";
+import type { KanbanService } from "~/server/modules/kanban/services/kanban.service";
 import type { McpService } from "~/server/modules/mcp/services/mcp.service";
 import type { McpOAuthService } from "~/server/modules/mcp/services/mcp-oauth.service";
 import type { NoteService } from "~/server/modules/notes/services/note.service";
@@ -69,6 +70,7 @@ export class Orquestrator {
   statusService: StatusService;
   cashFlowService: CashFlowService;
   monthlyExpenseService: MonthlyExpenseService;
+  kanbanService: KanbanService;
   todoService: TodoService;
   noteService: NoteService;
   migrationService: MigrationService;
@@ -127,6 +129,7 @@ export class Orquestrator {
     this.statusService = application.services.status;
     this.cashFlowService = application.services.cashFlow;
     this.monthlyExpenseService = application.services.monthlyExpenses;
+    this.kanbanService = application.services.kanban;
     this.todoService = application.services.todos;
     this.noteService = application.services.notes;
     this.migrationService = application.services.migration;

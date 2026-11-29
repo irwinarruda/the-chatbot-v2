@@ -2,6 +2,7 @@ import { TestSpreadsheetPickerGateway } from "~/client/mock/gateways/TestSpreads
 import { TestArtifactRepository } from "~/client/mock/repositories/TestArtifactRepository";
 import { TestCashFlowRepository } from "~/client/mock/repositories/TestCashFlowRepository";
 import { TestChatRepository } from "~/client/mock/repositories/TestChatRepository";
+import { TestKanbanRepository } from "~/client/mock/repositories/TestKanbanRepository";
 import { TestMonthlyExpenseRepository } from "~/client/mock/repositories/TestMonthlyExpenseRepository";
 import { TestNoteRepository } from "~/client/mock/repositories/TestNoteRepository";
 import { TestOAuthConsentRepository } from "~/client/mock/repositories/TestOAuthConsentRepository";
@@ -31,6 +32,7 @@ export function bootstrapMockContainer() {
   container.register("AudioRecordingGateway", browserAudioRecordingGateway);
   container.register("NoteRepository", new TestNoteRepository());
   container.register("TodoRepository", new TestTodoRepository());
+  container.register("KanbanRepository", new TestKanbanRepository());
   container.register("ArtifactRepository", new TestArtifactRepository());
   container.register(
     "OAuthConsentRepository",
