@@ -11,6 +11,10 @@ export const routes = rootRoute("client/routes/__root.tsx", [
     index("client/routes/todo/index.tsx"),
     route("/$todoId", "client/routes/todo/$todoId.tsx"),
   ]),
+  route("/kanban", "client/routes/kanban.tsx", [
+    index("client/routes/kanban/index.tsx"),
+    route("/$cardId", "client/routes/kanban/$cardId.tsx"),
+  ]),
   route("/notes", "client/routes/notes.tsx", [
     index("client/routes/notes/index.tsx"),
     route("/$noteId", "client/routes/notes/$noteId.tsx"),
@@ -107,6 +111,42 @@ export const routes = rootRoute("client/routes/__root.tsx", [
   route(
     "/api/v1/web/todos/$todoId",
     "server/modules/todos/controllers/web-todo.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban",
+    "server/modules/kanban/controllers/web-kanban.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/columns",
+    "server/modules/kanban/controllers/web-kanban-columns.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/columns/reorder",
+    "server/modules/kanban/controllers/web-kanban-columns-reorder.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/columns/$columnId",
+    "server/modules/kanban/controllers/web-kanban-column.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/tags",
+    "server/modules/kanban/controllers/web-kanban-tags.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/tags/$tagId",
+    "server/modules/kanban/controllers/web-kanban-tag.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/cards",
+    "server/modules/kanban/controllers/web-kanban-cards.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/cards/$cardId",
+    "server/modules/kanban/controllers/web-kanban-card.controller.ts",
+  ),
+  route(
+    "/api/v1/web/kanban/cards/$cardId/move",
+    "server/modules/kanban/controllers/web-kanban-card-move.controller.ts",
   ),
   route(
     "/api/v1/web/notes",

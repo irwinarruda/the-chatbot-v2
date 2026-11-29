@@ -176,6 +176,8 @@
   --color-info-soft: var(--info-soft);
   --color-info-line: var(--info-line);
   --color-hint: var(--hint);
+  --color-tag-amber: var(--tag-amber);
+  --color-tag-purple: var(--tag-purple);
   --color-faint: var(--faint);
   --color-brand: var(--brand);
   --color-brand-text: var(--brand-text);
@@ -317,6 +319,8 @@
     --info-soft: var(--palette-info-soft);
     --info-line: var(--palette-info-line);
     --hint: var(--palette-type);
+    --tag-amber: var(--warning);
+    --tag-purple: var(--chart-5);
     --faint: var(--palette-faint);
     --brand: var(--palette-accent);
     --brand-text: var(--palette-accent-text);
@@ -567,6 +571,11 @@
     --palette-constant: #ba5000;
     --palette-param: #8b6e00;
     --palette-regex: #b62877;
+  }
+
+  [data-palette="lila"] {
+    --tag-amber: var(--palette-param);
+    --tag-purple: var(--brand);
   }
 
   html {

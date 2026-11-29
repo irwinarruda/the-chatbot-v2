@@ -3,11 +3,13 @@ import type { CashFlowDashboardResponseDTO } from "~/contracts/http/cash-flow/ca
 import type { MonthlyExpenseResponseDTO } from "~/contracts/http/cash-flow/monthly-expense";
 import type { WebChatDTO } from "~/contracts/http/chat/chat";
 import type { CurrentUserDTO } from "~/contracts/http/identity/identity";
+import type { KanbanBoardResponseDTO } from "~/contracts/http/kanban/kanban";
 import type { NoteResponseDTO } from "~/contracts/http/notes/note";
 import type { TodoResponseDTO } from "~/contracts/http/todos/todo";
 import { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
 import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
 import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
+import { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
 
 export const DemoNow = "2026-11-03T15:00:00.000Z";
 export const DemoMonth = "2026-11";
@@ -16,6 +18,7 @@ export interface MockDb {
   user: CurrentUserDTO;
   chat: WebChatDTO;
   todos: TodoResponseDTO[];
+  kanban: KanbanBoardResponseDTO;
   notes: NoteResponseDTO[];
   cashFlow: CashFlowDashboardResponseDTO;
   monthlyExpenses: MonthlyExpenseResponseDTO[];
@@ -48,6 +51,7 @@ function createDemoData(): MockDb {
     },
     chat: createChat(),
     todos: createTodos(),
+    kanban: createKanban(),
     notes: createNotes(),
     cashFlow: createCashFlow(),
     monthlyExpenses: createMonthlyExpenses(),
@@ -383,4 +387,179 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 </style></head><body><main><h1>${title}</h1><p class="lead">November 2026 · prepared for Marco</p>
 <section class="stats"><div class="stat"><span>Planned</span><b>R$ 4,050</b></div><div class="stat"><span>Spent so far</span><b>R$ 3,947</b></div><div class="stat"><span>Left this month</span><b>R$ 103</b></div></section>
 <div class="wrap"><table><thead><tr><th>Category</th><th>Budget</th><th>Spent</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></main></body></html>`;
+}
+
+function createKanban(): KanbanBoardResponseDTO {
+  const colBacklog = demoId(710);
+  const colToday = demoId(711);
+  const colInProgress = demoId(712);
+  const colDone = demoId(713);
+  const tagWork = demoId(720);
+  const tagPersonal = demoId(721);
+  const tagUrgent = demoId(722);
+  const tagHealth = demoId(723);
+  const tagFinance = demoId(724);
+  const tagErrands = demoId(725);
+  return {
+    id: demoId(701),
+    name: "Kanban",
+    columns: [
+      {
+        id: colBacklog,
+        name: "Backlog",
+        position: 0,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: colToday,
+        name: "To Do",
+        position: 1,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: colInProgress,
+        name: "In Progress",
+        position: 2,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: colDone,
+        name: "Done",
+        position: 3,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+    ],
+    tags: [
+      {
+        id: tagErrands,
+        name: "Errands",
+        color: KanbanTagColor.Amber,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: tagFinance,
+        name: "Finance",
+        color: KanbanTagColor.Teal,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: tagHealth,
+        name: "Health",
+        color: KanbanTagColor.Green,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: tagPersonal,
+        name: "Personal",
+        color: KanbanTagColor.Purple,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: tagUrgent,
+        name: "Urgent",
+        color: KanbanTagColor.Red,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: tagWork,
+        name: "Work",
+        color: KanbanTagColor.Blue,
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+    ],
+    cards: [
+      {
+        id: demoId(730),
+        columnId: colBacklog,
+        title: "Plan December Lisbon itinerary",
+        description:
+          "## Places to revisit\n\n- **Alfama** miradouros before sunset\n- Book train to *Coimbra* (`CP.pt`)\n- Compare boutique hotels near Chiado",
+        dueDate: at(18, 9),
+        position: 0,
+        tagIds: [tagPersonal],
+        createdAt: at(1),
+        updatedAt: at(2),
+      },
+      {
+        id: demoId(731),
+        columnId: colBacklog,
+        title: "Audit recurring subscriptions",
+        description:
+          "Review annual renewals before December billing cycle.\n\n- Cloud storage tier\n- Newsletters and media",
+        position: 1,
+        tagIds: [tagFinance, tagPersonal],
+        createdAt: at(1),
+        updatedAt: at(2),
+      },
+      {
+        id: demoId(732),
+        columnId: colToday,
+        title: "Send quarterly invoice packet",
+        description:
+          "Attach signed PDFs and reconcile **Nubank** wire confirmations before 17:00.",
+        dueDate: at(2, 9),
+        position: 0,
+        tagIds: [tagWork, tagUrgent, tagFinance],
+        createdAt: at(1),
+        updatedAt: at(3),
+      },
+      {
+        id: demoId(733),
+        columnId: colToday,
+        title: "Book dental checkup",
+        description: "Ask Dr. Helena for an early morning slot next week.",
+        dueDate: at(4, 9),
+        position: 1,
+        tagIds: [tagHealth, tagErrands],
+        createdAt: at(2),
+        updatedAt: at(3),
+      },
+      {
+        id: demoId(734),
+        columnId: colInProgress,
+        title: "Ship continuous kanban board",
+        description:
+          "### Checklist\n\n- [x] Domain & PostgreSQL migration\n- [x] Smooth Trello-like drag-and-drop\n- [ ] Verify mobile touch gestures",
+        dueDate: at(3, 9),
+        position: 0,
+        tagIds: [tagWork, tagUrgent],
+        createdAt: at(2),
+        updatedAt: at(3),
+      },
+      {
+        id: demoId(735),
+        columnId: colInProgress,
+        title: "Pick up espresso beans",
+        description:
+          "Medium roast, whole bean (500g) from the neighborhood roaster.",
+        dueDate: at(5, 9),
+        position: 1,
+        tagIds: [tagErrands],
+        createdAt: at(2),
+        updatedAt: at(3),
+      },
+      {
+        id: demoId(736),
+        columnId: colDone,
+        title: "Renew gym membership",
+        description: "Locked annual plan rate with autopay enabled.",
+        position: 0,
+        tagIds: [tagHealth],
+        createdAt: at(1),
+        updatedAt: at(2),
+      },
+    ],
+    createdAt: at(1),
+    updatedAt: at(3),
+  };
 }

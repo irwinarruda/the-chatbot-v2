@@ -6,6 +6,7 @@ import { CashFlowDashboardResponseDTO } from "~/contracts/http/cash-flow/cash-fl
 import { MonthlyExpenseResponseDTO } from "~/contracts/http/cash-flow/monthly-expense";
 import { ChatMessagesResponseDTO } from "~/contracts/http/chat/chat";
 import { CurrentUserResponseDTO } from "~/contracts/http/identity/identity";
+import { KanbanBoardResponseDTO } from "~/contracts/http/kanban/kanban";
 import { NoteResponseDTO } from "~/contracts/http/notes/note";
 import { TodoResponseDTO } from "~/contracts/http/todos/todo";
 import { routes } from "~/routes";
@@ -18,6 +19,7 @@ describe("demo data", () => {
       ChatMessagesResponseDTO.parse(mockDb.chat);
       CashFlowDashboardResponseDTO.parse(mockDb.cashFlow);
       for (const todo of mockDb.todos) TodoResponseDTO.parse(todo);
+      KanbanBoardResponseDTO.parse(mockDb.kanban);
       for (const note of mockDb.notes) NoteResponseDTO.parse(note);
       for (const bill of mockDb.monthlyExpenses) {
         MonthlyExpenseResponseDTO.parse(bill);

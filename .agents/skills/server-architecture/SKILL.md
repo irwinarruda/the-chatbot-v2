@@ -38,7 +38,7 @@ Add only folders with a real role.
 | 2     | `identity`                                        | users, Google credentials and OAuth, web tokens                                               |
 | 3     | `chat`                                            | chats and messages, the AI agent loop, slash commands, delivery to WhatsApp and web, the tool executor |
 | 4     | `accounts`                                        | flows that change identity and chat together: WhatsApp and web sign-in, sign-out, account deletion |
-| 4     | `artifacts`, `cash-flow`, `notes`, `todos`        | features; each exposes its own AI tools                                                       |
+| 4     | `artifacts`, `cash-flow`, `kanban`, `notes`, `todos` | features; each exposes its own AI tools when applicable                                    |
 | 5     | `mcp`                                             | the remote MCP endpoint and its OAuth for external agents (Grok Bot): routes their calls to the external tool executor |
 
 A module imports only lower levels. When a flow must change two modules, it lives in a higher module that calls both, the way `accounts` calls `identity` and `chat`. Never pass a callback, coordinator or lazy reference down to dodge a cycle.

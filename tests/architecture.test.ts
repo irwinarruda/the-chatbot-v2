@@ -10,6 +10,7 @@ const ModuleLevels: Record<string, number> = {
   accounts: 4,
   artifacts: 4,
   "cash-flow": 4,
+  kanban: 4,
   notes: 4,
   todos: 4,
   mcp: 5,

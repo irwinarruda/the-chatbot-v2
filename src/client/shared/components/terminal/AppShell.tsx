@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import {
   Ellipsis,
   House,
+  Kanban,
   ListTodo,
   LogOut,
   type LucideIcon,
@@ -46,6 +47,7 @@ export type AppPath =
   | "/privacy"
   | "/chat"
   | "/todo"
+  | "/kanban"
   | "/notes"
   | "/artifacts"
   | "/cash-flow"
@@ -63,6 +65,13 @@ const AppLayout = {
 } as const;
 
 type AppLayout = ValueOf<typeof AppLayout>;
+
+const AppWidth = {
+  default: "default",
+  wide: "wide",
+} as const;
+
+type AppWidth = ValueOf<typeof AppWidth>;
 
 const Logos: Record<Theme, string> = {
   dark: "/brand/logo-dark.svg",
@@ -152,6 +161,7 @@ export function AppShell({
   showLogout = false,
   showNavigation,
   title,
+  width = AppWidth.default,
 }: {
   activePath?: AppPath;
   children: ReactNode;
@@ -160,6 +170,7 @@ export function AppShell({
   showLogout?: boolean;
   showNavigation?: boolean;
   title: string;
+  width?: AppWidth;
 }) {
   const router = useRouter();
   const prefs = usePrefs();
@@ -176,6 +187,7 @@ export function AppShell({
         { label: dictionary.nav.home, href: "/", icon: House },
         { label: dictionary.nav.chat, href: "/chat", icon: MessageSquare },
         { label: dictionary.nav.todo, href: "/todo", icon: ListTodo },
+        { label: dictionary.nav.kanban, href: "/kanban", icon: Kanban },
         { label: dictionary.nav.notes, href: "/notes", icon: NotebookPen },
         {
           label: dictionary.nav.artifacts,
@@ -315,7 +327,8 @@ export function AppShell({
         )}
         <div
           className={cn(
-            "mx-auto flex w-full max-w-5xl flex-1 flex-col lg:rounded-xl lg:shadow-scrim/10 lg:shadow-xl",
+            "mx-auto flex w-full flex-1 flex-col lg:rounded-xl lg:shadow-scrim/10 lg:shadow-xl",
+            width === AppWidth.wide ? "max-w-7xl" : "max-w-5xl",
             isFill && "min-h-0",
           )}
         >
