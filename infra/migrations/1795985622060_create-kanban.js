@@ -55,7 +55,6 @@ export const up = (pgm) => {
       CONSTRAINT kanban_tags_color_check CHECK (
         color IN (
           'neutral',
-          'brand',
           'blue',
           'green',
           'amber',

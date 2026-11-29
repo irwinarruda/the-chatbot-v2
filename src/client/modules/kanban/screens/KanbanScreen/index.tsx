@@ -222,8 +222,9 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
       layout="fill"
       showLogout
       title={t.windowTitle}
+      width="wide"
     >
-      <div className="shrink-0 px-4 pt-5 sm:px-6 lg:pt-6">
+      <div className="shrink-0 px-4 pt-3 sm:px-6 sm:pt-5 lg:pt-6 [&_header]:mb-3 sm:[&_header]:mb-5">
         <TerminalPageHeader
           heading={kanbanBoard?.name ?? t.heading}
           primaryAction={{
@@ -231,7 +232,6 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
             isDisabled: kanbanColumns.length === 0,
             label: t.newCardAction,
             onClick: () => setIsCreateCardOpen(true),
-            shortLabel: t.newCardShort,
           }}
           secondaryActions={[
             {
@@ -290,6 +290,25 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
           visibleCardCount={visibleCards.length}
         />
       )}
+      {hasNoFilterMatches && (
+        <div className="shrink-0 px-4 pb-3 sm:px-6">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+            <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+              <SearchX aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">{t.emptyFilterTitle}</span>
+            </div>
+            <Button
+              onClick={onClearFilters}
+              size="xs"
+              type="button"
+              variant="outline"
+            >
+              <X />
+              {t.clearFilters}
+            </Button>
+          </div>
+        </div>
+      )}
       {isKanbanBootstrapping && !kanbanBoard ? (
         <div
           aria-busy="true"
@@ -317,20 +336,6 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
             description={t.emptyBoardDescription}
             icon={Columns3}
             title={t.emptyBoardTitle}
-          />
-        </div>
-      ) : hasNoFilterMatches ? (
-        <div className="flex flex-1 items-center justify-center px-4 pb-8">
-          <ListEmptyState
-            actions={
-              <Button onClick={onClearFilters} type="button" variant="outline">
-                <X />
-                {t.clearFilters}
-              </Button>
-            }
-            description={t.emptyFilterDescription}
-            icon={SearchX}
-            title={t.emptyFilterTitle}
           />
         </div>
       ) : (

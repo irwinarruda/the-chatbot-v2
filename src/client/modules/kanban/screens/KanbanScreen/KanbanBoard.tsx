@@ -10,6 +10,8 @@ import {
   type DropAnimation,
   defaultDropAnimationSideEffects,
   getFirstCollision,
+  KeyboardCode,
+  type KeyboardCoordinateGetter,
   KeyboardSensor,
   MouseSensor,
   pointerWithin,
@@ -82,6 +84,54 @@ function getReducedMotionSnapshot() {
 function getReducedMotionServerSnapshot() {
   return false;
 }
+
+const kanbanKeyboardCoordinateGetter: KeyboardCoordinateGetter = (
+  event,
+  args,
+) => {
+  const { context } = args;
+  const activeType = context.active?.data.current?.type;
+  if (activeType !== "card") {
+    return sortableKeyboardCoordinates(event, args);
+  }
+  const { code } = event;
+  if (code !== KeyboardCode.Left && code !== KeyboardCode.Right) {
+    return sortableKeyboardCoordinates(event, args);
+  }
+  const activeRect = context.active?.rect.current.translated;
+  if (!activeRect) return sortableKeyboardCoordinates(event, args);
+
+  const columnRects: { id: UniqueIdentifier; left: number; top: number }[] = [];
+  for (const container of context.droppableContainers.getEnabled()) {
+    if (container.data.current?.type !== "column") continue;
+    const rect = context.droppableRects.get(container.id);
+    if (!rect) continue;
+    columnRects.push({
+      id: container.id,
+      left: rect.left,
+      top: rect.top,
+    });
+  }
+  columnRects.sort((first, second) => first.left - second.left);
+  const currentColumnId = context.active?.data.current?.columnId;
+  const currentIndex = columnRects.findIndex(
+    (item) => item.id === currentColumnId,
+  );
+  if (currentIndex < 0) return sortableKeyboardCoordinates(event, args);
+  const nextIndex =
+    code === KeyboardCode.Right ? currentIndex + 1 : currentIndex - 1;
+  const targetColumn = columnRects[nextIndex];
+  if (!targetColumn) return undefined;
+
+  const targetRect = context.droppableRects.get(targetColumn.id);
+  if (!targetRect) return undefined;
+  const minY = targetRect.top + Math.min(60, targetRect.height / 2);
+  const maxY = Math.max(minY, targetRect.bottom - 24);
+  return {
+    x: targetRect.left + Math.min(24, targetRect.width / 2),
+    y: Math.max(minY, Math.min(activeRect.top, maxY)),
+  };
+};
 
 export function KanbanBoard({
   allCards,
@@ -157,7 +207,7 @@ export function KanbanBoard({
       activationConstraint: { delay: 200, tolerance: 8 },
     }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
+      coordinateGetter: kanbanKeyboardCoordinateGetter,
     }),
   );
 
@@ -166,13 +216,6 @@ export function KanbanBoard({
   const columnIdSet = new Set(columnIds);
   const columnsById = new Map(columns.map((column) => [column.id, column]));
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
-  const totalCountsByColumn = new Map<string, number>();
-  for (const card of allCards) {
-    totalCountsByColumn.set(
-      card.columnId,
-      (totalCountsByColumn.get(card.columnId) ?? 0) + 1,
-    );
-  }
   const activeCard =
     activeItem?.type === "card"
       ? displayedCards.find((card) => card.id === activeItem.id)
@@ -181,6 +224,28 @@ export function KanbanBoard({
     activeItem?.type === "column"
       ? columns.find((column) => column.id === activeItem.id)
       : undefined;
+  const totalCountsByColumn = new Map<string, number>();
+  for (const card of allCards) {
+    totalCountsByColumn.set(
+      card.columnId,
+      (totalCountsByColumn.get(card.columnId) ?? 0) + 1,
+    );
+  }
+  if (
+    activeCard &&
+    dragOriginRef.current &&
+    activeCard.columnId !== dragOriginRef.current.columnId
+  ) {
+    const originColumnId = dragOriginRef.current.columnId;
+    totalCountsByColumn.set(
+      originColumnId,
+      Math.max(0, (totalCountsByColumn.get(originColumnId) ?? 1) - 1),
+    );
+    totalCountsByColumn.set(
+      activeCard.columnId,
+      (totalCountsByColumn.get(activeCard.columnId) ?? 0) + 1,
+    );
+  }
 
   const collisionDetection: CollisionDetection = (args) => {
     if (activeItem?.type === "column") {
@@ -460,7 +525,8 @@ export function KanbanBoard({
       <div
         className={cn(
           "flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden px-4 pb-6 sm:px-6",
-          !activeItem && "max-md:snap-x max-md:snap-mandatory",
+          !activeItem &&
+            "max-md:scroll-px-4 max-md:snap-x max-md:snap-mandatory",
         )}
       >
         <SortableContext
@@ -494,7 +560,7 @@ export function KanbanBoard({
             />
           ))}
         </SortableContext>
-        <div className="w-[min(85vw,18.5rem)] shrink-0 snap-start sm:w-[18.5rem]">
+        <div className="w-72 shrink-0 snap-start">
           {isAddColumnOpen ? (
             <div className="space-y-2 rounded-xl border border-brand/45 bg-card p-3">
               <Input

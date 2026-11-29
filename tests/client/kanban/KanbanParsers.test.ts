@@ -11,6 +11,7 @@ import {
   KanbanDueUrgency,
 } from "~/client/modules/kanban/parsers/KanbanDueDate";
 import { filterKanbanCards } from "~/client/modules/kanban/parsers/KanbanFilters";
+import { toggleMarkdownChecklistItem } from "~/client/modules/kanban/parsers/KanbanMarkdown";
 import {
   KanbanDueFilter,
   normalizeKanbanSearch,
@@ -231,5 +232,28 @@ describe("KanbanBoardOrder", () => {
         workingCards: movedToEmptyCol,
       }),
     ).toEqual({ columnId: colB, position: 0 });
+  });
+});
+
+describe("KanbanMarkdown", () => {
+  test("toggles GFM checklist items by rendered index and ignores fenced code blocks", () => {
+    const markdown = [
+      "- [ ] First item",
+      "```md",
+      "- [ ] Inside code fence",
+      "```",
+      "- [X] Second item",
+    ].join("\n");
+
+    const checkedFirst = toggleMarkdownChecklistItem(markdown, 0);
+    expect(checkedFirst).toContain("- [x] First item");
+    expect(checkedFirst).toContain("- [ ] Inside code fence");
+
+    const uncheckedSecond = toggleMarkdownChecklistItem(checkedFirst, 1);
+    expect(uncheckedSecond).toContain("- [ ] Second item");
+    expect(uncheckedSecond).toContain("- [ ] Inside code fence");
+
+    expect(toggleMarkdownChecklistItem(markdown, 5)).toBe(markdown);
+    expect(toggleMarkdownChecklistItem(markdown, -1)).toBe(markdown);
   });
 });

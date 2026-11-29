@@ -15,14 +15,11 @@ export function normalizeKanbanSearch(
   search: Record<string, unknown>,
 ): KanbanSearch {
   const rawQuery = typeof search.q === "string" ? search.q : undefined;
-  const rawDue = search.due;
-  const due: KanbanDueFilter =
-    rawDue === KanbanDueFilter.Urgent
-      ? KanbanDueFilter.Urgent
-      : KanbanDueFilter.All;
+  const due =
+    search.due === KanbanDueFilter.Urgent ? KanbanDueFilter.Urgent : undefined;
   const tags = normalizeTagList(search.tags);
   return {
-    q: rawQuery,
+    q: rawQuery ? rawQuery : undefined,
     tags: tags.length > 0 ? tags : undefined,
     due,
   };

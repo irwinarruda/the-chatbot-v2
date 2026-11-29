@@ -9,7 +9,6 @@ import { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
 
 export const KanbanTagColorDTO = z.enum([
   KanbanTagColor.Neutral,
-  KanbanTagColor.Brand,
   KanbanTagColor.Blue,
   KanbanTagColor.Green,
   KanbanTagColor.Amber,

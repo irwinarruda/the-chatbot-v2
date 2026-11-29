@@ -56,11 +56,11 @@ export function KanbanCardSurface({
   return (
     <div
       className={cn(
-        "group relative select-none rounded-lg border border-border bg-background p-3 [-webkit-touch-callout:none] transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
+        "group relative select-none rounded-lg border border-border bg-background p-3 shadow-scrim/20 shadow-xs transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
         dueAccent,
         isOverlay
-          ? "cursor-grabbing border-brand/50 shadow-2xl shadow-scrim/35 ring-2 ring-brand/40 motion-safe:rotate-[1.75deg] motion-safe:scale-[1.03]"
-          : "cursor-grab hover:border-brand/45 hover:shadow-scrim/10 hover:shadow-sm active:cursor-grabbing",
+          ? "cursor-grabbing border-brand/50 shadow-2xl shadow-scrim/35 ring-2 ring-brand/40 motion-safe:rotate-2 motion-safe:scale-103"
+          : "cursor-grab hover:border-brand/50 hover:shadow-scrim/15 hover:shadow-sm active:cursor-grabbing",
       )}
     >
       {cardTags.length > 0 && (
@@ -94,7 +94,7 @@ export function KanbanCardSurface({
         {dragHandleProps && (
           <button
             aria-label={t.dragCardLabel.replace("{title}", card.title)}
-            className="relative z-10 -mt-1 -mr-1 inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 active:cursor-grabbing"
+            className="relative z-10 -mt-1 -mr-1 inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-60 outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
             onMouseDown={onDragMouseDown}
             onTouchStart={onDragTouchStart}
             type="button"

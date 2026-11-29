@@ -66,6 +66,13 @@ const AppLayout = {
 
 type AppLayout = ValueOf<typeof AppLayout>;
 
+const AppWidth = {
+  default: "default",
+  wide: "wide",
+} as const;
+
+type AppWidth = ValueOf<typeof AppWidth>;
+
 const Logos: Record<Theme, string> = {
   dark: "/brand/logo-dark.svg",
   light: "/brand/logo-light.svg",
@@ -154,6 +161,7 @@ export function AppShell({
   showLogout = false,
   showNavigation,
   title,
+  width = AppWidth.default,
 }: {
   activePath?: AppPath;
   children: ReactNode;
@@ -162,6 +170,7 @@ export function AppShell({
   showLogout?: boolean;
   showNavigation?: boolean;
   title: string;
+  width?: AppWidth;
 }) {
   const router = useRouter();
   const prefs = usePrefs();
@@ -318,7 +327,8 @@ export function AppShell({
         )}
         <div
           className={cn(
-            "mx-auto flex w-full max-w-5xl flex-1 flex-col lg:rounded-xl lg:shadow-scrim/10 lg:shadow-xl",
+            "mx-auto flex w-full flex-1 flex-col lg:rounded-xl lg:shadow-scrim/10 lg:shadow-xl",
+            width === AppWidth.wide ? "max-w-7xl" : "max-w-5xl",
             isFill && "min-h-0",
           )}
         >

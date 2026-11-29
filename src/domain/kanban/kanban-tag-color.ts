@@ -1,6 +1,5 @@
 export const KanbanTagColor = {
   Neutral: "neutral",
-  Brand: "brand",
   Blue: "blue",
   Green: "green",
   Amber: "amber",

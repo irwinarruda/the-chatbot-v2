@@ -15,7 +15,13 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ConfirmDialog } from "~/client/shared/components/ConfirmDialog";
 import { Button } from "~/client/shared/components/ui/button";
 import {
@@ -58,7 +64,7 @@ export function KanbanColumnOverlay({
   tagsById: Map<string, KanbanTagResponseDTO>;
 }) {
   return (
-    <div className="flex max-h-[70vh] w-[min(85vw,18.5rem)] shrink-0 flex-col overflow-hidden rounded-xl border border-brand/50 bg-card shadow-2xl shadow-scrim/35 ring-2 ring-brand/40 sm:w-[18.5rem] motion-safe:rotate-[1deg] motion-safe:scale-[1.01]">
+    <div className="flex max-h-96 w-72 shrink-0 flex-col overflow-hidden rounded-xl border border-brand/50 bg-card shadow-2xl shadow-scrim/35 ring-2 ring-brand/40 motion-safe:rotate-1 motion-safe:scale-102">
       <div className="flex items-center gap-2 border-border border-b px-3 py-2.5">
         <GripVertical
           aria-hidden="true"
@@ -162,6 +168,7 @@ export function KanbanColumnView({
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const renameInputRef = useRef<HTMLInputElement>(null);
   const composerInputRef = useRef<HTMLTextAreaElement>(null);
+  const composerContainerRef = useRef<HTMLDivElement>(null);
 
   const cardIds = cards.map((card) => card.id);
   const countLabel =
@@ -210,6 +217,12 @@ export function KanbanColumnView({
   function onCloseComposer() {
     setComposerPlacement(undefined);
     setNewCardTitle("");
+  }
+
+  function onComposerBlur(event: FocusEvent<HTMLElement>) {
+    if (composerContainerRef.current?.contains(event.relatedTarget)) return;
+    if (newCardTitle.trim()) return;
+    onCloseComposer();
   }
 
   async function onSubmitNewCard() {
@@ -264,11 +277,15 @@ export function KanbanColumnView({
   }, [composerPlacement]);
 
   const composer = composerPlacement && (
-    <div className="space-y-2 rounded-lg border border-brand/40 bg-background p-2.5 shadow-xs">
+    <div
+      className="space-y-2 rounded-lg border border-brand/40 bg-background p-2.5 shadow-xs"
+      ref={composerContainerRef}
+    >
       <Textarea
         aria-label={t.addCardTitlePlaceholder}
         className="min-h-16 resize-none text-sm"
         maxLength={160}
+        onBlur={onComposerBlur}
         onChange={(event) => setNewCardTitle(event.target.value)}
         onKeyDown={onComposerKeyDown}
         placeholder={t.addCardTitlePlaceholder}
@@ -279,6 +296,7 @@ export function KanbanColumnView({
       <div className="flex items-center gap-1.5">
         <Button
           disabled={isAddingCard || !newCardTitle.trim()}
+          onBlur={onComposerBlur}
           onClick={() => void onSubmitNewCard()}
           size="sm"
           type="button"
@@ -287,6 +305,7 @@ export function KanbanColumnView({
         </Button>
         <Button
           aria-label={t.cancelAction}
+          onBlur={onComposerBlur}
           onClick={onCloseComposer}
           size="icon-sm"
           type="button"
@@ -302,7 +321,7 @@ export function KanbanColumnView({
     <section
       aria-label={column.name}
       className={cn(
-        "flex max-h-full w-[min(85vw,18.5rem)] shrink-0 snap-start flex-col rounded-xl border bg-card transition-[border-color,box-shadow,opacity] duration-150 sm:w-[18.5rem] motion-reduce:transition-none",
+        "flex max-h-full w-72 shrink-0 snap-start flex-col rounded-xl border bg-card transition-[border-color,box-shadow,opacity] duration-150 motion-reduce:transition-none",
         isDragging
           ? "border-brand/45 border-dashed opacity-40"
           : isDropTarget
@@ -312,7 +331,7 @@ export function KanbanColumnView({
       ref={setNodeRef}
       style={style}
     >
-      <div className="flex shrink-0 items-center gap-1.5 border-border border-b px-2.5 py-2">
+      <div className="flex shrink-0 items-center gap-1.5 border-border border-b px-2.5 py-1.5">
         <button
           aria-label={t.dragColumnLabel.replace("{name}", column.name)}
           className="inline-flex size-11 pointer-fine:size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
@@ -325,7 +344,7 @@ export function KanbanColumnView({
         {isRenaming ? (
           <Input
             aria-label={t.renameColumn}
-            className="h-8 min-w-0 flex-1 text-sm"
+            className="h-9 pointer-fine:h-8 min-w-0 flex-1 text-sm"
             maxLength={80}
             onBlur={() => void onCommitRename()}
             onChange={(event) => setColumnNameDraft(event.target.value)}
@@ -335,27 +354,17 @@ export function KanbanColumnView({
           />
         ) : (
           <button
-            className="min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-1 text-left font-semibold text-foreground text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 pointer-fine:min-h-8 min-w-0 flex-1 cursor-pointer items-center truncate rounded-md px-1.5 text-left font-semibold text-foreground text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             onClick={onStartRename}
             title={t.renameColumn}
             type="button"
           >
-            {column.name}
+            <span className="truncate">{column.name}</span>
           </button>
         )}
         <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground text-xs tabular-nums">
           {countLabel}
         </span>
-        <Button
-          aria-label={`${t.addCardInline}: ${column.name}`}
-          onClick={() => onOpenComposer("bottom")}
-          size="icon-sm"
-          title={t.addCardInline}
-          type="button"
-          variant="ghost"
-        >
-          <Plus />
-        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

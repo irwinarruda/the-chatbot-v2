@@ -49,7 +49,7 @@ export function KanbanDueBadge({
   return (
     <Badge
       className={cn(
-        "h-auto gap-1 px-1.5 py-0.5 text-[11px] leading-tight",
+        "h-auto gap-1 px-1.5 py-0.5 text-xs leading-tight",
         urgency === KanbanDueUrgency.Upcoming &&
           "border-border bg-muted text-muted-foreground",
       )}

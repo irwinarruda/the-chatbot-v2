@@ -317,6 +317,37 @@ describe("KanbanScreen", () => {
       }),
     ).toBeInTheDocument();
   });
+
+  test("keeps columns visible with a clear banner when filters match zero cards and explains multi-tag AND matching", async () => {
+    const user = userEvent.setup();
+    const board = makeBoard();
+    useApp.setState({
+      kanbanBoard: board,
+      bootstrapKanban: vi.fn().mockResolvedValue(undefined),
+      resetKanban: vi.fn(),
+    });
+
+    const { rerender } = render(<KanbanScreen search={{}} />);
+
+    const searchInput = screen.getByPlaceholderText(t.searchPlaceholder);
+    await user.type(searchInput, "nonexistent-card");
+
+    expect(screen.getByText(t.emptyFilterTitle)).toBeInTheDocument();
+    expect(screen.getByText("To Do")).toBeInTheDocument();
+    expect(screen.getByText("In Progress")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: t.clearSearch }));
+    expect(screen.queryByText(t.emptyFilterTitle)).not.toBeInTheDocument();
+
+    rerender(
+      <KanbanScreen
+        search={{
+          tags: [board.tags[0].id, board.tags[1].id],
+        }}
+      />,
+    );
+    expect(screen.getByText(t.matchingAllTags)).toBeInTheDocument();
+  });
 });
 
 describe("KanbanCardDetailDialog", () => {
@@ -364,6 +395,112 @@ describe("KanbanCardDetailDialog", () => {
         description: expect.stringContaining("- Send receipt"),
         columnId: board.columns[1].id,
         tagIds: ["44444444-4444-4444-8444-444444444444"],
+      }),
+    );
+  });
+
+  test("asks before discarding unsaved edits on close and closes immediately when clean", async () => {
+    const user = userEvent.setup();
+    const board = makeBoard();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <KanbanCardDetailDialog
+        card={board.cards[0]}
+        columns={board.columns}
+        isSubmitting={false}
+        mode="edit"
+        onClose={onClose}
+        onCreateTag={vi.fn().mockResolvedValue(undefined)}
+        onDelete={vi.fn()}
+        onSave={vi.fn()}
+        open
+        t={t}
+        tags={board.tags}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: t.cancelAction }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockReset();
+    rerender(
+      <KanbanCardDetailDialog
+        card={board.cards[0]}
+        columns={board.columns}
+        isSubmitting={false}
+        mode="edit"
+        onClose={onClose}
+        onCreateTag={vi.fn().mockResolvedValue(undefined)}
+        onDelete={vi.fn()}
+        onSave={vi.fn()}
+        open
+        t={t}
+        tags={board.tags}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(t.cardTitleLabel), " updated");
+    await user.click(screen.getByRole("button", { name: t.cancelAction }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText(t.discardChangesTitle)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: t.keepEditingAction }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(t.cardTitleLabel)).toHaveValue(
+      "Prepare invoice packet updated",
+    );
+
+    await user.click(screen.getByRole("button", { name: t.cancelAction }));
+    await user.click(screen.getByRole("button", { name: t.discardAction }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("toggles GFM checklist items in read mode and enters edit mode when clicking the description area", async () => {
+    const user = userEvent.setup();
+    const board = makeBoard();
+    const checklistCard = {
+      ...board.cards[0],
+      description: "- [ ] First task\n- [x] Done task",
+    };
+    const onSave = vi.fn();
+
+    render(
+      <KanbanCardDetailDialog
+        card={checklistCard}
+        columns={board.columns}
+        isSubmitting={false}
+        mode="edit"
+        onClose={vi.fn()}
+        onCreateTag={vi.fn().mockResolvedValue(undefined)}
+        onDelete={vi.fn()}
+        onSave={onSave}
+        open
+        t={t}
+        tags={board.tags}
+      />,
+    );
+
+    const checkboxes = screen.getAllByRole("checkbox");
+    expect(checkboxes).toHaveLength(2);
+    expect(checkboxes[0]).not.toBeChecked();
+    expect(checkboxes[1]).toBeChecked();
+
+    await user.click(checkboxes[0]);
+    expect(checkboxes[0]).toBeChecked();
+
+    await user.click(
+      screen.getByRole("button", { name: t.cardEditDescriptionArea }),
+    );
+    expect(screen.getByLabelText(t.cardDescriptionLabel)).toHaveValue(
+      "- [x] First task\n- [x] Done task",
+    );
+
+    await user.click(screen.getByRole("button", { name: t.cardSaveAction }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: "- [x] First task\n- [x] Done task",
       }),
     );
   });

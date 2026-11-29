@@ -7,26 +7,23 @@ import {
 } from "~/domain/kanban/kanban-tag-color";
 
 const tagPillStyles: Record<KanbanTagColor, string> = {
-  neutral: "border-border bg-muted text-muted-foreground",
-  brand: "border-brand/30 bg-brand-soft text-brand-text",
-  blue: "border-info-line bg-info-soft text-info",
-  green: "border-success-line bg-success-soft text-success",
-  amber: "border-warning-line bg-warning-soft text-warning",
-  red: "border-destructive-line bg-destructive-soft text-destructive",
-  teal: "border-hint/45 border-l-3 border-l-hint bg-card text-foreground",
-  purple:
-    "border-chart-5/45 border-l-3 border-l-chart-5 bg-card text-foreground",
+  neutral: "border-border bg-card text-foreground",
+  blue: "border-info/45 bg-card text-foreground",
+  green: "border-success/45 bg-card text-foreground",
+  amber: "border-tag-amber/45 bg-card text-foreground",
+  red: "border-destructive/45 bg-card text-foreground",
+  teal: "border-hint/45 bg-card text-foreground",
+  purple: "border-tag-purple/45 bg-card text-foreground",
 };
 
 const tagSwatchStyles: Record<KanbanTagColor, string> = {
   neutral: "bg-muted-foreground",
-  brand: "bg-brand",
   blue: "bg-info",
   green: "bg-success",
-  amber: "bg-warning",
+  amber: "bg-tag-amber",
   red: "bg-destructive",
   teal: "bg-hint",
-  purple: "bg-chart-5",
+  purple: "bg-tag-purple",
 };
 
 export function KanbanTagChip({
@@ -47,10 +44,8 @@ export function KanbanTagChip({
   size?: "xs" | "sm";
 }) {
   const baseClassName = cn(
-    "inline-flex max-w-full items-center gap-1.5 rounded-md border font-medium transition-all",
-    size === "xs"
-      ? "px-1.5 py-0.5 text-[11px] leading-tight"
-      : "px-2 py-0.5 text-xs",
+    "inline-flex max-w-full items-center gap-1.5 rounded-md border font-medium text-xs leading-tight transition-all",
+    size === "xs" ? "px-1.5 py-0.5" : "px-2 py-0.5",
     tagPillStyles[color],
   );
   const dot = (
@@ -58,7 +53,7 @@ export function KanbanTagChip({
       aria-hidden="true"
       className={cn(
         "shrink-0 rounded-full",
-        size === "xs" ? "size-1.5" : "size-2",
+        size === "xs" ? "size-2" : "size-2.5",
         tagSwatchStyles[color],
       )}
     />
@@ -72,8 +67,8 @@ export function KanbanTagChip({
           baseClassName,
           "h-11 pointer-fine:h-7 shrink-0 cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           isSelected
-            ? "ring-2 ring-brand/60 ring-offset-1 ring-offset-background"
-            : "hover:border-brand/50",
+            ? "border-brand bg-brand-soft text-brand-text ring-1 ring-brand/45"
+            : "hover:border-brand/50 hover:bg-muted",
         )}
         onClick={onClick}
         type="button"
@@ -92,7 +87,7 @@ export function KanbanTagChip({
       {onRemove && (
         <button
           aria-label={removeLabel ?? name}
-          className="-mr-0.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm outline-none hover:bg-scrim/10 focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative -mr-0.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm outline-none after:absolute after:-inset-2.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-fine:after:inset-0"
           onClick={onRemove}
           type="button"
         >
