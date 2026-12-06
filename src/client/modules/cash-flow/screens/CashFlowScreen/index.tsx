@@ -45,6 +45,7 @@ import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
 import type {
+  CashFlowTransactionResponseDTO,
   CreateCashFlowTransactionRequestDTO,
   SyncCashFlowBankAccountRequestDTO,
 } from "~/contracts/http/cash-flow/cash-flow";
@@ -69,6 +70,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
   const bootstrap = useApp((state) => state.bootstrapCashFlow);
   const createTransaction = useApp((state) => state.createCashFlowTransaction);
   const syncBankAccount = useApp((state) => state.syncCashFlowBankAccount);
+  const updateTransaction = useApp((state) => state.updateCashFlowTransaction);
   const deleteTransaction = useApp((state) => state.deleteCashFlowTransaction);
   const clearError = useApp((state) => state.clearCashFlowError);
   const saveTransfer = useApp((state) => state.saveCashFlowTransfer);
@@ -77,6 +79,8 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
     useState<SaveCashFlowTransferRequestDTO>();
   const [editingTransferId, setEditingTransferId] = useState<string>();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] =
+    useState<CashFlowTransactionResponseDTO>();
   const [isSyncOpen, setIsSyncOpen] = useState(false);
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.cashFlowPage;
@@ -107,6 +111,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
   const errorMessages: Record<CashFlowErrorCode, string> = {
     loading: t.errorLoading,
     saving: t.errorSaving,
+    updating: t.errorUpdating,
     syncing: t.errorSyncing,
     deleting: t.errorDeleting,
     connecting: t.errorConnecting,
@@ -151,9 +156,25 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
     navigate({ to: "/cash-flow", search: {}, replace: true });
   }
 
-  async function onCreate(value: CreateCashFlowTransactionRequestDTO) {
-    const created = await createTransaction(value);
-    if (created) setIsCreateOpen(false);
+  function onOpenTransaction(transaction?: CashFlowTransactionResponseDTO) {
+    clearError();
+    setEditingTransaction(transaction);
+    setIsCreateOpen(true);
+  }
+
+  function onCloseTransaction() {
+    setIsCreateOpen(false);
+    setEditingTransaction(undefined);
+  }
+
+  async function onSaveTransaction(value: CreateCashFlowTransactionRequestDTO) {
+    let isSaved = false;
+    if (editingTransaction) {
+      isSaved = await updateTransaction(editingTransaction, value);
+    } else {
+      isSaved = await createTransaction(value);
+    }
+    if (isSaved) onCloseTransaction();
   }
 
   async function onSync(value: SyncCashFlowBankAccountRequestDTO) {
@@ -191,7 +212,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
           icon: Plus,
           isDisabled: isBootstrapping || dashboard.bankAccounts.length === 0,
           label: t.newTransaction,
-          onClick: () => setIsCreateOpen(true),
+          onClick: () => onOpenTransaction(),
         }}
         secondaryActions={[
           {
@@ -380,6 +401,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
             key={transactionListKey}
             locale={prefs.locale}
             onDelete={(transaction) => void deleteTransaction(transaction)}
+            onEdit={onOpenTransaction}
             onEditTransfer={onOpenTransfer}
             onDeleteTransfer={(id) => void deleteTransfer(id)}
             t={t}
@@ -423,10 +445,11 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
         earningCategories={dashboard.earningCategories}
         expenseCategories={dashboard.expenseCategories}
         isSubmitting={isSubmitting}
-        onClose={() => setIsCreateOpen(false)}
-        onSave={(value) => void onCreate(value)}
+        onClose={onCloseTransaction}
+        onSave={(value) => void onSaveTransaction(value)}
         open={isCreateOpen}
         t={t}
+        transaction={editingTransaction}
       />
       <CashFlowSyncDialog
         balances={Object.fromEntries(

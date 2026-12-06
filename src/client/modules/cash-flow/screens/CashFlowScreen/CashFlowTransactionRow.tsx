@@ -19,7 +19,7 @@ export function CashFlowTransactionRow({
   isSubmitting,
   locale,
   onDelete,
-  onEditTransfer,
+  onEdit,
   t,
   transaction,
 }: {
@@ -28,7 +28,7 @@ export function CashFlowTransactionRow({
   isSubmitting: boolean;
   locale: Locale;
   onDelete: () => void;
-  onEditTransfer?: () => void;
+  onEdit?: () => void;
   t: Dictionary["cashFlowPage"];
   transaction: CashFlowTransactionResponseDTO;
 }) {
@@ -90,18 +90,20 @@ export function CashFlowTransactionRow({
           </MonetaryValue>
         </span>
         <div className="flex shrink-0 justify-end gap-1 empty:hidden sm:min-w-8 sm:empty:flex">
-          {transaction.transferId && (
-            <Button
-              aria-label={t.transferEditAction}
-              disabled={isSubmitting}
-              onClick={onEditTransfer}
-              size="icon-sm"
-              type="button"
-              variant="ghost"
-            >
-              <Pencil />
-            </Button>
-          )}
+          <Button
+            aria-label={
+              transaction.transferId
+                ? t.transferEditAction
+                : t.editTransactionAction
+            }
+            disabled={isSubmitting}
+            onClick={onEdit}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <Pencil />
+          </Button>
           {!transaction.paymentId && (
             <ConfirmDialog
               cancelLabel={t.cancelAction}

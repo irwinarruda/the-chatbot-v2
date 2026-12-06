@@ -8,6 +8,7 @@ import type {
   CashFlowDeleteTransactionDTO,
   CashFlowSyncBankAccountBalanceDTO,
   CashFlowTransferDTO,
+  CashFlowUpdateTransactionDTO,
 } from "~/domain/cash-flow/cash-flow-commands";
 import { formatCashFlowDate } from "~/domain/cash-flow/cash-flow-date";
 import { CashFlowSpreadsheet } from "~/domain/cash-flow/cash-flow-spreadsheet";
@@ -181,22 +182,55 @@ export class CashFlowService {
     await this.spreadsheets.withLock(config.sheetId, async () => {
       const transactions =
         await this.spreadsheetResource.getAllTransactions(config);
-      const current = transactions[transaction.position];
-      if (
-        !current ||
-        formatCashFlowDate(current.date) !==
-          formatCashFlowDate(transaction.date) ||
-        current.value !== transaction.value ||
-        current.category !== transaction.category ||
-        current.description !== transaction.description ||
-        current.bankAccount !== transaction.bankAccount
-      ) {
+      this.getUnchangedTransaction(
+        transactions,
+        transaction.position,
+        transaction,
+      );
+      await this.removeTransaction(config, transactions, transaction.position);
+    });
+  }
+
+  async updateTransaction(dto: CashFlowUpdateTransactionDTO): Promise<void> {
+    this.validateTransactionInput({
+      phoneNumber: dto.phoneNumber,
+      ...dto.next,
+    });
+    const { sheet, credential } = await this.getUserAndSheet(dto.phoneNumber);
+    const config = {
+      sheetId: sheet.idSheet,
+      sheetAccessToken: credential.accessToken,
+    };
+    await this.spreadsheets.withLock(config.sheetId, async () => {
+      const transactions =
+        await this.spreadsheetResource.getAllTransactions(config);
+      const current = this.getUnchangedTransaction(
+        transactions,
+        dto.position,
+        dto.current,
+      );
+      if (current.transferId) {
         throw new ValidationException(
-          "This transaction changed in the spreadsheet",
-          "Reload the cash flow and try again",
+          "Transfers are edited as a linked pair",
+          "Edit the transfer instead of one of its entries",
         );
       }
-      await this.removeTransaction(config, transactions, transaction.position);
+      if (
+        current.paymentId &&
+        dto.next.type !== CashFlowTransactionType.Expense
+      ) {
+        throw new ValidationException("A bill payment must stay an expense");
+      }
+      let value = Math.abs(dto.next.value);
+      if (dto.next.type === CashFlowTransactionType.Expense) value = -value;
+      await this.spreadsheetResource.updateTransaction(config, dto.position, {
+        sheetId: config.sheetId,
+        date: dto.next.date,
+        value,
+        category: dto.next.category,
+        description: dto.next.description,
+        bankAccount: dto.next.bankAccount,
+      });
     });
   }
 
@@ -423,6 +457,28 @@ export class CashFlowService {
       ...new Set([...expenseCategories, ...earningCategories]),
     ];
     return { categories, bankAccounts };
+  }
+
+  private getUnchangedTransaction(
+    transactions: TransactionDTO[],
+    position: number,
+    expected: CashFlowUpdateTransactionDTO["current"],
+  ): TransactionDTO {
+    const current = transactions[position];
+    if (
+      !current ||
+      formatCashFlowDate(current.date) !== formatCashFlowDate(expected.date) ||
+      current.value !== expected.value ||
+      current.category !== expected.category ||
+      current.description !== expected.description ||
+      current.bankAccount !== expected.bankAccount
+    ) {
+      throw new ValidationException(
+        "This transaction changed in the spreadsheet",
+        "Reload the cash flow and try again",
+      );
+    }
+    return current;
   }
 
   private async removeTransaction(

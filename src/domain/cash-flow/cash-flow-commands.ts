@@ -32,6 +32,13 @@ export interface CashFlowDeleteTransactionDTO {
   bankAccount: string;
 }
 
+export interface CashFlowUpdateTransactionDTO {
+  phoneNumber: string;
+  position: number;
+  current: Omit<CashFlowDeleteTransactionDTO, "phoneNumber" | "position">;
+  next: Omit<CashFlowAddTransactionDTO, "phoneNumber">;
+}
+
 export interface CashFlowSyncBankAccountBalanceDTO {
   phoneNumber: string;
   bankAccount: string;

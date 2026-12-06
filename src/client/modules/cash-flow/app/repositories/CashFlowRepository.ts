@@ -11,6 +11,10 @@ export interface CashFlowRepository {
   load(): Promise<CashFlowDashboardResponseDTO>;
   create(dto: CreateCashFlowTransactionRequestDTO): Promise<void>;
   sync(dto: SyncCashFlowBankAccountRequestDTO): Promise<void>;
+  updateTransaction(
+    transaction: CashFlowTransactionResponseDTO,
+    dto: CreateCashFlowTransactionRequestDTO,
+  ): Promise<void>;
   deleteTransaction(transaction: CashFlowTransactionResponseDTO): Promise<void>;
   saveTransfer(
     dto: SaveCashFlowTransferRequestDTO,

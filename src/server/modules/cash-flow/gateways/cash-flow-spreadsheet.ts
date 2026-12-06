@@ -29,6 +29,11 @@ export interface CashFlowSpreadsheetGateway {
   addTransaction(transaction: AddTransactionDTO): Promise<void>;
   addExpense(expense: AddExpenseDTO): Promise<void>;
   addEarning(earning: AddEarningDTO): Promise<void>;
+  updateTransaction(
+    sheetConfig: SheetConfigDTO,
+    position: number,
+    transaction: TransactionDTO,
+  ): Promise<void>;
   deleteTransactions(
     sheetConfig: SheetConfigDTO,
     positions: number[],

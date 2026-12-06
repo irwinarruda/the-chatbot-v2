@@ -12,6 +12,7 @@ export function CashFlowTransactionList({
   isSubmitting,
   locale,
   onDelete,
+  onEdit,
   onEditTransfer,
   onDeleteTransfer,
   t,
@@ -22,6 +23,7 @@ export function CashFlowTransactionList({
   isSubmitting: boolean;
   locale: Locale;
   onDelete: (transaction: CashFlowTransactionResponseDTO) => void;
+  onEdit?: (transaction: CashFlowTransactionResponseDTO) => void;
   onEditTransfer?: (id: string) => void;
   onDeleteTransfer?: (id: string) => void;
   t: Dictionary["cashFlowPage"];
@@ -73,9 +75,12 @@ export function CashFlowTransactionList({
                 }
                 onDelete(transaction);
               }}
-              onEditTransfer={() => {
-                if (transaction.transferId)
+              onEdit={() => {
+                if (transaction.transferId) {
                   onEditTransfer?.(transaction.transferId);
+                  return;
+                }
+                onEdit?.(transaction);
               }}
               t={t}
               transaction={transaction}
