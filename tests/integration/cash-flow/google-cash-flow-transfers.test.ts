@@ -112,6 +112,83 @@ describe("Google Sheets linked writes", () => {
     },
   );
 
+  test("rewrites an edited row in place and keeps the user's note", async () => {
+    const { gateway, batchUpdate } = setup(
+      [row("NuConta", "-20", "User note"), row("NuConta", "-30", "")],
+      6,
+    );
+    const [expected] = await gateway.getAllTransactions(transfer);
+    await gateway.updateTransaction(transfer, 0, expected, {
+      sheetId: transfer.sheetId,
+      date: new Date("2026-09-10T12:00:00Z"),
+      value: 45.5,
+      category: "Salário",
+      description: "Bonus",
+      bankAccount: "Caju",
+    });
+    expect(batchUpdate).toHaveBeenCalledOnce();
+    const requests = batchUpdate.mock.calls[0][0].requestBody?.requests ?? [];
+    expect(requests.map((item) => item.updateCells?.start)).toEqual([
+      { sheetId: 42, rowIndex: 2, columnIndex: 1 },
+      { sheetId: 42, rowIndex: 2, columnIndex: 3 },
+    ]);
+    expect(requests[0].updateCells?.rows?.[0].values?.[0].note).toBe(
+      "User note",
+    );
+    expect(
+      requests[1].updateCells?.rows?.[0].values?.map(
+        (cell) =>
+          cell.userEnteredValue?.numberValue ??
+          cell.userEnteredValue?.stringValue,
+      ),
+    ).toEqual([45.5, "Salário", "Bonus", "Caju"]);
+    await expect(
+      gateway.updateTransaction(transfer, 5, expected, {
+        sheetId: transfer.sheetId,
+        date: transfer.date,
+        value: 1,
+        category: "Salário",
+        description: "Missing",
+        bankAccount: "Caju",
+      }),
+    ).rejects.toThrow(ValidationException);
+  });
+
+  test("does not edit a row that changed after it was checked", async () => {
+    const { gateway, batchUpdate } = setup(
+      [row("NuConta", "-20", ""), row("NuConta", "-30", "")],
+      6,
+    );
+    const [, expected] = await gateway.getAllTransactions(transfer);
+    await expect(
+      gateway.updateTransaction(transfer, 0, expected, {
+        ...expected,
+        description: "Edited",
+      }),
+    ).rejects.toThrow("This transaction changed in the spreadsheet");
+    expect(batchUpdate).not.toHaveBeenCalled();
+  });
+
+  test("keeps the bill link when a bill payment row is edited", async () => {
+    const { gateway, batchUpdate } = setup(
+      [row("NuConta", "-120,25", "the-chatbot:bill:bill-id:2026-09")],
+      6,
+    );
+    const [expected] = await gateway.getAllTransactions(transfer);
+    await gateway.updateTransaction(transfer, 0, expected, {
+      sheetId: transfer.sheetId,
+      date: transfer.date,
+      value: -130,
+      category: "Internet",
+      description: "Home internet",
+      bankAccount: "NuConta",
+    });
+    const requests = batchUpdate.mock.calls[0][0].requestBody?.requests ?? [];
+    expect(requests[0].updateCells?.rows?.[0].values?.[0].note).toBe(
+      "the-chatbot:bill:bill-id:2026-09",
+    );
+  });
+
   test("records a bill payment when the journal is full", async () => {
     const { gateway, batchUpdate } = setup([row("NuConta", "-20", "")], 3);
     const payment = await gateway.addBillPayment({

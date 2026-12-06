@@ -4,6 +4,7 @@ import {
   type CashFlowDashboardResponseDTO,
   CashFlowDashboardResponseDTO as CashFlowDashboardResponseSchema,
   DeleteCashFlowTransactionRequestDTO,
+  UpdateCashFlowTransactionRequestDTO,
 } from "~/contracts/http/cash-flow/cash-flow";
 import { CashFlowSpreadsheetPickerResponseDTO } from "~/contracts/http/cash-flow/cash-flow-spreadsheet";
 
@@ -51,6 +52,22 @@ export const apiCashFlowRepository: CashFlowRepository = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(dto),
     });
+  },
+
+  async updateTransaction(transaction, dto) {
+    await apiClient.request(
+      `/api/v1/web/cash-flow/transactions/${transaction.position}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          UpdateCashFlowTransactionRequestDTO.parse({
+            current: transaction,
+            next: dto,
+          }),
+        ),
+      },
+    );
   },
 
   async deleteTransaction(transaction) {

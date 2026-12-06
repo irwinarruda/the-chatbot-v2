@@ -12,6 +12,7 @@ import type { SaveCashFlowTransferRequestDTO } from "~/contracts/http/cash-flow/
 export type CashFlowErrorCode =
   | "loading"
   | "saving"
+  | "updating"
   | "syncing"
   | "deleting"
   | "connecting";
@@ -27,6 +28,10 @@ export interface CashFlowService {
   ) => Promise<boolean>;
   syncCashFlowBankAccount: (
     dto: SyncCashFlowBankAccountRequestDTO,
+  ) => Promise<boolean>;
+  updateCashFlowTransaction: (
+    transaction: CashFlowTransactionResponseDTO,
+    dto: CreateCashFlowTransactionRequestDTO,
   ) => Promise<boolean>;
   deleteCashFlowTransaction: (
     transaction: CashFlowTransactionResponseDTO,
@@ -135,6 +140,15 @@ export const createCashFlowService: StateCreator<CashFlowService> = (
       return mutateCashFlow(
         () => container.get("CashFlowRepository").sync(dto),
         "syncing",
+      );
+    },
+    updateCashFlowTransaction(transaction, dto) {
+      return mutateCashFlow(
+        () =>
+          container
+            .get("CashFlowRepository")
+            .updateTransaction(transaction, dto),
+        "updating",
       );
     },
     deleteCashFlowTransaction(transaction) {

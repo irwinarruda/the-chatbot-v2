@@ -47,6 +47,7 @@ describe("cashFlowSlice", () => {
       load: vi.fn(async () => createDashboard(loadCount++)),
       create: vi.fn(async () => {}),
       sync: vi.fn(async () => {}),
+      updateTransaction: vi.fn(async () => {}),
       deleteTransaction: vi.fn(async () => {}),
     };
     container.register("CashFlowRepository", service);
@@ -86,6 +87,76 @@ describe("cashFlowSlice", () => {
     expect(store.getState().isCashFlowSubmitting).toBe(false);
   });
 
+  test("edits a shown transaction and reloads the spreadsheet", async () => {
+    let loadCount = 0;
+    const service: CashFlowRepository = {
+      ...spreadsheetPort,
+      async saveTransfer() {},
+      async deleteTransfer() {},
+      load: vi.fn(async () => createDashboard(loadCount++)),
+      async create() {},
+      async sync() {},
+      updateTransaction: vi.fn(async () => {}),
+      async deleteTransaction() {},
+    };
+    container.register("CashFlowRepository", service);
+    const store = create<CashFlowService>()(createCashFlowService);
+    await store.getState().bootstrapCashFlow();
+    const [refund] = store.getState().cashFlowDashboard.transactions;
+    const edited = {
+      type: CashFlowTransactionType.Expense,
+      date: "2026-07-05",
+      value: 80,
+      category: "Food",
+      description: "Dinner",
+      bankAccount: "NuConta",
+    };
+
+    const isUpdated = await store
+      .getState()
+      .updateCashFlowTransaction(refund, edited);
+
+    expect(isUpdated).toBe(true);
+    expect(service.updateTransaction).toHaveBeenCalledWith(refund, edited);
+    expect(service.load).toHaveBeenCalledTimes(2);
+    expect(store.getState().cashFlowDashboard.transactions[0]?.position).toBe(
+      1,
+    );
+  });
+
+  test("reports a failed edit without reloading", async () => {
+    const service: CashFlowRepository = {
+      ...spreadsheetPort,
+      async saveTransfer() {},
+      async deleteTransfer() {},
+      load: vi.fn(async () => createDashboard(0)),
+      async create() {},
+      async sync() {},
+      async updateTransaction() {
+        throw new Error("spreadsheet changed");
+      },
+      async deleteTransaction() {},
+    };
+    container.register("CashFlowRepository", service);
+    const store = create<CashFlowService>()(createCashFlowService);
+    await store.getState().bootstrapCashFlow();
+    const [refund] = store.getState().cashFlowDashboard.transactions;
+
+    const isUpdated = await store.getState().updateCashFlowTransaction(refund, {
+      type: CashFlowTransactionType.Earning,
+      date: refund.date,
+      value: 250,
+      category: refund.category,
+      description: refund.description,
+      bankAccount: refund.bankAccount,
+    });
+
+    expect(isUpdated).toBe(false);
+    expect(store.getState().cashFlowError).toBe("updating");
+    expect(service.load).toHaveBeenCalledOnce();
+    expect(store.getState().isCashFlowSubmitting).toBe(false);
+  });
+
   test("keeps a successful mutation distinct from a failed refresh", async () => {
     let loadCount = 0;
     const service: CashFlowRepository = {
@@ -99,6 +170,7 @@ describe("cashFlowSlice", () => {
       },
       async create() {},
       async sync() {},
+      async updateTransaction() {},
       async deleteTransaction() {},
     };
     container.register("CashFlowRepository", service);
@@ -138,6 +210,7 @@ describe("cashFlowSlice", () => {
       },
       async create() {},
       async sync() {},
+      updateTransaction: vi.fn(async () => {}),
       deleteTransaction: vi.fn(async () => {}),
     };
     container.register("CashFlowRepository", service);
@@ -169,6 +242,7 @@ describe("cashFlowSlice", () => {
       ...spreadsheetPort,
       async create() {},
       async sync() {},
+      async updateTransaction() {},
       async deleteTransaction() {},
       async saveTransfer() {},
       deleteTransfer: () => mutation.promise,
@@ -194,6 +268,7 @@ describe("cashFlowSlice", () => {
       ...spreadsheetPort,
       async create() {},
       async sync() {},
+      async updateTransaction() {},
       async deleteTransaction() {},
       async saveTransfer() {},
       async deleteTransfer() {},
@@ -232,6 +307,7 @@ describe("cashFlowSlice", () => {
       load: vi.fn(async () => createDashboard(0)),
       create: vi.fn(async () => {}),
       sync: vi.fn(async () => {}),
+      updateTransaction: vi.fn(async () => {}),
       deleteTransaction: vi.fn(async () => {}),
     });
     container.register("SpreadsheetPickerGateway", { pickSpreadsheet });
@@ -268,6 +344,7 @@ describe("cashFlowSlice", () => {
       load: vi.fn(async () => createDashboard(0)),
       create: vi.fn(async () => {}),
       sync: vi.fn(async () => {}),
+      updateTransaction: vi.fn(async () => {}),
       deleteTransaction: vi.fn(async () => {}),
     });
     const pickSpreadsheet = vi.fn<() => Promise<string | undefined>>(

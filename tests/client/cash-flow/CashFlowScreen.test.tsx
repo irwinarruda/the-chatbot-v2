@@ -119,4 +119,141 @@ describe("CashFlowScreen", () => {
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(40);
   });
+
+  function seedEditableDashboard(transaction: CashFlowTransactionResponseDTO) {
+    const updateTransaction = vi.fn(async () => true);
+    useApp.setState({
+      bootstrapCashFlow: async () => {},
+      updateCashFlowTransaction: updateTransaction,
+      cashFlowDashboard: {
+        transactions: [transaction],
+        bankAccounts: ["NuConta", "Caju"],
+        expenseCategories: ["Food", "Market"],
+        earningCategories: ["Salary", "Refund"],
+        bankAccountStatuses: [],
+      },
+    });
+    return updateTransaction;
+  }
+
+  const lunch: CashFlowTransactionResponseDTO = {
+    position: 0,
+    date: "2026-07-02",
+    value: -25,
+    type: CashFlowTransactionType.Expense,
+    category: "Food",
+    description: "Lunch",
+    bankAccount: "NuConta",
+  };
+
+  test("edits every field of a transaction from its row", async () => {
+    const updateTransaction = seedEditableDashboard(lunch);
+    const user = userEvent.setup();
+    render(<CashFlowScreen search={{}} />);
+
+    await user.click(
+      screen.getByRole("button", { name: t.editTransactionAction }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: t.editTransactionAction,
+    });
+    expect(within(dialog).getByLabelText(t.amountLabel)).toHaveValue(25);
+    expect(within(dialog).getByLabelText(t.descriptionLabel)).toHaveValue(
+      "Lunch",
+    );
+    await user.click(within(dialog).getByRole("button", { name: t.earning }));
+    const amount = within(dialog).getByLabelText(t.amountLabel);
+    await user.clear(amount);
+    await user.type(amount, "30.5");
+    const date = within(dialog).getByLabelText(t.dateLabel);
+    await user.clear(date);
+    await user.type(date, "2026-07-05");
+    const description = within(dialog).getByLabelText(t.descriptionLabel);
+    await user.clear(description);
+    await user.type(description, "Lunch refund");
+    await user.selectOptions(
+      within(dialog).getByLabelText(t.bankAccountLabel),
+      "Caju",
+    );
+    await user.selectOptions(
+      within(dialog).getByLabelText(t.categoryLabel),
+      "Refund",
+    );
+    await user.click(
+      screen.getByRole("button", { name: t.saveTransactionAction }),
+    );
+
+    expect(updateTransaction).toHaveBeenCalledWith(lunch, {
+      type: CashFlowTransactionType.Earning,
+      date: "2026-07-05",
+      value: 30.5,
+      category: "Refund",
+      description: "Lunch refund",
+      bankAccount: "Caju",
+    });
+    expect(
+      screen.queryByRole("dialog", { name: t.editTransactionAction }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("keeps a category and account the spreadsheet lists no longer", async () => {
+    const legacy = {
+      ...lunch,
+      category: "Old groceries",
+      bankAccount: "Closed account",
+    };
+    const updateTransaction = seedEditableDashboard(legacy);
+    const user = userEvent.setup();
+    render(<CashFlowScreen search={{}} />);
+
+    await user.click(
+      screen.getByRole("button", { name: t.editTransactionAction }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: t.saveTransactionAction }),
+    );
+
+    expect(updateTransaction).toHaveBeenCalledWith(
+      legacy,
+      expect.objectContaining({
+        category: "Old groceries",
+        bankAccount: "Closed account",
+        value: 25,
+      }),
+    );
+  });
+
+  test("keeps a bill payment an expense while editing it", async () => {
+    seedEditableDashboard({ ...lunch, paymentId: "bill-id:2026-07" });
+    const user = userEvent.setup();
+    render(<CashFlowScreen search={{}} />);
+
+    await user.click(
+      screen.getByRole("button", { name: t.editTransactionAction }),
+    );
+
+    expect(screen.getByRole("button", { name: t.earning })).toBeDisabled();
+  });
+
+  test("shows a failed edit inside the open dialog", async () => {
+    const updateTransaction = seedEditableDashboard(lunch);
+    updateTransaction.mockImplementation(async () => {
+      useApp.setState({ cashFlowError: "updating" });
+      return false;
+    });
+    const user = userEvent.setup();
+    render(<CashFlowScreen search={{}} />);
+
+    await user.click(
+      screen.getByRole("button", { name: t.editTransactionAction }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: t.saveTransactionAction }),
+    );
+
+    const dialog = screen.getByRole("dialog", {
+      name: t.editTransactionAction,
+    });
+    expect(within(dialog).getByText(t.errorUpdating)).toBeInTheDocument();
+  });
 });

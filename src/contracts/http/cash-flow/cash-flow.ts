@@ -64,6 +64,15 @@ export type CreateCashFlowTransactionRequestDTO = z.infer<
   typeof CreateCashFlowTransactionRequestDTO
 >;
 
+export const UpdateCashFlowTransactionRequestDTO = z.object({
+  current: DeleteCashFlowTransactionRequestDTO,
+  next: CreateCashFlowTransactionRequestDTO,
+});
+
+export type UpdateCashFlowTransactionRequestDTO = z.infer<
+  typeof UpdateCashFlowTransactionRequestDTO
+>;
+
 export const SyncCashFlowBankAccountRequestDTO = z.object({
   date: z.iso.date(),
   currentBalance: z.number().finite(),

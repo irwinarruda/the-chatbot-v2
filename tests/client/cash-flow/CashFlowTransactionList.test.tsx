@@ -45,6 +45,8 @@ describe("CashFlowTransactionList", () => {
         isSubmitting={false}
         locale="en"
         onDelete={() => {}}
+        onEdit={() => {}}
+        onEditTransfer={() => {}}
         t={t}
         transactions={createTransactions(45)}
       />,

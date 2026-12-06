@@ -19,7 +19,10 @@ import {
   NativeSelectOption,
 } from "~/client/shared/components/ui/native-select";
 import type { Dictionary } from "~/client/shared/i18n/dictionary";
-import type { CreateCashFlowTransactionRequestDTO } from "~/contracts/http/cash-flow/cash-flow";
+import type {
+  CashFlowTransactionResponseDTO,
+  CreateCashFlowTransactionRequestDTO,
+} from "~/contracts/http/cash-flow/cash-flow";
 import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
 
 type TransactionFormErrors = {
@@ -45,6 +48,7 @@ export function CashFlowTransactionForm({
   onSubmit,
   open,
   t,
+  transaction,
 }: {
   bankAccounts: string[];
   earningCategories: string[];
@@ -54,6 +58,7 @@ export function CashFlowTransactionForm({
   onSubmit: (value: CreateCashFlowTransactionRequestDTO) => void;
   open: boolean;
   t: Dictionary["cashFlowPage"];
+  transaction?: CashFlowTransactionResponseDTO;
 }) {
   const [type, setType] = useState<CashFlowTransactionType>(
     CashFlowTransactionType.Expense,
@@ -67,10 +72,16 @@ export function CashFlowTransactionForm({
   const fieldId = useId();
   const valueRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLInputElement>(null);
-  const categories =
+  const isBillPayment = Boolean(transaction?.paymentId);
+  const typeCategories =
     type === CashFlowTransactionType.Expense
       ? expenseCategories
       : earningCategories;
+  const categories = withCurrentOption(
+    typeCategories,
+    transaction?.type === type ? transaction.category : undefined,
+  );
+  const accounts = withCurrentOption(bankAccounts, transaction?.bankAccount);
 
   function onTypeSelect(nextType: CashFlowTransactionType) {
     setType(nextType);
@@ -78,7 +89,9 @@ export function CashFlowTransactionForm({
       nextType === CashFlowTransactionType.Expense
         ? expenseCategories
         : earningCategories;
-    setCategory(nextCategories[0] ?? "");
+    let nextCategory = nextCategories[0] ?? "";
+    if (transaction?.type === nextType) nextCategory = transaction.category;
+    setCategory(nextCategory);
     setErrors((current) => ({ ...current, category: undefined }));
   }
 
@@ -114,14 +127,23 @@ export function CashFlowTransactionForm({
 
   useEffect(() => {
     if (!open) return;
+    setErrors({});
+    if (transaction) {
+      setType(transaction.type);
+      setDate(transaction.date);
+      setValue(String(Math.abs(transaction.value)));
+      setDescription(transaction.description);
+      setBankAccount(transaction.bankAccount);
+      setCategory(transaction.category);
+      return;
+    }
     setType(CashFlowTransactionType.Expense);
     setDate(todayFormatter.format(new Date()));
     setValue("");
     setDescription("");
     setBankAccount(bankAccounts[0] ?? "");
     setCategory(expenseCategories[0] ?? "");
-    setErrors({});
-  }, [open, bankAccounts, expenseCategories]);
+  }, [open, bankAccounts, expenseCategories, transaction]);
 
   return (
     <form
@@ -146,6 +168,7 @@ export function CashFlowTransactionForm({
           </Button>
           <Button
             aria-pressed={type === CashFlowTransactionType.Earning}
+            disabled={isBillPayment}
             className="border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm [&[aria-pressed=true]_svg]:text-success"
             onClick={() => onTypeSelect(CashFlowTransactionType.Earning)}
             type="button"
@@ -230,7 +253,7 @@ export function CashFlowTransactionForm({
             required
             value={bankAccount}
           >
-            {bankAccounts.map((account) => (
+            {accounts.map((account) => (
               <NativeSelectOption key={account} value={account}>
                 {account}
               </NativeSelectOption>
@@ -265,4 +288,9 @@ export function CashFlowTransactionForm({
       </div>
     </form>
   );
+}
+
+function withCurrentOption(options: string[], current?: string) {
+  if (!current || options.includes(current)) return options;
+  return [current, ...options];
 }

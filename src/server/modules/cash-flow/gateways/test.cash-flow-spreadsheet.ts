@@ -118,6 +118,41 @@ export class TestCashFlowSpreadsheetGateway
     await this.addTransaction(earning);
   }
 
+  async updateTransaction(
+    sheetConfig: SheetConfigDTO,
+    position: number,
+    expected: TransactionDTO,
+    transaction: TransactionDTO,
+  ): Promise<void> {
+    const transactions = await this.getAllTransactions(sheetConfig);
+    const current = transactions[position];
+    if (!current) {
+      throw new ValidationException(
+        "The transaction could not be found",
+        "Reload the cash flow and try again",
+      );
+    }
+    if (
+      current.date.getTime() !== expected.date.getTime() ||
+      current.value !== expected.value ||
+      current.category !== expected.category ||
+      current.description !== expected.description ||
+      current.bankAccount !== expected.bankAccount ||
+      current.transferId !== expected.transferId ||
+      current.paymentId !== expected.paymentId
+    ) {
+      throw new ValidationException(
+        "This transaction changed in the spreadsheet",
+        "Reload the cash flow and try again",
+      );
+    }
+    Object.assign(current, {
+      ...transaction,
+      transferId: current.transferId,
+      paymentId: current.paymentId,
+    });
+  }
+
   async deleteTransactions(
     sheetConfig: SheetConfigDTO,
     positions: number[],
