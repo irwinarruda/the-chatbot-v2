@@ -11,6 +11,7 @@ const t = getDictionary("en").cashFlowPage;
 function renderRow(
   patch: Partial<CashFlowTransactionResponseDTO> = {},
   onDelete = () => {},
+  onEdit = () => {},
 ) {
   return render(
     <CashFlowTransactionRow
@@ -21,6 +22,7 @@ function renderRow(
       isSubmitting={false}
       locale="en"
       onDelete={onDelete}
+      onEdit={onEdit}
       t={t}
       transaction={{
         position: 4,
@@ -68,5 +70,27 @@ describe("CashFlowTransactionRow", () => {
     expect(
       screen.queryByRole("button", { name: t.deleteTransactionAction }),
     ).not.toBeInTheDocument();
+  });
+
+  test("offers an edit on every kind of row", async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    const { unmount } = renderRow({}, () => {}, onEdit);
+    await user.click(
+      screen.getByRole("button", { name: t.editTransactionAction }),
+    );
+    expect(onEdit).toHaveBeenCalledOnce();
+    unmount();
+
+    const bill = renderRow({ paymentId: "bill-id:2026-07" });
+    expect(
+      screen.getByRole("button", { name: t.editTransactionAction }),
+    ).toBeInTheDocument();
+    bill.unmount();
+
+    renderRow({ transferId: "a5337eac-71f5-4cce-9a4e-f2e4a95d789f" });
+    expect(
+      screen.getByRole("button", { name: t.transferEditAction }),
+    ).toBeInTheDocument();
   });
 });

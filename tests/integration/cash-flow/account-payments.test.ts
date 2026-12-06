@@ -282,6 +282,147 @@ describe("Deleting any transaction", () => {
   });
 });
 
+describe("Editing any transaction", () => {
+  async function getShownTransactions() {
+    const dashboard = await cashFlow.getDashboard(phoneNumber, date);
+    return toCashFlowDashboardResponse(dashboard).transactions;
+  }
+
+  function editShown(
+    transaction: Awaited<ReturnType<typeof getShownTransactions>>[number],
+    next: Partial<
+      Parameters<CashFlowService["updateTransaction"]>[0]["next"]
+    > = {},
+  ) {
+    return cashFlow.updateTransaction({
+      phoneNumber,
+      position: transaction.position,
+      current: {
+        ...transaction,
+        date: new Date(`${transaction.date}T12:00:00.000Z`),
+      },
+      next: {
+        type: transaction.type,
+        date: new Date(`${transaction.date}T12:00:00.000Z`),
+        value: Math.abs(transaction.value),
+        category: transaction.category,
+        description: transaction.description,
+        bankAccount: transaction.bankAccount,
+        ...next,
+      },
+    });
+  }
+
+  async function addExpenses(descriptions: string[]) {
+    for (const [index, description] of descriptions.entries()) {
+      await cashFlow.addExpense({
+        phoneNumber,
+        date,
+        value: 10 + index,
+        category: "Delivery",
+        description,
+        bankAccount: "NuConta",
+      });
+    }
+  }
+
+  test("changes every field of a row and keeps it in its place", async () => {
+    await setupUser();
+    await addExpenses(["Lunch", "Dinner", "Coffee"]);
+    const [, dinner] = await getShownTransactions();
+
+    await editShown(dinner, {
+      type: "Earning",
+      date: new Date("2026-09-10T12:00:00.000Z"),
+      value: 42.5,
+      category: "Salário",
+      description: "Dinner refund",
+      bankAccount: "Caju",
+    });
+
+    expect(await cashFlow.getAllTransactions(phoneNumber)).toMatchObject([
+      { description: "Lunch", value: -10 },
+      {
+        description: "Dinner refund",
+        value: 42.5,
+        category: "Salário",
+        bankAccount: "Caju",
+        date: new Date("2026-09-10T12:00:00.000Z"),
+      },
+      { description: "Coffee", value: -12 },
+    ]);
+  });
+
+  test("refuses to edit a row that changed since the user saw it", async () => {
+    await setupUser();
+    await addExpenses(["Lunch", "Dinner"]);
+    const [lunch] = await getShownTransactions();
+    await editShown(lunch, { value: 15 });
+
+    await expect(editShown(lunch, { value: 20 })).rejects.toThrow(
+      ValidationException,
+    );
+    await expect(
+      editShown({ ...lunch, position: 1 }, { value: 20 }),
+    ).rejects.toThrow(ValidationException);
+    expect(
+      (await cashFlow.getAllTransactions(phoneNumber)).map(
+        (item) => item.value,
+      ),
+    ).toEqual([-15, -11]);
+  });
+
+  test("rejects an empty field or a non-positive amount", async () => {
+    await setupUser();
+    await addExpenses(["Lunch"]);
+    const [lunch] = await getShownTransactions();
+
+    await expect(editShown(lunch, { value: 0 })).rejects.toThrow(
+      ValidationException,
+    );
+    await expect(editShown(lunch, { description: " " })).rejects.toThrow(
+      ValidationException,
+    );
+    expect(await cashFlow.getAllTransactions(phoneNumber)).toMatchObject([
+      { description: "Lunch", value: -10 },
+    ]);
+  });
+
+  test("sends one side of a transfer to the transfer editor", async () => {
+    await setupUser();
+    await cashFlow.transferBetweenBankAccounts(transfer);
+    const [debit] = await getShownTransactions();
+
+    await expect(editShown(debit, { value: 1 })).rejects.toThrow(
+      ValidationException,
+    );
+    expect(
+      (await cashFlow.getAllTransactions(phoneNumber)).map(
+        (item) => item.value,
+      ),
+    ).toEqual([-transfer.value, transfer.value]);
+  });
+
+  test("edits a bill payment as an expense and keeps its bill link", async () => {
+    const { user, bill, dto } = await setupBill();
+    await payments.payFromAccount(user.id, phoneNumber, bill.expense.id, dto);
+    const [payment] = await getShownTransactions();
+
+    await expect(editShown(payment, { type: "Earning" })).rejects.toThrow(
+      ValidationException,
+    );
+    await editShown(payment, { value: 130, description: "Fiber internet" });
+
+    expect(await cashFlow.getAllTransactions(phoneNumber)).toMatchObject([
+      {
+        paymentId: `${bill.expense.id}:${month}`,
+        value: -130,
+        description: "Fiber internet",
+      },
+    ]);
+  });
+});
+
 describe("Monthly bill bank payments", () => {
   test("creates one expense for concurrent requests, keeps checkbox-only behavior, and isolates months", async () => {
     const { user, bill, dto } = await setupBill();

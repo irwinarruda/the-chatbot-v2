@@ -140,6 +140,39 @@ export class GoogleCashFlowSpreadsheetGateway
     });
   }
 
+  async updateTransaction(
+    sheetConfig: SheetConfigDTO,
+    position: number,
+    expected: TransactionDTO,
+    transaction: TransactionDTO,
+  ): Promise<void> {
+    return this.withRetry(async () => {
+      const journal = await this.readJournal(sheetConfig);
+      const current = journal.transactions[position];
+      if (!current) {
+        throw new ValidationException(
+          "The transaction could not be found",
+          "Reload the cash flow and try again",
+        );
+      }
+      if (!this.isSameTransaction(current, expected)) {
+        throw new ValidationException(
+          "This transaction changed in the spreadsheet",
+          "Reload the cash flow and try again",
+        );
+      }
+      await this.writeJournal(sheetConfig, journal.sheetId, journal.rowCount, [
+        {
+          ...transaction,
+          transferId: current.transferId,
+          paymentId: current.paymentId,
+          note: current.note,
+          rowIndex: current.rowIndex,
+        },
+      ]);
+    });
+  }
+
   getSpreadsheetIdByUrl(url: string): string {
     if (!url.includes("docs.google.com/spreadsheets")) {
       throw new ValidationException(
@@ -163,7 +196,7 @@ export class GoogleCashFlowSpreadsheetGateway
   ): Promise<TransactionDTO[]> {
     const journal = await this.readJournal(sheetConfig);
     return journal.transactions.map(
-      ({ rowIndex, ...transaction }) => transaction,
+      ({ rowIndex, note, ...transaction }) => transaction,
     );
   }
 
@@ -262,6 +295,7 @@ export class GoogleCashFlowSpreadsheetGateway
         {
           sheetId: config.sheetId,
           rowIndex,
+          note,
           transferId,
           paymentId,
           date: this.parseDate(cells[0].formattedValue),
@@ -291,11 +325,11 @@ export class GoogleCashFlowSpreadsheetGateway
     config: SheetConfigDTO,
     sheetId: number,
     rowCount: number,
-    transactions: (TransactionDTO & { rowIndex: number })[],
+    transactions: (TransactionDTO & { rowIndex: number; note?: string })[],
   ) {
     const requests: sheets_v4.Schema$Request[] = transactions.flatMap(
       (item) => {
-        let note = "";
+        let note = item.note ?? "";
         if (item.transferId) note = `the-chatbot:transfer:${item.transferId}`;
         if (item.paymentId) note = `the-chatbot:bill:${item.paymentId}`;
         const date = new Date(`${formatCashFlowDate(item.date)}T00:00:00Z`);
@@ -559,6 +593,21 @@ export class GoogleCashFlowSpreadsheetGateway
             item.balance !== 0,
         );
     });
+  }
+
+  private isSameTransaction(
+    current: TransactionDTO,
+    expected: TransactionDTO,
+  ): boolean {
+    return (
+      formatCashFlowDate(current.date) === formatCashFlowDate(expected.date) &&
+      current.value === expected.value &&
+      current.category === expected.category &&
+      current.description === expected.description &&
+      current.bankAccount === expected.bankAccount &&
+      current.transferId === expected.transferId &&
+      current.paymentId === expected.paymentId
+    );
   }
 
   private async withRetry<T>(operation: () => Promise<T>): Promise<T> {
