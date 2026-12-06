@@ -234,4 +234,26 @@ describe("CashFlowScreen", () => {
 
     expect(screen.getByRole("button", { name: t.earning })).toBeDisabled();
   });
+
+  test("shows a failed edit inside the open dialog", async () => {
+    const updateTransaction = seedEditableDashboard(lunch);
+    updateTransaction.mockImplementation(async () => {
+      useApp.setState({ cashFlowError: "updating" });
+      return false;
+    });
+    const user = userEvent.setup();
+    render(<CashFlowScreen search={{}} />);
+
+    await user.click(
+      screen.getByRole("button", { name: t.editTransactionAction }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: t.saveTransactionAction }),
+    );
+
+    const dialog = screen.getByRole("dialog", {
+      name: t.editTransactionAction,
+    });
+    expect(within(dialog).getByText(t.errorUpdating)).toBeInTheDocument();
+  });
 });

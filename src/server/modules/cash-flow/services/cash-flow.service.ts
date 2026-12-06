@@ -223,14 +223,19 @@ export class CashFlowService {
       }
       let value = Math.abs(dto.next.value);
       if (dto.next.type === CashFlowTransactionType.Expense) value = -value;
-      await this.spreadsheetResource.updateTransaction(config, dto.position, {
-        sheetId: config.sheetId,
-        date: dto.next.date,
-        value,
-        category: dto.next.category,
-        description: dto.next.description,
-        bankAccount: dto.next.bankAccount,
-      });
+      await this.spreadsheetResource.updateTransaction(
+        config,
+        dto.position,
+        current,
+        {
+          sheetId: config.sheetId,
+          date: dto.next.date,
+          value,
+          category: dto.next.category,
+          description: dto.next.description,
+          bankAccount: dto.next.bankAccount,
+        },
+      );
     });
   }
 

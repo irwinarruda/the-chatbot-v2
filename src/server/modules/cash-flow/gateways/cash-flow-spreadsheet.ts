@@ -32,6 +32,7 @@ export interface CashFlowSpreadsheetGateway {
   updateTransaction(
     sheetConfig: SheetConfigDTO,
     position: number,
+    expected: TransactionDTO,
     transaction: TransactionDTO,
   ): Promise<void>;
   deleteTransactions(

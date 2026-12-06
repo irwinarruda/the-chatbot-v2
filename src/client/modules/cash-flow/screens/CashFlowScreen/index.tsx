@@ -164,7 +164,6 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
 
   function onCloseTransaction() {
     setIsCreateOpen(false);
-    setEditingTransaction(undefined);
   }
 
   async function onSaveTransaction(value: CreateCashFlowTransactionRequestDTO) {
@@ -443,6 +442,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
       <CashFlowTransactionDialog
         bankAccounts={dashboard.bankAccounts}
         earningCategories={dashboard.earningCategories}
+        error={errorMessage}
         expenseCategories={dashboard.expenseCategories}
         isSubmitting={isSubmitting}
         onClose={onCloseTransaction}

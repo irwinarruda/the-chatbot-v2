@@ -143,6 +143,7 @@ export class GoogleCashFlowSpreadsheetGateway
   async updateTransaction(
     sheetConfig: SheetConfigDTO,
     position: number,
+    expected: TransactionDTO,
     transaction: TransactionDTO,
   ): Promise<void> {
     return this.withRetry(async () => {
@@ -151,6 +152,12 @@ export class GoogleCashFlowSpreadsheetGateway
       if (!current) {
         throw new ValidationException(
           "The transaction could not be found",
+          "Reload the cash flow and try again",
+        );
+      }
+      if (!this.isSameTransaction(current, expected)) {
+        throw new ValidationException(
+          "This transaction changed in the spreadsheet",
           "Reload the cash flow and try again",
         );
       }
@@ -586,6 +593,21 @@ export class GoogleCashFlowSpreadsheetGateway
             item.balance !== 0,
         );
     });
+  }
+
+  private isSameTransaction(
+    current: TransactionDTO,
+    expected: TransactionDTO,
+  ): boolean {
+    return (
+      formatCashFlowDate(current.date) === formatCashFlowDate(expected.date) &&
+      current.value === expected.value &&
+      current.category === expected.category &&
+      current.description === expected.description &&
+      current.bankAccount === expected.bankAccount &&
+      current.transferId === expected.transferId &&
+      current.paymentId === expected.paymentId
+    );
   }
 
   private async withRetry<T>(operation: () => Promise<T>): Promise<T> {

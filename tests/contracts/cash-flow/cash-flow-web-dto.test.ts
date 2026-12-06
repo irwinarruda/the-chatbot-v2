@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { parseCashFlowDashboard } from "~/client/modules/cash-flow/app/repositories/ApiCashFlowRepository";
-import { DeleteCashFlowTransactionRequestDTO } from "~/contracts/http/cash-flow/cash-flow";
+import {
+  DeleteCashFlowTransactionRequestDTO,
+  UpdateCashFlowTransactionRequestDTO,
+} from "~/contracts/http/cash-flow/cash-flow";
 import { toCashFlowDashboardResponse } from "~/contracts/http/cash-flow/cash-flow-mapper";
 import type { CashFlowDashboardDTO } from "~/domain/cash-flow/cash-flow-commands";
 import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
@@ -72,6 +75,34 @@ describe("Cash flow web contracts", () => {
       DeleteCashFlowTransactionRequestDTO.safeParse({
         ...transaction,
         date: "02/07/2026",
+      }).success,
+    ).toBe(false);
+  });
+
+  test("validates the current row and its edited values", () => {
+    const current = {
+      date: "2026-07-02",
+      value: -25.5,
+      category: "Food",
+      description: "Lunch",
+      bankAccount: "NuConta",
+    };
+    const next = {
+      type: CashFlowTransactionType.Earning,
+      date: "2026-07-05",
+      value: 30,
+      category: "Refund",
+      description: "Lunch refund",
+      bankAccount: "Caju",
+    };
+
+    expect(
+      UpdateCashFlowTransactionRequestDTO.parse({ current, next }),
+    ).toEqual({ current, next });
+    expect(
+      UpdateCashFlowTransactionRequestDTO.safeParse({
+        current,
+        next: { ...next, value: 0 },
       }).success,
     ).toBe(false);
   });

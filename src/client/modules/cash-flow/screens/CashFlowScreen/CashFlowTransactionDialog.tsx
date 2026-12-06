@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { TerminalResponsiveOverlay } from "~/client/shared/components/terminal/TerminalResponsiveOverlay";
+import { Alert, AlertDescription } from "~/client/shared/components/ui/alert";
 import { Button } from "~/client/shared/components/ui/button";
 import type { Dictionary } from "~/client/shared/i18n/dictionary";
 import type {
@@ -11,6 +12,7 @@ import { CashFlowTransactionForm } from "./CashFlowTransactionForm";
 export function CashFlowTransactionDialog({
   bankAccounts,
   earningCategories,
+  error,
   expenseCategories,
   isSubmitting,
   onClose,
@@ -21,6 +23,7 @@ export function CashFlowTransactionDialog({
 }: {
   bankAccounts: string[];
   earningCategories: string[];
+  error?: string;
   expenseCategories: string[];
   isSubmitting: boolean;
   onClose: () => void;
@@ -52,6 +55,11 @@ export function CashFlowTransactionDialog({
       open={open}
       title={isEditing ? t.editTransactionAction : t.newTransaction}
     >
+      {error && (
+        <Alert className="mb-4" variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
       <CashFlowTransactionForm
         bankAccounts={bankAccounts}
         earningCategories={earningCategories}

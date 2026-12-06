@@ -117,7 +117,8 @@ describe("Google Sheets linked writes", () => {
       [row("NuConta", "-20", "User note"), row("NuConta", "-30", "")],
       6,
     );
-    await gateway.updateTransaction(transfer, 0, {
+    const [expected] = await gateway.getAllTransactions(transfer);
+    await gateway.updateTransaction(transfer, 0, expected, {
       sheetId: transfer.sheetId,
       date: new Date("2026-09-10T12:00:00Z"),
       value: 45.5,
@@ -142,7 +143,7 @@ describe("Google Sheets linked writes", () => {
       ),
     ).toEqual([45.5, "Salário", "Bonus", "Caju"]);
     await expect(
-      gateway.updateTransaction(transfer, 5, {
+      gateway.updateTransaction(transfer, 5, expected, {
         sheetId: transfer.sheetId,
         date: transfer.date,
         value: 1,
@@ -153,12 +154,28 @@ describe("Google Sheets linked writes", () => {
     ).rejects.toThrow(ValidationException);
   });
 
+  test("does not edit a row that changed after it was checked", async () => {
+    const { gateway, batchUpdate } = setup(
+      [row("NuConta", "-20", ""), row("NuConta", "-30", "")],
+      6,
+    );
+    const [, expected] = await gateway.getAllTransactions(transfer);
+    await expect(
+      gateway.updateTransaction(transfer, 0, expected, {
+        ...expected,
+        description: "Edited",
+      }),
+    ).rejects.toThrow("This transaction changed in the spreadsheet");
+    expect(batchUpdate).not.toHaveBeenCalled();
+  });
+
   test("keeps the bill link when a bill payment row is edited", async () => {
     const { gateway, batchUpdate } = setup(
       [row("NuConta", "-120,25", "the-chatbot:bill:bill-id:2026-09")],
       6,
     );
-    await gateway.updateTransaction(transfer, 0, {
+    const [expected] = await gateway.getAllTransactions(transfer);
+    await gateway.updateTransaction(transfer, 0, expected, {
       sheetId: transfer.sheetId,
       date: transfer.date,
       value: -130,
