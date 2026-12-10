@@ -13,6 +13,7 @@ import type {
   KanbanBoardResponseDTO,
   KanbanTagResponseDTO,
 } from "~/contracts/http/kanban/kanban";
+import { createDeferred } from "~/tests/support/create-deferred";
 
 const navigateMock = vi.fn();
 
@@ -474,6 +475,41 @@ describe("KanbanCardDetailDialog", () => {
         }),
       { timeout: 3000 },
     );
+  });
+
+  test("creates a tag once when Enter is pressed again while it is being created", async () => {
+    const user = userEvent.setup();
+    const board = makeBoard();
+    const creation = createDeferred<KanbanTagResponseDTO | undefined>();
+    const onCreateTag = vi.fn(() => creation.promise);
+
+    render(
+      <KanbanCardDetailDialog
+        card={board.cards[0]}
+        columns={board.columns}
+        isSubmitting={false}
+        mode="edit"
+        onClose={vi.fn()}
+        onCreateTag={onCreateTag}
+        onDelete={vi.fn()}
+        onUpdate={vi.fn().mockResolvedValue(true)}
+        open
+        t={t}
+        tags={board.tags}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: t.cardAddTag }));
+    await user.type(
+      screen.getByLabelText(t.tagSearchPlaceholder),
+      "Priority{Enter}{Enter}{Enter}",
+    );
+
+    expect(onCreateTag).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      creation.resolve(undefined);
+      await creation.promise;
+    });
   });
 
   test("closes at once when clean and saves a pending edit before closing", async () => {

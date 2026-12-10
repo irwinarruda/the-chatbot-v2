@@ -56,9 +56,9 @@ export function KanbanTagPicker({
   }
 
   async function onCreateNewTag() {
+    if (!canCreateTag || isCreatingTag) return;
+    setIsCreatingTag(true);
     try {
-      if (!canCreateTag || isCreatingTag) return;
-      setIsCreatingTag(true);
       const created = await onCreateTag({
         name: newTagName,
         color: newTagColor,
@@ -101,11 +101,12 @@ export function KanbanTagPicker({
               const isAttached = selectedTagIds.includes(tag.id);
               return (
                 <li key={tag.id}>
-                  <button
+                  <Button
                     aria-pressed={isAttached}
-                    className="flex min-h-11 pointer-fine:min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full justify-between px-1.5 pointer-fine:px-1.5"
                     onClick={() => onToggleTag(tag.id)}
                     type="button"
+                    variant="ghost"
                   >
                     <KanbanTagChip color={tag.color} name={tag.name} />
                     {isAttached && (
@@ -114,7 +115,7 @@ export function KanbanTagPicker({
                         className="size-4 shrink-0 text-brand-text"
                       />
                     )}
-                  </button>
+                  </Button>
                 </li>
               );
             })}

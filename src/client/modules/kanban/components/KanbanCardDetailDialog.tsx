@@ -358,7 +358,7 @@ export function KanbanCardDetailDialog({
         footer={
           showForm ? (
             <div className="flex w-full items-center justify-between gap-2">
-              {!isCreate && onDelete && (
+              {!isCreate && Boolean(onDelete) && (
                 <ConfirmDialog
                   cancelLabel={t.cancelAction}
                   confirmLabel={t.cardDeleteAction}
@@ -686,7 +686,7 @@ export function KanbanCardDetailDialog({
 function getKanbanCardDraftChanges(
   draft: KanbanCardDraft,
   saved: KanbanCardDraft,
-): Partial<KanbanCardDraft> | undefined {
+) {
   const changes: Partial<KanbanCardDraft> = {};
   if (draft.title.trim() && draft.title !== saved.title) {
     changes.title = draft.title;
@@ -706,7 +706,7 @@ function getSaveStatus(
   isSaving: boolean,
   hasSaveFailed: boolean,
   isDirty: boolean,
-): "saving" | "saved" | "failed" {
+) {
   if (isSaving) return "saving";
   if (hasSaveFailed) return "failed";
   return isDirty ? "saving" : "saved";
