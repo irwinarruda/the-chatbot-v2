@@ -35,10 +35,9 @@ export function KanbanCardDetailScreen({
     navigate({ to: "/kanban", search });
   }
 
-  async function onSaveCard(values: KanbanCardFormValues) {
-    if (!card) return;
-    const updated = await updateKanbanCard(card.id, values);
-    if (updated) onCloseDialog();
+  async function onUpdateCard(patch: Partial<KanbanCardFormValues>) {
+    const updated = await updateKanbanCard(cardId, patch);
+    return Boolean(updated);
   }
 
   async function onDeleteCard() {
@@ -53,11 +52,12 @@ export function KanbanCardDetailScreen({
       columns={kanbanColumns}
       isLoading={isKanbanBootstrapping && !kanbanBoard}
       isSubmitting={isKanbanSubmitting}
+      key={cardId}
       mode="edit"
       onClose={onCloseDialog}
       onCreateTag={createKanbanTag}
       onDelete={onDeleteCard}
-      onSave={onSaveCard}
+      onUpdate={onUpdateCard}
       open={Boolean(cardId)}
       t={t}
       tags={kanbanTags}

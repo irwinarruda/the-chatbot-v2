@@ -366,8 +366,8 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
         isSubmitting={isKanbanSubmitting}
         mode="create"
         onClose={() => setIsCreateCardOpen(false)}
+        onCreate={onCreateCardFromDialog}
         onCreateTag={createKanbanTag}
-        onSave={onCreateCardFromDialog}
         open={isCreateCardOpen}
         t={t}
         tags={kanbanTags}
