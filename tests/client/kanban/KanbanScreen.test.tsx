@@ -273,6 +273,38 @@ describe("KanbanScreen", () => {
     expect(createKanbanColumn).toHaveBeenCalledWith("Waiting");
   });
 
+  test("brings the whole inline composer into view when it opens and after each card it adds", async () => {
+    const user = userEvent.setup();
+    const board = makeBoard();
+    const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+    useApp.setState({
+      kanbanBoard: board,
+      bootstrapKanban: vi.fn().mockResolvedValue(undefined),
+      resetKanban: vi.fn(),
+      createKanbanCard: vi.fn().mockResolvedValue(board.cards[0]),
+    });
+
+    render(<KanbanScreen search={{}} />);
+
+    const todoColumn = screen.getByRole("region", { name: "To Do" });
+    await user.click(
+      within(todoColumn).getByRole("button", { name: t.addCardInline }),
+    );
+    const confirmButton = within(todoColumn).getByRole("button", {
+      name: t.addCardConfirm,
+    });
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(confirmButton);
+
+    await user.type(
+      within(todoColumn).getByPlaceholderText(t.addCardTitlePlaceholder),
+      "Follow up with designer{Enter}",
+    );
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
+    expect(scrollIntoView.mock.contexts[1]).toContainElement(confirmButton);
+  });
+
   test("preserves typed title and description in the new card dialog after creating a tag inline", async () => {
     const user = userEvent.setup();
     const board = makeBoard();

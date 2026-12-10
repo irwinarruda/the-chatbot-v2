@@ -5,6 +5,7 @@ import { bootstrapAppContainer } from "~/client/shared/container/app";
 
 beforeEach(() => {
   bootstrapAppContainer();
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
