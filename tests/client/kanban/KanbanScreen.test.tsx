@@ -564,6 +564,29 @@ describe("KanbanCardDetailDialog", () => {
     );
   });
 
+  test("does not resend an edit after the dialog is gone when the save ahead of it is not accepted", async () => {
+    const user = userEvent.setup();
+    const pendingSave = createDeferred<boolean>();
+    const onUpdate = vi.fn(() => pendingSave.promise);
+
+    const { unmount } = renderEditDialog({ onUpdate });
+
+    await user.type(screen.getByLabelText(t.cardTitleLabel), " v2");
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
+    unmount();
+    await act(async () => {
+      pendingSave.resolve(false);
+      await pendingSave.promise;
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+  });
+
   test("reports a failed save, retries it and asks before discarding on close", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

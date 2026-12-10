@@ -335,7 +335,11 @@ export function KanbanCardDetailDialog({
 
   useEffect(() => {
     if (isCreate) return;
-    return () => void saveDraft();
+    return () => {
+      saveQueueRef.current = saveQueueRef.current.then(
+        (wasLastSaveAccepted) => wasLastSaveAccepted && saveLatestDraft(),
+      );
+    };
   }, [isCreate]);
 
   return (
