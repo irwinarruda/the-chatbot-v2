@@ -113,6 +113,7 @@ function makeBoard(): KanbanBoardResponseDTO {
 beforeEach(() => {
   navigateMock.mockReset();
   useApp.setState(initialState, true);
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal(
     "matchMedia",
     vi.fn().mockImplementation((query: string) => ({
@@ -273,7 +274,7 @@ describe("KanbanScreen", () => {
     expect(createKanbanColumn).toHaveBeenCalledWith("Waiting");
   });
 
-  test("brings the whole inline composer into view when it opens and after each card it adds", async () => {
+  test("brings the whole inline composer into view when it opens, as its title grows and after each card it adds", async () => {
     const user = userEvent.setup();
     const board = makeBoard();
     const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
@@ -297,12 +298,18 @@ describe("KanbanScreen", () => {
     expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
     expect(scrollIntoView.mock.contexts[0]).toContainElement(confirmButton);
 
+    scrollIntoView.mockClear();
     await user.type(
       within(todoColumn).getByPlaceholderText(t.addCardTitlePlaceholder),
-      "Follow up with designer{Enter}",
+      "Follow up with designer",
     );
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
-    expect(scrollIntoView.mock.contexts[1]).toContainElement(confirmButton);
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(scrollIntoView.mock.contexts.at(-1)).toContainElement(confirmButton);
+
+    scrollIntoView.mockClear();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    expect(scrollIntoView.mock.contexts.at(-1)).toContainElement(confirmButton);
   });
 
   test("preserves typed title and description in the new card dialog after creating a tag inline", async () => {

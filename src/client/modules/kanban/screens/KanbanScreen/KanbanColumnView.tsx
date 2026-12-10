@@ -279,7 +279,7 @@ export function KanbanColumnView({
   useEffect(() => {
     if (!composerPlacement || isAddingCard) return;
     composerContainerRef.current?.scrollIntoView({ block: "nearest" });
-  }, [composerPlacement, isAddingCard]);
+  }, [composerPlacement, isAddingCard, newCardTitle]);
 
   const composer = composerPlacement && (
     <div className="space-y-2" ref={composerContainerRef}>
