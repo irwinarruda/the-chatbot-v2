@@ -277,13 +277,10 @@ export function KanbanColumnView({
   }, [composerPlacement]);
 
   const composer = composerPlacement && (
-    <div
-      className="space-y-2 rounded-lg border border-brand/40 bg-background p-2.5 shadow-xs"
-      ref={composerContainerRef}
-    >
+    <div className="space-y-2" ref={composerContainerRef}>
       <Textarea
         aria-label={t.addCardTitlePlaceholder}
-        className="min-h-16 resize-none text-sm"
+        className="resize-none border-border bg-background p-3 font-medium leading-snug shadow-scrim/20 shadow-xs"
         maxLength={160}
         onBlur={onComposerBlur}
         onChange={(event) => setNewCardTitle(event.target.value)}

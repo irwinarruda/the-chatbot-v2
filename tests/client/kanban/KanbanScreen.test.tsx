@@ -1,8 +1,11 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { KanbanCardDetailDialog } from "~/client/modules/kanban/components/KanbanCardDetailDialog";
+import {
+  KanbanCardDetailDialog,
+  type KanbanCardFormValues,
+} from "~/client/modules/kanban/components/KanbanCardDetailDialog";
 import { KanbanScreen } from "~/client/modules/kanban/screens/KanbanScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
@@ -10,6 +13,7 @@ import type {
   KanbanBoardResponseDTO,
   KanbanTagResponseDTO,
 } from "~/contracts/http/kanban/kanban";
+import { createDeferred } from "~/tests/support/create-deferred";
 
 const navigateMock = vi.fn();
 
@@ -306,8 +310,12 @@ describe("KanbanScreen", () => {
     await user.type(descriptionInput, "## Goals");
 
     await user.click(screen.getByRole("button", { name: t.cardAddTag }));
-    await user.type(screen.getByLabelText(t.tagNameLabel), "Priority");
-    await user.click(screen.getByRole("button", { name: t.tagCreateAction }));
+    await user.type(screen.getByLabelText(t.tagSearchPlaceholder), "Priority");
+    await user.click(
+      screen.getByRole("button", {
+        name: t.tagCreateNamed.replace("{name}", "Priority"),
+      }),
+    );
 
     expect(titleInput).toHaveValue("Draft architecture RFC");
     expect(descriptionInput).toHaveValue("## Goals");
@@ -348,13 +356,132 @@ describe("KanbanScreen", () => {
     );
     expect(screen.getByText(t.matchingAllTags)).toBeInTheDocument();
   });
+
+  test("asks before discarding a typed draft in the new card dialog", async () => {
+    const user = userEvent.setup();
+    useApp.setState({
+      kanbanBoard: makeBoard(),
+      bootstrapKanban: vi.fn().mockResolvedValue(undefined),
+      resetKanban: vi.fn(),
+    });
+
+    render(<KanbanScreen search={{}} />);
+
+    await user.click(screen.getByRole("button", { name: t.newCardAction }));
+    await user.type(screen.getByLabelText(t.cardTitleLabel), "Draft RFC");
+    await user.click(screen.getByRole("button", { name: t.cancelAction }));
+
+    expect(screen.getByText(t.discardChangesTitle)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t.keepEditingAction }));
+    expect(screen.getByLabelText(t.cardTitleLabel)).toHaveValue("Draft RFC");
+  });
 });
 
+function renderEditDialog({
+  card = makeBoard().cards[0],
+  onClose = vi.fn(),
+  onUpdate = vi.fn().mockResolvedValue(true),
+}: {
+  card?: KanbanBoardResponseDTO["cards"][number];
+  onClose?: () => void;
+  onUpdate?: (patch: Partial<KanbanCardFormValues>) => Promise<boolean>;
+} = {}) {
+  const board = makeBoard();
+  return render(
+    <KanbanCardDetailDialog
+      card={card}
+      columns={board.columns}
+      isSubmitting={false}
+      mode="edit"
+      onClose={onClose}
+      onCreateTag={vi.fn().mockResolvedValue(undefined)}
+      onDelete={vi.fn()}
+      onUpdate={onUpdate}
+      open
+      t={t}
+      tags={board.tags}
+    />,
+  );
+}
+
+function savedFields(onUpdate: ReturnType<typeof vi.fn>) {
+  return Object.assign({}, ...onUpdate.mock.calls.map(([patch]) => patch));
+}
+
 describe("KanbanCardDetailDialog", () => {
-  test("renders Markdown description in read mode, edits fields, and moves card across columns", async () => {
+  test("renders Markdown in read mode and saves only the edited fields without a save button", async () => {
     const user = userEvent.setup();
     const board = makeBoard();
-    const onSave = vi.fn();
+    const onUpdate = vi.fn().mockResolvedValue(true);
+
+    renderEditDialog({ onUpdate });
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Steps" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("wire").tagName).toBe("STRONG");
+    expect(screen.getByRole("status")).toHaveTextContent(t.cardSaved);
+    expect(
+      screen.queryByRole("button", { name: t.cancelAction }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(t.cardColumnLabel));
+    await user.click(
+      await screen.findByRole("option", { name: "In Progress" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: t.cardEditDescription }),
+    );
+    await user.type(
+      screen.getByLabelText(t.cardDescriptionLabel),
+      "\n- Send receipt",
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(t.cardSaving);
+
+    await waitFor(
+      () =>
+        expect(savedFields(onUpdate)).toEqual({
+          columnId: board.columns[1].id,
+          description: `${board.cards[0].description}\n- Send receipt`,
+        }),
+      { timeout: 3000 },
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(t.cardSaved),
+    );
+  });
+
+  test("attaches a tag from the popover and saves it", async () => {
+    const user = userEvent.setup();
+    const board = makeBoard();
+    const onUpdate = vi.fn().mockResolvedValue(true);
+
+    renderEditDialog({ onUpdate });
+
+    await user.click(screen.getByRole("button", { name: t.cardAddTag }));
+    await user.type(screen.getByLabelText(t.tagSearchPlaceholder), "hea");
+    expect(
+      screen.queryByRole("button", { name: "Work", pressed: true }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Health" }));
+
+    expect(
+      screen.getByRole("button", { name: "Health", pressed: true }),
+    ).toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(onUpdate).toHaveBeenCalledWith({
+          tagIds: [board.tags[0].id, board.tags[1].id],
+        }),
+      { timeout: 3000 },
+    );
+  });
+
+  test("creates a tag once when Enter is pressed again while it is being created", async () => {
+    const user = userEvent.setup();
+    const board = makeBoard();
+    const creation = createDeferred<KanbanTagResponseDTO | undefined>();
+    const onCreateTag = vi.fn(() => creation.promise);
 
     render(
       <KanbanCardDetailDialog
@@ -363,86 +490,122 @@ describe("KanbanCardDetailDialog", () => {
         isSubmitting={false}
         mode="edit"
         onClose={vi.fn()}
-        onCreateTag={vi.fn().mockResolvedValue(undefined)}
+        onCreateTag={onCreateTag}
         onDelete={vi.fn()}
-        onSave={onSave}
+        onUpdate={vi.fn().mockResolvedValue(true)}
         open
         t={t}
         tags={board.tags}
       />,
     );
 
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Steps" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("wire").tagName).toBe("STRONG");
-
-    await user.click(screen.getByLabelText(t.cardColumnLabel));
-    await user.click(
-      await screen.findByRole("option", { name: "In Progress" }),
+    await user.click(screen.getByRole("button", { name: t.cardAddTag }));
+    await user.type(
+      screen.getByLabelText(t.tagSearchPlaceholder),
+      "Priority{Enter}{Enter}{Enter}",
     );
 
-    await user.click(
-      screen.getByRole("button", { name: t.cardEditDescription }),
-    );
-    const descriptionInput = screen.getByLabelText(t.cardDescriptionLabel);
-    await user.type(descriptionInput, "\n- Send receipt");
-    await user.click(screen.getByRole("button", { name: t.cardSaveAction }));
+    expect(onCreateTag).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      creation.resolve(undefined);
+      await creation.promise;
+    });
+  });
 
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Prepare invoice packet",
-        description: expect.stringContaining("- Send receipt"),
-        columnId: board.columns[1].id,
-        tagIds: ["44444444-4444-4444-8444-444444444444"],
+  test("closes at once when clean and saves a pending edit before closing", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onUpdate = vi.fn().mockResolvedValue(true);
+
+    renderEditDialog({ onClose, onUpdate });
+
+    await user.click(screen.getByRole("button", { name: t.closeAction }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(t.cardTitleLabel), " updated");
+    await user.click(screen.getByRole("button", { name: t.closeAction }));
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      title: "Prepare invoice packet updated",
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(t.discardChangesTitle)).not.toBeInTheDocument();
+  });
+
+  test("keeps the previous title when the title is left blank", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(true);
+
+    renderEditDialog({ onUpdate });
+
+    const titleInput = screen.getByLabelText(t.cardTitleLabel);
+    await user.clear(titleInput);
+    expect(screen.getByRole("status")).toHaveTextContent(t.cardSaved);
+    await user.tab();
+
+    expect(titleInput).toHaveValue("Prepare invoice packet");
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  test("saves a pending edit when the dialog goes away without being closed", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue(true);
+
+    const { unmount } = renderEditDialog({ onUpdate });
+
+    await user.type(screen.getByLabelText(t.cardTitleLabel), " v2");
+    unmount();
+
+    await waitFor(() =>
+      expect(onUpdate).toHaveBeenCalledWith({
+        title: "Prepare invoice packet v2",
       }),
     );
   });
 
-  test("asks before discarding unsaved edits on close and closes immediately when clean", async () => {
+  test("does not resend an edit after the dialog is gone when the save ahead of it is not accepted", async () => {
     const user = userEvent.setup();
-    const board = makeBoard();
+    const pendingSave = createDeferred<boolean>();
+    const onUpdate = vi.fn(() => pendingSave.promise);
+
+    const { unmount } = renderEditDialog({ onUpdate });
+
+    await user.type(screen.getByLabelText(t.cardTitleLabel), " v2");
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
+    unmount();
+    await act(async () => {
+      pendingSave.resolve(false);
+      await pendingSave.promise;
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test("reports a failed save, retries it and asks before discarding on close", async () => {
+    const user = userEvent.setup();
     const onClose = vi.fn();
+    const onUpdate = vi.fn().mockResolvedValue(false);
 
-    const { rerender } = render(
-      <KanbanCardDetailDialog
-        card={board.cards[0]}
-        columns={board.columns}
-        isSubmitting={false}
-        mode="edit"
-        onClose={onClose}
-        onCreateTag={vi.fn().mockResolvedValue(undefined)}
-        onDelete={vi.fn()}
-        onSave={vi.fn()}
-        open
-        t={t}
-        tags={board.tags}
-      />,
-    );
-
-    await user.click(screen.getByRole("button", { name: t.cancelAction }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    onClose.mockReset();
-    rerender(
-      <KanbanCardDetailDialog
-        card={board.cards[0]}
-        columns={board.columns}
-        isSubmitting={false}
-        mode="edit"
-        onClose={onClose}
-        onCreateTag={vi.fn().mockResolvedValue(undefined)}
-        onDelete={vi.fn()}
-        onSave={vi.fn()}
-        open
-        t={t}
-        tags={board.tags}
-      />,
-    );
+    const { unmount } = renderEditDialog({ onClose, onUpdate });
 
     await user.type(screen.getByLabelText(t.cardTitleLabel), " updated");
-    await user.click(screen.getByRole("button", { name: t.cancelAction }));
+    await waitFor(
+      () =>
+        expect(screen.getByRole("status")).toHaveTextContent(t.cardSaveFailed),
+      { timeout: 3000 },
+    );
+    expect(onUpdate).toHaveBeenCalledTimes(1);
 
+    await user.click(screen.getByRole("button", { name: t.cardSaveRetry }));
+    expect(onUpdate).toHaveBeenCalledTimes(2);
+
+    await user.click(screen.getByRole("button", { name: t.closeAction }));
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByText(t.discardChangesTitle)).toBeInTheDocument();
 
@@ -452,35 +615,28 @@ describe("KanbanCardDetailDialog", () => {
       "Prepare invoice packet updated",
     );
 
-    await user.click(screen.getByRole("button", { name: t.cancelAction }));
+    await user.click(screen.getByRole("button", { name: t.closeAction }));
     await user.click(screen.getByRole("button", { name: t.discardAction }));
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    const callsBeforeUnmount = onUpdate.mock.calls.length;
+    unmount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(onUpdate).toHaveBeenCalledTimes(callsBeforeUnmount);
   });
 
-  test("toggles GFM checklist items in read mode and enters edit mode when clicking the description area", async () => {
+  test("toggles GFM checklist items in read mode, saves them and enters edit mode when clicking the description area", async () => {
     const user = userEvent.setup();
     const board = makeBoard();
     const checklistCard = {
       ...board.cards[0],
       description: "- [ ] First task\n- [x] Done task",
     };
-    const onSave = vi.fn();
+    const onUpdate = vi.fn().mockResolvedValue(true);
 
-    render(
-      <KanbanCardDetailDialog
-        card={checklistCard}
-        columns={board.columns}
-        isSubmitting={false}
-        mode="edit"
-        onClose={vi.fn()}
-        onCreateTag={vi.fn().mockResolvedValue(undefined)}
-        onDelete={vi.fn()}
-        onSave={onSave}
-        open
-        t={t}
-        tags={board.tags}
-      />,
-    );
+    renderEditDialog({ card: checklistCard, onUpdate });
 
     const checkboxes = screen.getAllByRole("checkbox");
     expect(checkboxes).toHaveLength(2);
@@ -497,11 +653,12 @@ describe("KanbanCardDetailDialog", () => {
       "- [x] First task\n- [x] Done task",
     );
 
-    await user.click(screen.getByRole("button", { name: t.cardSaveAction }));
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        description: "- [x] First task\n- [x] Done task",
-      }),
+    await waitFor(
+      () =>
+        expect(onUpdate).toHaveBeenCalledWith({
+          description: "- [x] First task\n- [x] Done task",
+        }),
+      { timeout: 3000 },
     );
   });
 });

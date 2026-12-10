@@ -1,9 +1,10 @@
 import {
+  AlertCircle,
   Calendar,
   Check,
   Eye,
+  LoaderCircle,
   Pencil,
-  Plus,
   Tag,
   Trash2,
   X,
@@ -50,13 +51,11 @@ import {
   MAX_KANBAN_CARD_DESCRIPTION_LENGTH,
   MAX_KANBAN_CARD_TITLE_LENGTH,
 } from "~/domain/kanban/kanban-card";
-import {
-  KanbanTagColor,
-  type KanbanTagColor as KanbanTagColorType,
-} from "~/domain/kanban/kanban-tag-color";
+import type { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
 import { KanbanDueBadge } from "./KanbanDueBadge";
 import { KanbanMarkdownViewer } from "./KanbanMarkdownViewer";
-import { KanbanTagChip, KanbanTagColorPicker } from "./KanbanTagChip";
+import { KanbanTagChip } from "./KanbanTagChip";
+import { KanbanTagPicker } from "./KanbanTagPicker";
 
 export interface KanbanCardFormValues {
   title: string;
@@ -66,13 +65,23 @@ export interface KanbanCardFormValues {
   tagIds: string[];
 }
 
-interface InitialFormSnapshot {
+interface KanbanCardDraft {
   title: string;
   description: string;
   dueDate: string;
   columnId: string;
   tagIds: string[];
 }
+
+const AUTOSAVE_DELAY_MS = 600;
+
+const emptyDraft: KanbanCardDraft = {
+  title: "",
+  description: "",
+  dueDate: "",
+  columnId: "",
+  tagIds: [],
+};
 
 export function KanbanCardDetailDialog({
   card,
@@ -82,9 +91,10 @@ export function KanbanCardDetailDialog({
   isSubmitting,
   mode = "edit",
   onClose,
+  onCreate,
   onCreateTag,
   onDelete,
-  onSave,
+  onUpdate,
   open,
   t,
   tags,
@@ -96,40 +106,33 @@ export function KanbanCardDetailDialog({
   isSubmitting: boolean;
   mode?: "create" | "edit";
   onClose: () => void;
+  onCreate?: (values: KanbanCardFormValues) => void;
   onCreateTag: (input: {
     name: string;
-    color: KanbanTagColorType;
+    color: KanbanTagColor;
   }) => Promise<KanbanTagResponseDTO | undefined>;
   onDelete?: () => void;
-  onSave: (values: KanbanCardFormValues) => void;
+  onUpdate?: (patch: Partial<KanbanCardFormValues>) => Promise<boolean>;
   open: boolean;
   t: Dictionary["kanbanPage"];
   tags: KanbanTagResponseDTO[];
 }) {
   const prefs = usePrefs();
   const isCreate = mode === "create";
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [columnId, setColumnId] = useState("");
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [draft, setDraft] = useState(emptyDraft);
+  const [savedDraft, setSavedDraft] = useState(emptyDraft);
+  const [isSaving, setIsSaving] = useState(false);
+  const [hasSaveFailed, setHasSaveFailed] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(isCreate);
-  const [isTagPickerOpen, setIsTagPickerOpen] = useState(false);
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
-  const [newTagName, setNewTagName] = useState("");
-  const [newTagColor, setNewTagColor] = useState<KanbanTagColorType>(
-    KanbanTagColor.Blue,
-  );
-  const [initialSnapshot, setInitialSnapshot] = useState<InitialFormSnapshot>({
-    title: "",
-    description: "",
-    dueDate: "",
-    columnId: "",
-    tagIds: [],
-  });
+  const draftRef = useRef(emptyDraft);
+  const savedDraftRef = useRef(emptyDraft);
+  const saveQueueRef = useRef(Promise.resolve(true));
+  const latestOnUpdateRef = useRef(onUpdate);
   const latestCardRef = useRef(card);
   const latestColumnsRef = useRef(columns);
   const latestDefaultColumnIdRef = useRef(defaultColumnId);
+  latestOnUpdateRef.current = onUpdate;
   latestCardRef.current = card;
   latestColumnsRef.current = columns;
   latestDefaultColumnIdRef.current = defaultColumnId;
@@ -139,88 +142,143 @@ export function KanbanCardDetailDialog({
   const modalTitle = isCreate
     ? t.cardCreateTitle
     : (card?.title ?? t.cardDetailTitle);
-  const submitLabel = isCreate ? t.cardCreateAction : t.cardSaveAction;
-  const selectedColumn = columns.find((column) => column.id === columnId);
+  const selectedColumn = columns.find((column) => column.id === draft.columnId);
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
-  const attachedTags = selectedTagIds
+  const attachedTags = draft.tagIds
     .map((id) => tagsById.get(id))
     .filter((tag): tag is KanbanTagResponseDTO => Boolean(tag));
-  const previewDueDate = dueDate ? `${dueDate}T12:00:00.000Z` : undefined;
+  const previewDueDate = draft.dueDate
+    ? `${draft.dueDate}T12:00:00.000Z`
+    : undefined;
   const cardId = card?.id;
   const isDirty =
-    showForm &&
-    (title !== initialSnapshot.title ||
-      description !== initialSnapshot.description ||
-      dueDate !== initialSnapshot.dueDate ||
-      columnId !== initialSnapshot.columnId ||
-      !haveSameItems(selectedTagIds, initialSnapshot.tagIds));
+    showForm && getKanbanCardDraftChanges(draft, savedDraft) !== undefined;
+  const canCreate =
+    !isSubmitting && draft.title.trim() !== "" && draft.columnId !== "";
+  const saveStatus = getSaveStatus(isSaving, hasSaveFailed, isDirty);
 
-  function onRequestClose() {
-    if (isDirty) {
-      setIsDiscardConfirmOpen(true);
+  function onDraftChange(patch: Partial<KanbanCardDraft>) {
+    draftRef.current = { ...draftRef.current, ...patch };
+    setDraft(draftRef.current);
+    setHasSaveFailed(false);
+  }
+
+  function resetDraft(next: KanbanCardDraft) {
+    draftRef.current = next;
+    savedDraftRef.current = next;
+    setDraft(next);
+    setSavedDraft(next);
+    setHasSaveFailed(false);
+  }
+
+  async function saveLatestDraft() {
+    try {
+      const saved = savedDraftRef.current;
+      const changes = getKanbanCardDraftChanges(draftRef.current, saved);
+      if (!changes) return true;
+      setIsSaving(true);
+      const isSaved =
+        (await latestOnUpdateRef.current?.(
+          changes.dueDate === undefined
+            ? changes
+            : {
+                ...changes,
+                dueDate: toKanbanDueDateRequestValue(changes.dueDate),
+              },
+        )) ?? false;
+      if (isSaved) {
+        savedDraftRef.current = { ...saved, ...changes };
+        setSavedDraft(savedDraftRef.current);
+      }
+      setHasSaveFailed(!isSaved);
+      return isSaved;
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function saveDraft() {
+    saveQueueRef.current = saveQueueRef.current.then(saveLatestDraft);
+    return saveQueueRef.current;
+  }
+
+  async function onRequestClose() {
+    if (isCreate) {
+      if (isDirty) setIsDiscardConfirmOpen(true);
+      else onClose();
       return;
     }
-    onClose();
+    const isSaved = await saveDraft();
+    if (isSaved) onClose();
+    else setIsDiscardConfirmOpen(true);
   }
 
   function onConfirmDiscard() {
+    resetDraft(savedDraftRef.current);
     setIsDiscardConfirmOpen(false);
     onClose();
   }
 
+  function onConfirmDelete() {
+    resetDraft(savedDraftRef.current);
+    onDelete?.();
+  }
+
   function onOpenChange(nextOpen: boolean) {
-    if (!nextOpen) onRequestClose();
+    if (!nextOpen) void onRequestClose();
   }
 
   function onToggleTag(tagId: string) {
-    setSelectedTagIds((current) =>
-      current.includes(tagId)
-        ? current.filter((id) => id !== tagId)
-        : [...current, tagId],
-    );
+    const { tagIds } = draftRef.current;
+    onDraftChange({
+      tagIds: tagIds.includes(tagId)
+        ? tagIds.filter((id) => id !== tagId)
+        : [...tagIds, tagId],
+    });
   }
 
-  async function onInlineCreateTag() {
-    const trimmed = newTagName.trim();
-    if (!trimmed) return;
-    const created = await onCreateTag({ name: trimmed, color: newTagColor });
-    if (!created) return;
-    setNewTagName("");
-    setSelectedTagIds((current) =>
-      current.includes(created.id) ? current : [...current, created.id],
-    );
+  function onTitleBlur() {
+    if (isCreate || draftRef.current.title.trim()) return;
+    onDraftChange({ title: savedDraftRef.current.title });
   }
 
   function onSetQuickDueDate(daysOffset: number) {
-    setDueDate(getLocalDateStringOffset(daysOffset, new Date()));
+    onDraftChange({
+      dueDate: getLocalDateStringOffset(daysOffset, new Date()),
+    });
   }
 
   function onToggleChecklistItem(checkboxIndex: number) {
-    setDescription((current) =>
-      toggleMarkdownChecklistItem(current, checkboxIndex),
-    );
+    onDraftChange({
+      description: toggleMarkdownChecklistItem(
+        draftRef.current.description,
+        checkboxIndex,
+      ),
+    });
   }
 
-  function submitCurrentValues() {
-    if (isSubmitting || !title.trim() || !columnId) return;
-    onSave({
-      title,
-      description,
-      dueDate: toKanbanDueDateRequestValue(dueDate),
-      columnId,
-      tagIds: selectedTagIds,
+  function createFromDraft() {
+    if (!canCreate) return;
+    onCreate?.({
+      title: draft.title,
+      description: draft.description,
+      dueDate: toKanbanDueDateRequestValue(draft.dueDate),
+      columnId: draft.columnId,
+      tagIds: draft.tagIds,
     });
   }
 
   const onFormSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
-    submitCurrentValues();
+    if (isCreate) createFromDraft();
+    else void saveDraft();
   };
 
   function onFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
       event.preventDefault();
-      submitCurrentValues();
+      if (isCreate) createFromDraft();
+      else void onRequestClose();
     }
   }
 
@@ -229,41 +287,24 @@ export function KanbanCardDetailDialog({
       setIsDiscardConfirmOpen(false);
       return;
     }
-    setIsTagPickerOpen(false);
     setIsDiscardConfirmOpen(false);
-    setNewTagName("");
     if (isCreate) {
-      const nextColumnId =
-        latestDefaultColumnIdRef.current ??
-        latestColumnsRef.current[0]?.id ??
-        "";
-      setTitle("");
-      setDescription("");
-      setDueDate("");
-      setColumnId(nextColumnId);
-      setSelectedTagIds([]);
-      setInitialSnapshot({
-        title: "",
-        description: "",
-        dueDate: "",
-        columnId: nextColumnId,
-        tagIds: [],
+      resetDraft({
+        ...emptyDraft,
+        columnId:
+          latestDefaultColumnIdRef.current ??
+          latestColumnsRef.current[0]?.id ??
+          "",
       });
       setIsEditingDescription(true);
       return;
     }
     const currentCard = latestCardRef.current;
     if (!currentCard) return;
-    const nextDueDate = toKanbanDueDateInputValue(currentCard.dueDate);
-    setTitle(currentCard.title);
-    setDescription(currentCard.description);
-    setDueDate(nextDueDate);
-    setColumnId(currentCard.columnId);
-    setSelectedTagIds(currentCard.tagIds);
-    setInitialSnapshot({
+    resetDraft({
       title: currentCard.title,
       description: currentCard.description,
-      dueDate: nextDueDate,
+      dueDate: toKanbanDueDateInputValue(currentCard.dueDate),
       columnId: currentCard.columnId,
       tagIds: currentCard.tagIds,
     });
@@ -271,14 +312,35 @@ export function KanbanCardDetailDialog({
   }, [open, cardId, isCreate]);
 
   useEffect(() => {
-    if (!open || !isCreate || columnId) return;
+    if (!open || !isCreate || draft.columnId) return;
     const fallbackColumnId = defaultColumnId ?? columns[0]?.id;
     if (!fallbackColumnId) return;
-    setColumnId(fallbackColumnId);
-    setInitialSnapshot((current) =>
-      current.columnId ? current : { ...current, columnId: fallbackColumnId },
+    onDraftChange({ columnId: fallbackColumnId });
+    if (savedDraftRef.current.columnId) return;
+    savedDraftRef.current = {
+      ...savedDraftRef.current,
+      columnId: fallbackColumnId,
+    };
+    setSavedDraft(savedDraftRef.current);
+  }, [open, isCreate, draft.columnId, defaultColumnId, columns]);
+
+  useEffect(() => {
+    if (isCreate || !isDirty || isSaving || hasSaveFailed) return;
+    const timeout = window.setTimeout(
+      () => void saveDraft(),
+      AUTOSAVE_DELAY_MS,
     );
-  }, [open, isCreate, columnId, defaultColumnId, columns]);
+    return () => window.clearTimeout(timeout);
+  }, [isCreate, isDirty, isSaving, hasSaveFailed, draft]);
+
+  useEffect(() => {
+    if (isCreate) return;
+    return () => {
+      saveQueueRef.current = saveQueueRef.current.then(
+        (wasLastSaveAccepted) => wasLastSaveAccepted && saveLatestDraft(),
+      );
+    };
+  }, [isCreate]);
 
   return (
     <>
@@ -300,19 +362,18 @@ export function KanbanCardDetailDialog({
         footer={
           showForm ? (
             <div className="flex w-full items-center justify-between gap-2">
-              {!isCreate && onDelete ? (
+              {!isCreate && Boolean(onDelete) && (
                 <ConfirmDialog
                   cancelLabel={t.cancelAction}
                   confirmLabel={t.cardDeleteAction}
                   description={t.cardDeleteConfirmation}
                   isDisabled={isSubmitting}
-                  onConfirm={onDelete}
+                  onConfirm={onConfirmDelete}
                   title={t.cardDeleteTitle.replace("{title}", modalTitle)}
                   trigger={
                     <Button
                       aria-label={t.cardDeleteAction}
                       className="max-sm:px-3"
-                      disabled={isSubmitting}
                       type="button"
                       variant="destructive"
                     >
@@ -323,25 +384,63 @@ export function KanbanCardDetailDialog({
                     </Button>
                   }
                 />
-              ) : (
-                <span className="hidden sm:block" />
               )}
-              <div className="ml-auto flex items-center gap-2">
-                <Button
-                  onClick={onRequestClose}
-                  type="button"
-                  variant="outline"
+              {isCreate ? (
+                <div className="ml-auto flex items-center gap-2">
+                  <Button
+                    onClick={() => void onRequestClose()}
+                    type="button"
+                    variant="outline"
+                  >
+                    {t.cancelAction}
+                  </Button>
+                  <Button
+                    disabled={!canCreate}
+                    form="kanban-card-detail-form"
+                    type="submit"
+                  >
+                    {t.cardCreateAction}
+                  </Button>
+                </div>
+              ) : (
+                <div
+                  aria-live="polite"
+                  className="ml-auto flex min-h-11 pointer-fine:min-h-8 items-center gap-2 text-muted-foreground text-xs"
+                  role="status"
                 >
-                  {t.cancelAction}
-                </Button>
-                <Button
-                  disabled={isSubmitting || !title.trim() || !columnId}
-                  form="kanban-card-detail-form"
-                  type="submit"
-                >
-                  {submitLabel}
-                </Button>
-              </div>
+                  {saveStatus === "saving" && (
+                    <>
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3.5 motion-safe:animate-spin"
+                      />
+                      {t.cardSaving}
+                    </>
+                  )}
+                  {saveStatus === "saved" && (
+                    <>
+                      <Check aria-hidden="true" className="size-3.5" />
+                      {t.cardSaved}
+                    </>
+                  )}
+                  {saveStatus === "failed" && (
+                    <>
+                      <span className="flex items-center gap-1.5 text-destructive">
+                        <AlertCircle aria-hidden="true" className="size-3.5" />
+                        {t.cardSaveFailed}
+                      </span>
+                      <Button
+                        onClick={() => void saveDraft()}
+                        size="xs"
+                        type="button"
+                        variant="outline"
+                      >
+                        {t.cardSaveRetry}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           ) : undefined
         }
@@ -376,9 +475,12 @@ export function KanbanCardDetailDialog({
                   <Input
                     id="kanban-card-title"
                     maxLength={MAX_KANBAN_CARD_TITLE_LENGTH}
-                    onChange={(event) => setTitle(event.target.value)}
+                    onBlur={onTitleBlur}
+                    onChange={(event) =>
+                      onDraftChange({ title: event.target.value })
+                    }
                     placeholder={t.cardTitlePlaceholder}
-                    value={title}
+                    value={draft.title}
                   />
                 </Field>
                 <Field>
@@ -387,9 +489,9 @@ export function KanbanCardDetailDialog({
                   </FieldLabel>
                   <Select
                     onValueChange={(value) => {
-                      if (value) setColumnId(value);
+                      if (value) onDraftChange({ columnId: value });
                     }}
-                    value={columnId}
+                    value={draft.columnId}
                   >
                     <SelectTrigger className="w-full" id="kanban-card-column">
                       <SelectValue>{selectedColumn?.name ?? ""}</SelectValue>
@@ -405,97 +507,31 @@ export function KanbanCardDetailDialog({
                 </Field>
               </div>
               <Field>
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel>
-                    <Tag className="size-3.5 text-muted-foreground" />
-                    {t.cardTagsLabel}
-                  </FieldLabel>
-                  <Button
-                    aria-expanded={isTagPickerOpen}
-                    onClick={() => setIsTagPickerOpen((current) => !current)}
-                    size="xs"
-                    type="button"
-                    variant="outline"
-                  >
-                    <Plus />
-                    {t.cardAddTag}
-                  </Button>
-                </div>
+                <FieldLabel>
+                  <Tag className="size-3.5 text-muted-foreground" />
+                  {t.cardTagsLabel}
+                </FieldLabel>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {attachedTags.length === 0 ? (
-                    <span className="text-muted-foreground text-xs">
-                      {t.cardNoTags}
-                    </span>
-                  ) : (
-                    attachedTags.map((tag) => (
-                      <KanbanTagChip
-                        color={tag.color}
-                        key={tag.id}
-                        name={tag.name}
-                        onRemove={() => onToggleTag(tag.id)}
-                        removeLabel={t.removeTagAction.replace(
-                          "{name}",
-                          tag.name,
-                        )}
-                      />
-                    ))
-                  )}
+                  {attachedTags.map((tag) => (
+                    <KanbanTagChip
+                      color={tag.color}
+                      key={tag.id}
+                      name={tag.name}
+                      onRemove={() => onToggleTag(tag.id)}
+                      removeLabel={t.removeTagAction.replace(
+                        "{name}",
+                        tag.name,
+                      )}
+                    />
+                  ))}
+                  <KanbanTagPicker
+                    onCreateTag={onCreateTag}
+                    onToggleTag={onToggleTag}
+                    selectedTagIds={draft.tagIds}
+                    t={t}
+                    tags={tags}
+                  />
                 </div>
-                {isTagPickerOpen && (
-                  <div className="mt-2 space-y-3 rounded-lg border border-border bg-background p-3">
-                    {tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {tags.map((tag) => {
-                          const isAttached = selectedTagIds.includes(tag.id);
-                          return (
-                            <KanbanTagChip
-                              color={tag.color}
-                              isSelected={isAttached}
-                              key={tag.id}
-                              name={tag.name}
-                              onClick={() => onToggleTag(tag.id)}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-                    <div className="space-y-2 border-border border-t pt-2.5">
-                      <div className="flex gap-2">
-                        <Input
-                          aria-label={t.tagNameLabel}
-                          maxLength={40}
-                          onChange={(event) =>
-                            setNewTagName(event.target.value)
-                          }
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              void onInlineCreateTag();
-                            }
-                          }}
-                          placeholder={t.tagNamePlaceholder}
-                          value={newTagName}
-                        />
-                        <Button
-                          disabled={isSubmitting || !newTagName.trim()}
-                          onClick={() => void onInlineCreateTag()}
-                          size="sm"
-                          type="button"
-                          variant="secondary"
-                        >
-                          <Check />
-                          {t.tagCreateAction}
-                        </Button>
-                      </div>
-                      <KanbanTagColorPicker
-                        label={t.tagColorLabel}
-                        onChange={setNewTagColor}
-                        t={t.tagColors}
-                        value={newTagColor}
-                      />
-                    </div>
-                  </div>
-                )}
               </Field>
               <Field>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -516,9 +552,11 @@ export function KanbanCardDetailDialog({
                   <Input
                     className="w-full sm:w-48"
                     id="kanban-card-due-date"
-                    onChange={(event) => setDueDate(event.target.value)}
+                    onChange={(event) =>
+                      onDraftChange({ dueDate: event.target.value })
+                    }
                     type="date"
-                    value={dueDate}
+                    value={draft.dueDate}
                   />
                   <div className="flex flex-wrap items-center gap-1">
                     <Button
@@ -553,10 +591,10 @@ export function KanbanCardDetailDialog({
                     >
                       {t.dueQuickNextWeek}
                     </Button>
-                    {dueDate && (
+                    {draft.dueDate && (
                       <Button
                         aria-label={t.dueClear}
-                        onClick={() => setDueDate("")}
+                        onClick={() => onDraftChange({ dueDate: "" })}
                         size="xs"
                         type="button"
                         variant="ghost"
@@ -600,12 +638,16 @@ export function KanbanCardDetailDialog({
                       className="min-h-40 font-sans"
                       id="kanban-card-description"
                       maxLength={MAX_KANBAN_CARD_DESCRIPTION_LENGTH}
-                      onChange={(event) => setDescription(event.target.value)}
+                      onChange={(event) =>
+                        onDraftChange({ description: event.target.value })
+                      }
                       placeholder={t.cardDescriptionPlaceholder}
-                      value={description}
+                      value={draft.description}
                     />
                     <p className="m-0 text-muted-foreground text-xs">
-                      {t.cardMarkdownHint}
+                      {isCreate
+                        ? `${t.cardMarkdownHint} ${t.cardCreateShortcutHint}`
+                        : t.cardMarkdownHint}
                     </p>
                   </div>
                 ) : (
@@ -619,7 +661,7 @@ export function KanbanCardDetailDialog({
                     <div className="pointer-events-none relative z-10 [&_a]:pointer-events-auto [&_input]:pointer-events-auto">
                       <KanbanMarkdownViewer
                         emptyLabel={t.cardDescriptionEmpty}
-                        markdown={description}
+                        markdown={draft.description}
                         onToggleCheckbox={onToggleChecklistItem}
                         opensInNewTabLabel={t.opensInNewTab}
                       />
@@ -643,6 +685,35 @@ export function KanbanCardDetailDialog({
       />
     </>
   );
+}
+
+function getKanbanCardDraftChanges(
+  draft: KanbanCardDraft,
+  saved: KanbanCardDraft,
+) {
+  const changes: Partial<KanbanCardDraft> = {};
+  if (draft.title.trim() && draft.title !== saved.title) {
+    changes.title = draft.title;
+  }
+  if (draft.description !== saved.description) {
+    changes.description = draft.description;
+  }
+  if (draft.dueDate !== saved.dueDate) changes.dueDate = draft.dueDate;
+  if (draft.columnId !== saved.columnId) changes.columnId = draft.columnId;
+  if (!haveSameItems(draft.tagIds, saved.tagIds)) {
+    changes.tagIds = draft.tagIds;
+  }
+  return Object.keys(changes).length > 0 ? changes : undefined;
+}
+
+function getSaveStatus(
+  isSaving: boolean,
+  hasSaveFailed: boolean,
+  isDirty: boolean,
+) {
+  if (isSaving) return "saving";
+  if (hasSaveFailed) return "failed";
+  return isDirty ? "saving" : "saved";
 }
 
 function haveSameItems(first: string[], second: string[]): boolean {
