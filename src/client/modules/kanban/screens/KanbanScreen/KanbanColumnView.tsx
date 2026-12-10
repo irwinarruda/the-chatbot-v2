@@ -276,6 +276,11 @@ export function KanbanColumnView({
     }
   }, [composerPlacement]);
 
+  useEffect(() => {
+    if (!composerPlacement || isAddingCard) return;
+    composerContainerRef.current?.scrollIntoView({ block: "nearest" });
+  }, [composerPlacement, isAddingCard, newCardTitle]);
+
   const composer = composerPlacement && (
     <div className="space-y-2" ref={composerContainerRef}>
       <Textarea
@@ -407,7 +412,7 @@ export function KanbanColumnView({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2.5">
+      <div className="flex min-h-16 flex-1 scroll-py-2.5 flex-col gap-2 overflow-y-auto overscroll-contain p-2.5">
         {composerPlacement === "top" && composer}
         <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
           {cards.map((card) => (
