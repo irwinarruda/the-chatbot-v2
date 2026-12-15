@@ -30,11 +30,11 @@ description: Use when writing or changing a backend use case, repository, SQL, t
 
 ## Errors
 
-`ValidationException` and other domain errors come from entities and services; `AppError` subclasses (`NotFoundException`, `UnauthorizedException`, ...) carry HTTP meaning; the error middleware maps them to the `ApiError` contract. Catch only to translate, compensate, clean up or fall back, never to log and rethrow.
+`ValidationException` and other domain errors come from entities and services; `AppError` subclasses (`NotFoundException`, `UnauthorizedException`, ...) carry HTTP meaning; the error middleware maps them to the `ApiError` contract. Catch only to translate, compensate, clean up or fall back, never to log and rethrow. The one exception is the logging middleware, which records the request's outcome and rethrows.
 
 ## Logs
 
-Logs leave through `LoggerGateway` (`shared/gateways/logger.ts`), never `console`: OpenTelemetry over OTLP when `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is set, the console otherwise. The logging middleware emits one `http.request` event per request with the route template, status and duration, and scopes a `request.id` onto every event emitted while the request runs. A service emits its own event only where it swallows a failure the request would otherwise hide, as `MessagingService.respondToMessage` and `ToolExecutor.execute` do. A module gateway cannot import the logger: it throws an error whose message is safe to log, and the caller that swallows it logs it. Attributes are an explicit list of safe fields built with `toExceptionAttributes`; never a message text, a prompt, a tool argument, a provider response body, a token, a phone number or an email.
+Logs leave through `LoggerGateway` (`shared/gateways/logger.ts`), never `console`: OpenTelemetry over OTLP when `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is set, the console otherwise. The logging middleware emits one `http.request` event per request with the route template, status and duration, and scopes a `request.id` onto every event emitted while the request runs. A service emits its own event only where it swallows a failure the request would otherwise hide, as `MessagingService.respondToMessage`, `ToolExecutor.execute`, `ChatContextService` and `TransactionClassifierService` do. A failed export is reported on the console by OpenTelemetry's own diagnostics. A module gateway cannot import the logger: it throws an error whose message is safe to log, and the caller that swallows it logs it. Attributes are an explicit list of safe fields built with `toExceptionAttributes`; never a message text, a prompt, a tool argument, a provider response body, a token, a phone number or an email.
 
 ## Tests
 

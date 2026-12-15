@@ -432,6 +432,15 @@ describe("MessagingService", () => {
       expect(aiGateway.requests).toHaveLength(requestCount + 1);
       const lastMessage = chat?.messages[chat.messages.length - 1];
       expect(lastMessage?.text).toBe("Response to: Message over budget");
+      expect(orquestrator.loggerGateway.events).toContainEqual(
+        expect.objectContaining({
+          name: "chat.compaction.failed",
+          severity: LogSeverity.Warn,
+          attributes: expect.objectContaining({
+            "exception.message": "malformed summary",
+          }),
+        }),
+      );
     } finally {
       aiGateway.summaryError = undefined;
       aiGateway.contextWindowTokens = originalContextWindowTokens;

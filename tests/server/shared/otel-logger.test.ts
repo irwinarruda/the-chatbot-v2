@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { DiagLogger } from "@opentelemetry/api";
 import { LogSeverity } from "~/server/shared/gateways/logger";
 import { OtelLoggerGateway } from "~/server/shared/gateways/otel.logger";
 
@@ -32,7 +33,7 @@ async function startCollector(statusCode = 200) {
   };
 }
 
-function createGateway(endpoint: string) {
+function createGateway(endpoint: string, diagnostics?: DiagLogger) {
   const pending: Promise<unknown>[] = [];
   const gateway = new OtelLoggerGateway(
     {
@@ -42,6 +43,7 @@ function createGateway(endpoint: string) {
     },
     { commitSha: "abc123", environment: "test" },
     (promise) => pending.push(promise),
+    diagnostics,
   );
   return { gateway, pending };
 }
@@ -120,10 +122,18 @@ describe("OtelLoggerGateway", () => {
     }
   });
 
-  test("never throws or rejects when the collector refuses the export", async () => {
+  test("reports a refused export to its diagnostics and never throws or rejects", async () => {
     const collector = await startCollector(401);
     try {
-      const { gateway, pending } = createGateway(collector.endpoint);
+      const reported: string[] = [];
+      const ignore = () => {};
+      const { gateway, pending } = createGateway(collector.endpoint, {
+        error: (message) => reported.push(message),
+        warn: ignore,
+        info: ignore,
+        debug: ignore,
+        verbose: ignore,
+      });
 
       gateway.emit({
         name: "http.request",
@@ -132,6 +142,9 @@ describe("OtelLoggerGateway", () => {
       });
 
       await expect(Promise.all(pending)).resolves.toBeDefined();
+      await vi.waitFor(() => expect(reported).toHaveLength(1));
+      expect(reported[0]).toContain("Unauthorized");
+      expect(reported[0]).not.toContain("test-token");
     } finally {
       await collector.close();
     }

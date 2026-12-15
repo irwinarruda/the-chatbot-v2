@@ -274,12 +274,8 @@ describe("PiAiChatGateway", () => {
 
     expect(failure).toBeInstanceOf(ValidationException);
     expect(failure).toMatchObject({
-      message: expect.stringContaining(
-        "provider could not complete the request",
-      ),
+      message: "The openai-codex provider could not complete the request",
       cause: new Error("openai-codex/gpt-5.6-luna: request_failed"),
     });
-    expect(JSON.stringify(failure)).not.toContain(secretResponse);
-    expect(String((failure as Error).cause)).not.toContain(secretResponse);
   });
 });

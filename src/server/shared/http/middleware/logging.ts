@@ -42,20 +42,14 @@ export const loggingMiddleware = createMiddleware({
       logRequest(logger, {
         method: request.method,
         route,
-        statusCode: toThrownStatusCode(error),
+        statusCode: error instanceof AppError ? error.statusCode : 500,
         durationMs: performance.now() - startedAt,
-        failure: error instanceof Response ? undefined : error,
+        failure: error,
       });
       throw error;
     }
   });
 });
-
-export function toThrownStatusCode(thrown: unknown): number {
-  if (thrown instanceof Response) return thrown.status;
-  if (thrown instanceof AppError) return thrown.statusCode;
-  return 500;
-}
 
 export interface RequestOutcome {
   method: string;

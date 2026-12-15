@@ -14,6 +14,11 @@ import type {
 } from "~/server/modules/chat/gateways/ai-chat";
 import type { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
 import { UnauthorizedException } from "~/server/shared/errors/application-errors";
+import { toExceptionAttributes } from "~/server/shared/errors/exception-attributes";
+import {
+  type LoggerGateway,
+  LogSeverity,
+} from "~/server/shared/gateways/logger";
 
 const summaryInputRatio = 0.75;
 
@@ -21,6 +26,7 @@ export class ChatContextService {
   constructor(
     private chats: ChatRepository,
     private aiChatGateway: AiChatGateway,
+    private logger: LoggerGateway,
   ) {}
 
   async build(
@@ -77,8 +83,14 @@ export class ChatContextService {
         );
         await this.compactChat(chat, turns, model);
       } catch (error) {
-        if (requestTokens <= policy.hardInputTokens) return messages;
-        throw error;
+        if (requestTokens > policy.hardInputTokens) throw error;
+        this.logger.emit({
+          name: "chat.compaction.failed",
+          severity: LogSeverity.Warn,
+          message: "Chat compaction failed and the full history was sent",
+          attributes: toExceptionAttributes(error),
+        });
+        return messages;
       }
       messages = this.toAiContextMessages(
         chat,

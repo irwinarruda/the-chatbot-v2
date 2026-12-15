@@ -5,10 +5,7 @@ import {
 } from "~/server/shared/errors/application-errors";
 import { LogSeverity } from "~/server/shared/gateways/logger";
 import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
-import {
-  logRequest,
-  toThrownStatusCode,
-} from "~/server/shared/http/middleware/logging";
+import { logRequest } from "~/server/shared/http/middleware/logging";
 
 function log(statusCode: number, failure?: unknown) {
   const logger = new TestLoggerGateway();
@@ -73,15 +70,5 @@ describe("logRequest", () => {
     });
 
     expect(logger.events[0].message).toBe("GET unmatched 404");
-  });
-});
-
-describe("toThrownStatusCode", () => {
-  test("reads the status the framework will answer with for what a page route threw", () => {
-    expect(toThrownStatusCode(new UnauthorizedException())).toBe(401);
-    expect(toThrownStatusCode(new Response(undefined, { status: 307 }))).toBe(
-      307,
-    );
-    expect(toThrownStatusCode(new TypeError("boom"))).toBe(500);
   });
 });

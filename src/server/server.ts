@@ -111,7 +111,7 @@ export function createServer(
     whatsAppMessaging,
     webMessaging,
   );
-  const context = new ChatContextService(chats, aiChat);
+  const context = new ChatContextService(chats, aiChat, logger);
   const accounts = new AccountsService(auth, chats, delivery);
   const todos = new TodoService(new TodoRepository(database), chats);
   const kanban = new KanbanService(database, new KanbanRepository(database));
@@ -138,7 +138,7 @@ export function createServer(
       new TransactionEntryService(
         cashFlow,
         monthlyExpenses,
-        new TransactionClassifierService(aiChat),
+        new TransactionClassifierService(aiChat, logger),
       ),
     ),
     ...createTodoTools(auth, todos),

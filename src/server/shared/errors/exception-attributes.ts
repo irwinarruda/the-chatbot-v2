@@ -3,7 +3,9 @@ import { AppError } from "~/server/shared/errors/application-errors";
 
 const messageLimit = 500;
 
-export function isExpectedFailure(error: unknown): boolean {
+export function isExpectedFailure(
+  error: unknown,
+): error is DomainError | AppError {
   return (
     error instanceof DomainError ||
     (error instanceof AppError && error.statusCode < 500)

@@ -25,7 +25,7 @@ export function createRouteTemplateMatcher(root: VirtualRootRoute) {
 
 function collectTemplates(nodes: VirtualRouteNode[], prefix: string): string[] {
   return nodes.flatMap((node) => {
-    if (node.type === "index") return [prefix || "/"];
+    if (node.type === "index") return [prefix === "" ? "/" : prefix];
     if (node.type === "layout") {
       return collectTemplates(node.children ?? [], prefix);
     }

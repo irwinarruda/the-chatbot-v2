@@ -1,5 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type Logger, SeverityNumber } from "@opentelemetry/api";
+import {
+  DiagConsoleLogger,
+  type DiagLogger,
+  DiagLogLevel,
+  diag,
+  type Logger,
+  SeverityNumber,
+} from "@opentelemetry/api";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-proto";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import {
@@ -36,7 +43,12 @@ export class OtelLoggerGateway implements LoggerGateway {
     telemetry: TelemetryConfig,
     deployment: DeploymentConfig,
     private readonly keepAlive: KeepAlive,
+    diagnostics: DiagLogger = new DiagConsoleLogger(),
   ) {
+    diag.setLogger(diagnostics, {
+      logLevel: DiagLogLevel.ERROR,
+      suppressOverrideMessage: true,
+    });
     this.exporter = new OTLPLogExporter({
       url: telemetry.logsEndpoint,
       headers: telemetry.logsHeaders,
