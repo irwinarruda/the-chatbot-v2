@@ -14,6 +14,11 @@ import {
   AppError,
   UnauthorizedException,
 } from "~/server/shared/errors/application-errors";
+import { toExceptionAttributes } from "~/server/shared/errors/exception-attributes";
+import {
+  type LoggerGateway,
+  LogSeverity,
+} from "~/server/shared/gateways/logger";
 
 export type InCallOrder = <T>(write: () => Promise<T>) => Promise<T>;
 
@@ -46,7 +51,10 @@ const maximumParallelCalls = 4;
 const afterRoundTimeoutMs = 5_000;
 
 export class ToolExecutor {
-  constructor(private tools: RegisteredTool[] = []) {}
+  constructor(
+    private tools: RegisteredTool[],
+    private logger: LoggerGateway,
+  ) {}
 
   getDefinitions(): AiToolDefinitionDTO[] {
     return this.tools.map(({ name, description, inputSchema }) => ({
@@ -107,6 +115,15 @@ export class ToolExecutor {
       ) {
         return this.failedResult(call, error.name, error.message);
       }
+      this.logger.emit({
+        name: "tool.failed",
+        severity: LogSeverity.Error,
+        message: `Tool ${call.name} failed unexpectedly`,
+        attributes: {
+          "tool.name": call.name,
+          ...toExceptionAttributes(error),
+        },
+      });
       if (tool.mutating) {
         return {
           type: MessageContentType.ToolResult,
@@ -230,7 +247,13 @@ export class ToolExecutor {
         timer = setTimeout(() => resolve(undefined), afterRoundTimeoutMs);
       });
       return await Promise.race([loader(context), timeout]);
-    } catch {
+    } catch (error) {
+      this.logger.emit({
+        name: "tool.after_round.failed",
+        severity: LogSeverity.Warn,
+        message: "Tool after-round data could not be loaded",
+        attributes: toExceptionAttributes(error),
+      });
       return undefined;
     } finally {
       clearTimeout(timer);

@@ -191,3 +191,46 @@ describe("MetaWhatsAppMessagingGateway media metadata", () => {
     });
   });
 });
+
+describe("MetaWhatsAppMessagingGateway failures", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("reports Meta's error code and type without the response body", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              message: "Recipient 5511999999999 is not in the allowed list",
+              type: "OAuthException",
+              code: 131030,
+            },
+          }),
+          { status: 400 },
+        ),
+      ),
+    );
+
+    const failure = await gateway
+      .sendTextMessage({ toAddress: "5511999999999", text: "Hello" })
+      .catch((error: unknown) => error);
+
+    expect(failure).toEqual(
+      new Error(
+        "WhatsApp sendTextMessage failed with status 400, Meta error 131030 OAuthException",
+      ),
+    );
+  });
+
+  test("reports only the status when the failure body is not Meta's error shape", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("Bad gateway", { status: 502 })),
+    );
+
+    await expect(gateway.downloadMediaAsync("media-1")).rejects.toThrow(
+      /^WhatsApp media metadata failed with status 502$/,
+    );
+  });
+});

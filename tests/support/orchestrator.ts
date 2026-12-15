@@ -41,6 +41,7 @@ import type {
 } from "~/server/shared/config/config";
 import { loadConfig } from "~/server/shared/config/config";
 import { Database } from "~/server/shared/database/postgres.database";
+import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
 
 export interface TranscriptDTO {
   id: string;
@@ -82,6 +83,7 @@ export class Orquestrator {
   googleAuthGateway: TestAuthGateway;
   webMessagingGateway: TestWebMessagingGateway;
   whatsAppMessagingGateway: TestWhatsAppMessagingGateway;
+  loggerGateway: TestLoggerGateway;
 
   constructor() {
     this.config = loadConfig(process.env);
@@ -103,6 +105,7 @@ export class Orquestrator {
     this.googleAuthGateway = new TestAuthGateway(this.googleConfig);
     this.webMessagingGateway = new TestWebMessagingGateway();
     this.whatsAppMessagingGateway = new TestWhatsAppMessagingGateway();
+    this.loggerGateway = new TestLoggerGateway();
     const application = createServer(
       this.config,
       {
@@ -110,6 +113,7 @@ export class Orquestrator {
         aiChat: this.aiGateway,
         cashFlowSpreadsheet: this.cashFlowSpreadsheetGateway,
         googleAuth: this.googleAuthGateway,
+        logger: this.loggerGateway,
         migrations: new NodePgMigrationsGateway(
           this.database,
           this.databaseConfig,

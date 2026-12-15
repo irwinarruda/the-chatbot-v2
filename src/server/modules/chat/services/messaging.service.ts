@@ -41,6 +41,14 @@ import {
   AppError,
   UnauthorizedException,
 } from "~/server/shared/errors/application-errors";
+import {
+  isExpectedFailure,
+  toExceptionAttributes,
+} from "~/server/shared/errors/exception-attributes";
+import {
+  type LoggerGateway,
+  LogSeverity,
+} from "~/server/shared/gateways/logger";
 
 export class MessagingService {
   constructor(
@@ -57,6 +65,7 @@ export class MessagingService {
     private storageGateway: StorageGateway,
     private speechToTextGateway: SpeechToTextGateway,
     private isDevelopment: boolean,
+    private logger: LoggerGateway,
   ) {}
 
   async receiveWhatsAppMessage(
@@ -263,6 +272,16 @@ export class MessagingService {
       }
       await this.agent.run(chat, message, recipient, onProgress);
     } catch (ex) {
+      this.logger.emit({
+        name: "chat.response.failed",
+        severity: isExpectedFailure(ex) ? LogSeverity.Warn : LogSeverity.Error,
+        message: `Chat response failed on ${channel}`,
+        attributes: {
+          "chat.channel": channel,
+          "chat.message.type": message.content.type,
+          ...toExceptionAttributes(ex),
+        },
+      });
       let text =
         ex instanceof AppError
           ? `⚠️ ${ex.message}\n${ex.action}`

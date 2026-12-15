@@ -1,4 +1,5 @@
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
+import { waitUntil } from "@vercel/functions";
 import { GoogleCashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/google.cash-flow-spreadsheet";
 import { LocalWebMessagingGateway } from "~/server/modules/chat/gateways/local.web-messaging";
 import { MetaWhatsAppMessagingGateway } from "~/server/modules/chat/gateways/meta.whatsapp-messaging";
@@ -12,6 +13,8 @@ import { NodePgMigrationsGateway } from "~/server/modules/system/gateways/node-p
 import { createServer, type Server } from "~/server/server";
 import { loadConfig } from "~/server/shared/config/config";
 import { Database } from "~/server/shared/database/postgres.database";
+import { ConsoleLoggerGateway } from "~/server/shared/gateways/console.logger";
+import { OtelLoggerGateway } from "~/server/shared/gateways/otel.logger";
 
 registerBunOAuthFlows();
 
@@ -45,6 +48,9 @@ function createProductionServer(): Server {
         config.googleSheets,
       ),
       googleAuth: new GoogleAuthGateway(config.google),
+      logger: config.telemetry.logsEndpoint
+        ? new OtelLoggerGateway(config.telemetry, config.deployment, waitUntil)
+        : new ConsoleLoggerGateway(),
       migrations: new NodePgMigrationsGateway(database, config.database),
       speechToText: new OpenAiSpeechToTextGateway(config.openAi),
       storage: new R2StorageGateway(config.r2),

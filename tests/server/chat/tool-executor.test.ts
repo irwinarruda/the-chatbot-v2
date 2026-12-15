@@ -6,21 +6,38 @@ import { ValidationException } from "~/domain/shared/domain-errors";
 import {
   type AfterRoundLoader,
   type AiToolContext,
+  type RegisteredTool,
   ToolExecutor,
 } from "~/server/modules/chat/services/tool-executor.service";
+import { LogSeverity } from "~/server/shared/gateways/logger";
+import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
 
-async function executeFailingTool(error: Error, mutating: boolean) {
-  const executor = new ToolExecutor([
-    {
-      name: "test_tool",
-      description: "Test failure translation",
-      inputSchema: z.object({}),
-      mutating,
-      async run() {
-        throw error;
+function createExecutor(
+  tools: RegisteredTool[],
+  logger = new TestLoggerGateway(),
+) {
+  return new ToolExecutor(tools, logger);
+}
+
+async function executeFailingTool(
+  error: Error,
+  mutating: boolean,
+  logger = new TestLoggerGateway(),
+) {
+  const executor = createExecutor(
+    [
+      {
+        name: "test_tool",
+        description: "Test failure translation",
+        inputSchema: z.object({}),
+        mutating,
+        async run() {
+          throw error;
+        },
       },
-    },
-  ]);
+    ],
+    logger,
+  );
   return executor.execute(
     {
       type: MessageContentType.ToolCall,
@@ -60,6 +77,36 @@ describe("ToolExecutor", () => {
       status: ToolResultStatus.Unknown,
       code: "UnconfirmedOutcome",
     });
+  });
+
+  test("logs an unexpected failure with the tool name and the error", async () => {
+    const logger = new TestLoggerGateway();
+
+    await executeFailingTool(new Error("Connection lost"), true, logger);
+
+    expect(logger.events).toEqual([
+      expect.objectContaining({
+        name: "tool.failed",
+        severity: LogSeverity.Error,
+        attributes: expect.objectContaining({
+          "tool.name": "test_tool",
+          "exception.type": "Error",
+          "exception.message": "Connection lost",
+        }),
+      }),
+    ]);
+  });
+
+  test("does not log a failure the model can correct", async () => {
+    const logger = new TestLoggerGateway();
+
+    await executeFailingTool(
+      new ValidationException("Todo name is required"),
+      false,
+      logger,
+    );
+
+    expect(logger.events).toEqual([]);
   });
 
   test("does not expose unexpected read failures", async () => {
@@ -130,7 +177,7 @@ function createLog() {
 describe("ToolExecutor rounds", () => {
   test("runs a batch of parallel-safe records together, at most four at a time", async () => {
     const log = createLog();
-    const executor = new ToolExecutor([
+    const executor = createExecutor([
       createRoundTool("record", { mutating: true, isParallelSafe: true }, log),
     ]);
     const calls = ["a", "b", "c", "d", "e", "f"].map((id) =>
@@ -152,7 +199,7 @@ describe("ToolExecutor rounds", () => {
 
   test("writes the records of a batch in call order when the first one is slowest", async () => {
     const log = createLog();
-    const executor = new ToolExecutor([
+    const executor = createExecutor([
       {
         ...createRoundTool(
           "record",
@@ -184,7 +231,7 @@ describe("ToolExecutor rounds", () => {
 
   test("runs a read after a record in order, so the read sees the record", async () => {
     const log = createLog();
-    const executor = new ToolExecutor([
+    const executor = createExecutor([
       createRoundTool("record", { mutating: true, isParallelSafe: true }, log),
       createRoundTool("read", { mutating: false }, log),
     ]);
@@ -200,7 +247,7 @@ describe("ToolExecutor rounds", () => {
 
   test("runs the round in order when one write is not parallel-safe", async () => {
     const log = createLog();
-    const executor = new ToolExecutor([
+    const executor = createExecutor([
       createRoundTool("record", { mutating: true, isParallelSafe: true }, log),
       createRoundTool("delete", { mutating: true }, log),
     ]);
@@ -223,7 +270,7 @@ describe("ToolExecutor rounds", () => {
       recordsRunningAtLookup = log.running;
       return { bankAccountBalances: [{ bankAccount: "NuConta", balance: 70 }] };
     };
-    const executor = new ToolExecutor([
+    const executor = createExecutor([
       createRoundTool(
         "record",
         { mutating: true, isParallelSafe: true, afterRound: balances },
@@ -275,7 +322,7 @@ describe("ToolExecutor rounds", () => {
 
   test("keeps the records when the after-round data cannot be read", async () => {
     const log = createLog();
-    const executor = new ToolExecutor([
+    const executor = createExecutor([
       createRoundTool(
         "record",
         {
@@ -304,7 +351,7 @@ describe("ToolExecutor rounds", () => {
     vi.useFakeTimers();
     try {
       const log = createLog();
-      const executor = new ToolExecutor([
+      const executor = createExecutor([
         createRoundTool(
           "record",
           {

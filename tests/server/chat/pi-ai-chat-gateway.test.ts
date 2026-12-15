@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { MessageContentType } from "~/domain/chat/message-content-type";
 import { MessageRole } from "~/domain/chat/message-role";
 import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
+import { ValidationException } from "~/domain/shared/domain-errors";
 import type { AiCredentialStore } from "~/server/modules/chat/gateways/ai-credential-store";
 import {
   type AiCredentialStoreFactory,
@@ -243,7 +244,7 @@ describe("PiAiChatGateway", () => {
     expect(withMetadata).toBe(withoutMetadata);
   });
 
-  test("provider failures never log raw credential response details", async () => {
+  test("provider failures name the model and never carry raw credential response details", async () => {
     const secretResponse = JSON.stringify({
       access_token: "access-secret-value",
       refresh_token: "refresh-secret-value",
@@ -267,23 +268,18 @@ describe("PiAiChatGateway", () => {
       },
       { create: () => credentials },
     );
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      await expect(
-        gateway.generateText(
-          "test-user",
-          gateway.getDefaultModel(),
-          "system",
-          "user",
-        ),
-      ).rejects.toThrow("provider could not complete the request");
+    const failure = await gateway
+      .generateText("test-user", gateway.getDefaultModel(), "system", "user")
+      .catch((error: unknown) => error);
 
-      expect(log).toHaveBeenCalledWith(
-        "[AI provider failure] openai-codex/gpt-5.6-luna: request_failed",
-      );
-      expect(log.mock.calls.flat().join(" ")).not.toContain(secretResponse);
-    } finally {
-      log.mockRestore();
-    }
+    expect(failure).toBeInstanceOf(ValidationException);
+    expect(failure).toMatchObject({
+      message: expect.stringContaining(
+        "provider could not complete the request",
+      ),
+      cause: new Error("openai-codex/gpt-5.6-luna: request_failed"),
+    });
+    expect(JSON.stringify(failure)).not.toContain(secretResponse);
+    expect(String((failure as Error).cause)).not.toContain(secretResponse);
   });
 });

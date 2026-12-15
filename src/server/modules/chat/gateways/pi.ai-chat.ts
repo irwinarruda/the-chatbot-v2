@@ -164,8 +164,7 @@ export class PiAiChatGateway implements AiChatGateway {
         diagnostics: response.diagnostics,
       };
     } catch {
-      this.reportProviderFailure(request.model);
-      throw this.providerFailure(request.model.provider);
+      throw this.providerFailure(request.model);
     }
   }
 
@@ -226,8 +225,7 @@ export class PiAiChatGateway implements AiChatGateway {
         .join("\n\n")
         .trim();
     } catch {
-      this.reportProviderFailure(selection);
-      throw this.providerFailure(selection.provider);
+      throw this.providerFailure(selection);
     }
   }
 
@@ -334,17 +332,15 @@ export class PiAiChatGateway implements AiChatGateway {
     return names[this.config.provider];
   }
 
-  private providerFailure(provider: string): ValidationException {
-    return new ValidationException(
-      `The ${provider} provider could not complete the request`,
+  private providerFailure(selection: AiModelSelectionDTO): ValidationException {
+    const failure = new ValidationException(
+      `The ${selection.provider} provider could not complete the request`,
       "Check or reconnect this provider credential, then try again.",
     );
-  }
-
-  private reportProviderFailure(selection: AiModelSelectionDTO): void {
-    console.error(
-      `[AI provider failure] ${selection.provider}/${selection.model}: request_failed`,
+    failure.cause = new Error(
+      `${selection.provider}/${selection.model}: request_failed`,
     );
+    return failure;
   }
 
   private buildSystemPrompt(
