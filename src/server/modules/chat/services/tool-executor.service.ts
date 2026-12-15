@@ -4,16 +4,20 @@ import { MessageContentType } from "~/domain/chat/message-content-type";
 import type { ToolExposureDTO } from "~/domain/chat/tool-exposure";
 import { ToolResultStatus } from "~/domain/chat/tool-result-status";
 import type { User } from "~/domain/identity/user";
-import { DomainError } from "~/domain/shared/domain-errors";
 import type {
   AiModelSelectionDTO,
   AiToolDefinitionDTO,
 } from "~/server/modules/chat/gateways/ai-chat";
 import type { AuthService } from "~/server/modules/identity/services/auth.service";
+import { UnauthorizedException } from "~/server/shared/errors/application-errors";
 import {
-  AppError,
-  UnauthorizedException,
-} from "~/server/shared/errors/application-errors";
+  isExpectedFailure,
+  toExceptionAttributes,
+} from "~/server/shared/errors/exception-attributes";
+import {
+  type LoggerGateway,
+  LogSeverity,
+} from "~/server/shared/gateways/logger";
 
 export type InCallOrder = <T>(write: () => Promise<T>) => Promise<T>;
 
@@ -46,7 +50,10 @@ const maximumParallelCalls = 4;
 const afterRoundTimeoutMs = 5_000;
 
 export class ToolExecutor {
-  constructor(private tools: RegisteredTool[] = []) {}
+  constructor(
+    private tools: RegisteredTool[],
+    private logger: LoggerGateway,
+  ) {}
 
   getDefinitions(): AiToolDefinitionDTO[] {
     return this.tools.map(({ name, description, inputSchema }) => ({
@@ -101,12 +108,18 @@ export class ToolExecutor {
             .join("; ")}`,
         );
       }
-      if (
-        error instanceof DomainError ||
-        (error instanceof AppError && error.statusCode < 500)
-      ) {
+      if (isExpectedFailure(error)) {
         return this.failedResult(call, error.name, error.message);
       }
+      this.logger.emit({
+        name: "tool.failed",
+        severity: LogSeverity.Error,
+        message: `Tool ${call.name} failed unexpectedly`,
+        attributes: {
+          "tool.name": call.name,
+          ...toExceptionAttributes(error),
+        },
+      });
       if (tool.mutating) {
         return {
           type: MessageContentType.ToolResult,
@@ -230,7 +243,13 @@ export class ToolExecutor {
         timer = setTimeout(() => resolve(undefined), afterRoundTimeoutMs);
       });
       return await Promise.race([loader(context), timeout]);
-    } catch {
+    } catch (error) {
+      this.logger.emit({
+        name: "tool.after_round.failed",
+        severity: LogSeverity.Warn,
+        message: "Tool after-round data could not be loaded",
+        attributes: toExceptionAttributes(error),
+      });
       return undefined;
     } finally {
       clearTimeout(timer);

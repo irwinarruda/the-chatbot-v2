@@ -36,6 +36,7 @@ export const Route = createFileRoute("/api/v1/web/messages")({
           context.webAuth.email,
           body,
           toMessageLocale(context.prefs.locale),
+          getServer().logger,
         );
       },
     },

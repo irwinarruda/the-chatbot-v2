@@ -64,6 +64,7 @@ async function serveWebChat(webAddress: string): Promise<WebChatServer> {
         webAddress,
         JSON.parse(Buffer.concat(chunks).toString()),
         MessageLocale.PtBr,
+        orquestrator.loggerGateway,
       );
       response.writeHead(200, Object.fromEntries(stream.headers));
       response.flushHeaders();

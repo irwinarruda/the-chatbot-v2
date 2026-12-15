@@ -8,6 +8,7 @@ export type DatabaseConfig = z.infer<typeof databaseConfigSchema>;
 
 export const deploymentConfigSchema = z.object({
   commitSha: z.string().default("unknown"),
+  environment: z.string().default("development"),
 });
 export type DeploymentConfig = z.infer<typeof deploymentConfigSchema>;
 
@@ -97,6 +98,13 @@ export const jwtConfigSchema = z.object({
 });
 export type JwtConfig = z.infer<typeof jwtConfigSchema>;
 
+export const telemetryConfigSchema = z.object({
+  serviceName: z.string().default("the-chatbot"),
+  logsEndpoint: z.url().optional(),
+  logsHeaders: z.record(z.string(), z.string()).default({}),
+});
+export type TelemetryConfig = z.infer<typeof telemetryConfigSchema>;
+
 export const configSchema = z.object({
   database: databaseConfigSchema,
   deployment: deploymentConfigSchema,
@@ -109,6 +117,7 @@ export const configSchema = z.object({
   auth: authConfigSchema,
   googleSheets: googleSheetsConfigSchema,
   jwt: jwtConfigSchema,
+  telemetry: telemetryConfigSchema,
   port: z.coerce.number().default(3000),
 });
 
@@ -122,6 +131,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     deployment: {
       commitSha: env.VERCEL_GIT_COMMIT_SHA,
+      environment: env.VERCEL_ENV,
     },
     credentialEncryption: {
       key: env.CREDENTIAL_ENCRYPTION_KEY,
@@ -184,6 +194,24 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       secret: env.JWT_SECRET,
       expiresIn: env.JWT_EXPIRES_IN,
     },
+    telemetry: {
+      serviceName: env.OTEL_SERVICE_NAME,
+      logsEndpoint: env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
+      logsHeaders: parseOtlpHeaders(env.OTEL_EXPORTER_OTLP_LOGS_HEADERS),
+    },
     port: env.PORT,
   });
+}
+
+export function parseOtlpHeaders(value = ""): Record<string, string> {
+  return Object.fromEntries(
+    value
+      .split(",")
+      .map((pair) => pair.split("="))
+      .filter(([key, ...rest]) => key.trim() && rest.length > 0)
+      .map(([key, ...rest]) => [
+        key.trim(),
+        decodeURIComponent(rest.join("=").trim()),
+      ]),
+  );
 }

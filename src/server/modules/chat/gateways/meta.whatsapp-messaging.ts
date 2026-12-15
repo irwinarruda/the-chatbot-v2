@@ -53,6 +53,10 @@ const webhookSchema = z.object({
 
 const mediaMetadataSchema = z.object({ url: z.url() });
 
+const metaFailureSchema = z.object({
+  error: z.object({ code: z.number(), type: z.string() }),
+});
+
 export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
   private readonly baseUrl = "https://graph.facebook.com";
 
@@ -78,13 +82,7 @@ export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
         },
       );
       if (!response.ok) {
-        const body = await response.text();
-        console.error(
-          `[WhatsApp] sendTextMessage failed (${response.status}): ${body}`,
-        );
-        throw new Error(
-          `WhatsApp sendTextMessage failed with status ${response.status}`,
-        );
+        throw await this.requestFailure("sendTextMessage", response);
       }
     }
   }
@@ -118,12 +116,9 @@ export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
       },
     );
     if (!response.ok) {
-      const body = await response.text();
-      console.error(
-        `[WhatsApp] sendInteractiveReplyButtonMessage failed (${response.status}): ${body}`,
-      );
-      throw new Error(
-        `WhatsApp sendInteractiveReplyButtonMessage failed with status ${response.status}`,
+      throw await this.requestFailure(
+        "sendInteractiveReplyButtonMessage",
+        response,
       );
     }
   }
@@ -203,13 +198,7 @@ export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
       },
     );
     if (!mediaUrlResponse.ok) {
-      const body = await mediaUrlResponse.text();
-      console.error(
-        `[WhatsApp] downloadMediaAsync metadata failed (${mediaUrlResponse.status}): ${body}`,
-      );
-      throw new Error(
-        `WhatsApp media metadata request failed with status ${mediaUrlResponse.status}`,
-      );
+      throw await this.requestFailure("media metadata", mediaUrlResponse);
     }
     const mediaData = mediaMetadataSchema.safeParse(
       await mediaUrlResponse.json(),
@@ -225,15 +214,27 @@ export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
       },
     });
     if (!response.ok) {
-      console.error(
-        `[WhatsApp] downloadMediaAsync download failed (${response.status})`,
-      );
       throw new Error(
         `WhatsApp media download failed with status ${response.status}`,
       );
     }
     const arrayBuffer = await response.arrayBuffer();
     return Buffer.from(arrayBuffer);
+  }
+
+  private async requestFailure(
+    operation: string,
+    response: Response,
+  ): Promise<Error> {
+    const failure = metaFailureSchema.safeParse(
+      await response.json().catch(() => undefined),
+    );
+    const detail = failure.success
+      ? `, Meta error ${failure.data.error.code} ${failure.data.error.type}`
+      : "";
+    return new Error(
+      `WhatsApp ${operation} failed with status ${response.status}${detail}`,
+    );
   }
 
   private getRecipientPayload(toAddress: string) {

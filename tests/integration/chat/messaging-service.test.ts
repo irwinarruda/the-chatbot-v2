@@ -19,6 +19,7 @@ import {
   MessageTemplate,
 } from "~/server/modules/chat/utils/message-loader";
 import { UnauthorizedException } from "~/server/shared/errors/application-errors";
+import { LogSeverity } from "~/server/shared/gateways/logger";
 import { createAppGoogleLoginState } from "~/tests/support/create-app-google-login-state";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -431,6 +432,15 @@ describe("MessagingService", () => {
       expect(aiGateway.requests).toHaveLength(requestCount + 1);
       const lastMessage = chat?.messages[chat.messages.length - 1];
       expect(lastMessage?.text).toBe("Response to: Message over budget");
+      expect(orquestrator.loggerGateway.events).toContainEqual(
+        expect.objectContaining({
+          name: "chat.compaction.failed",
+          severity: LogSeverity.Warn,
+          attributes: expect.objectContaining({
+            "exception.message": "malformed summary",
+          }),
+        }),
+      );
     } finally {
       aiGateway.summaryError = undefined;
       aiGateway.contextWindowTokens = originalContextWindowTokens;
@@ -473,6 +483,15 @@ describe("MessagingService", () => {
       const lastMessage = chat?.messages[chat.messages.length - 1];
       expect(lastMessage?.text).toContain("malformed summary");
       expect(lastMessage?.audience).toBe(MessageAudience.Both);
+      expect(orquestrator.loggerGateway.events.at(-1)).toMatchObject({
+        name: "chat.response.failed",
+        severity: LogSeverity.Warn,
+        attributes: {
+          "chat.channel": ChatChannel.WhatsApp,
+          "exception.type": "ValidationException",
+          "exception.message": "malformed summary",
+        },
+      });
     } finally {
       aiGateway.summaryError = undefined;
       aiGateway.contextWindowTokens = originalContextWindowTokens;

@@ -9,9 +9,17 @@ import {
   PromptLocale,
 } from "~/server/modules/chat/utils/prompt-loader";
 import { AppError } from "~/server/shared/errors/application-errors";
+import { toExceptionAttributes } from "~/server/shared/errors/exception-attributes";
+import {
+  type LoggerGateway,
+  LogSeverity,
+} from "~/server/shared/gateways/logger";
 
 export class TransactionClassifierService {
-  constructor(private aiChatGateway: AiChatGateway) {}
+  constructor(
+    private aiChatGateway: AiChatGateway,
+    private logger: LoggerGateway,
+  ) {}
 
   async classifyTransaction(
     type: string,
@@ -106,13 +114,22 @@ export class TransactionClassifierService {
           ex && typeof ex === "object" && "status" in ex
             ? Number(ex.status)
             : undefined;
+        const isUnreadableAnswer =
+          ex instanceof SyntaxError || ex instanceof ZodError;
         const retryable =
-          ex instanceof SyntaxError ||
-          ex instanceof ZodError ||
+          isUnreadableAnswer ||
           status === 429 ||
           (status !== undefined && status >= 500) ||
           (ex instanceof AppError && ex.statusCode >= 500);
         if (!retryable || attempt === 2) {
+          this.logger.emit({
+            name: "transaction.classification.failed",
+            severity: LogSeverity.Warn,
+            message: "Transaction classification failed",
+            attributes: isUnreadableAnswer
+              ? { "exception.type": ex.name }
+              : toExceptionAttributes(ex),
+          });
           throw new ValidationException(failureMessage);
         }
       }

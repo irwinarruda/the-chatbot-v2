@@ -5,6 +5,11 @@ import {
 import { toChatMessagesResponse } from "~/contracts/http/chat/chat-mapper";
 import type { MessageLocale } from "~/domain/chat/message-locale";
 import type { MessagingService } from "~/server/modules/chat/services/messaging.service";
+import { toExceptionAttributes } from "~/server/shared/errors/exception-attributes";
+import {
+  type LoggerGateway,
+  LogSeverity,
+} from "~/server/shared/gateways/logger";
 
 const defaultHeartbeatMs = 15_000;
 
@@ -16,6 +21,7 @@ export function streamWebChatResponse(
   webAddress: string,
   body: unknown,
   locale: MessageLocale,
+  logger: LoggerGateway,
   heartbeatMs: number = defaultHeartbeatMs,
 ): Response {
   const encoder = new TextEncoder();
@@ -51,7 +57,13 @@ export function streamWebChatResponse(
               await messagingService.getModelConfiguration(chat?.idUser),
             ),
           });
-        } catch {
+        } catch (error) {
+          logger.emit({
+            name: "chat.stream.failed",
+            severity: LogSeverity.Error,
+            message: "Web chat stream failed",
+            attributes: toExceptionAttributes(error),
+          });
           enqueue({
             type: "error",
             message: "The chat response could not be completed.",

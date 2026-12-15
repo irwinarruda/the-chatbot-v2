@@ -33,12 +33,8 @@ export const ExceptionResponse = {
       };
     }
     if (error instanceof AppError) {
-      if (error.statusCode >= 500) {
-        console.error("[InternalError]", error.message, error.cause ?? "");
-      }
       return error.toResponse();
     }
-    console.error("[UnhandledError]", error);
     const internalError = error instanceof Error ? error : undefined;
     return new InternalServerException(internalError).toResponse();
   },

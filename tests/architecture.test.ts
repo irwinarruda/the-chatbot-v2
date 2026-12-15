@@ -267,6 +267,17 @@ describe("server", () => {
     expect(missing).toEqual([]);
   });
 
+  test("writes logs only through the logger gateway", () => {
+    const printers = readSources("src/server")
+      .filter(
+        ({ file, source }) =>
+          file !== "shared/gateways/console.logger.ts" &&
+          /\bconsole(\.(log|info|warn|error|debug|trace)\b|\[)/.test(source),
+      )
+      .map(({ file }) => file);
+    expect(printers).toEqual([]);
+  });
+
   test("keeps test doubles out of production wiring", () => {
     const wiring = readSources("src/server").filter(
       ({ file }) => file === "production.ts" || file === "server.ts",

@@ -57,6 +57,8 @@ because `templates/prompts/*.md` are sent to the models verbatim.
 
 Env loading has two layers, applied by the Vite and Vitest configs and the infra scripts: `.env` is always loaded first, then `.env.${mode}` overrides it. Valid modes are `development`, `mock`, `test`, `preview` and `production`; `.env.mock` and `.env.test` are tracked and hold no secrets. `bun run dev` defaults to `--mode development` and Vitest to `--mode test`.
 
+Logs are exported with OpenTelemetry when `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is set, with `OTEL_EXPORTER_OTLP_LOGS_HEADERS` as its `key=value,key=value` credentials; without the endpoint they go to the console. Production sends them to Axiom, and moving to another OTLP backend is a change of those two variables.
+
 Production delivery scripts always load `.env` followed by `.env.production`. Keep `PRODUCTION_WEB_AUTH_TOKEN` and every other credential only in the ignored `.env.production` file. Never print, commit, or paste those values into a prompt.
 
 ## Production delivery

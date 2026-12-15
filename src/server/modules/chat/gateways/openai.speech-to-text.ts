@@ -27,10 +27,15 @@ export class OpenAiSpeechToTextGateway implements SpeechToTextGateway {
       type: baseMimeType,
     });
     const file = new File([blob], filename, { type: baseMimeType });
-    const response = await this.openai.audio.transcriptions.create({
-      model: "whisper-1",
-      file,
-    });
+    const response = await this.openai.audio.transcriptions
+      .create({ model: "whisper-1", file })
+      .catch((error: unknown) => {
+        const status =
+          error instanceof OpenAI.APIError ? error.status : undefined;
+        throw new Error(
+          `OpenAI transcription failed with status ${status ?? "unknown"}`,
+        );
+      });
     return response.text?.trim() ?? "";
   }
 

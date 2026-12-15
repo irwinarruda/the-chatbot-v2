@@ -50,12 +50,14 @@ import { TodoRepository } from "~/server/modules/todos/repositories/todo.reposit
 import { TodoService } from "~/server/modules/todos/services/todo.service";
 import type { Config } from "~/server/shared/config/config";
 import type { DatabaseGateway } from "~/server/shared/database/database";
+import type { LoggerGateway } from "~/server/shared/gateways/logger";
 
 export interface ServerGateways {
   database: DatabaseGateway;
   aiChat: AiChatGateway;
   cashFlowSpreadsheet: CashFlowSpreadsheetGateway;
   googleAuth: AuthGateway;
+  logger: LoggerGateway;
   migrations: MigrationsGateway;
   speechToText: SpeechToTextGateway;
   storage: StorageGateway;
@@ -80,6 +82,7 @@ export function createServer(
     aiChat,
     cashFlowSpreadsheet,
     googleAuth,
+    logger,
     migrations,
     speechToText,
     storage,
@@ -108,7 +111,7 @@ export function createServer(
     whatsAppMessaging,
     webMessaging,
   );
-  const context = new ChatContextService(chats, aiChat);
+  const context = new ChatContextService(chats, aiChat, logger);
   const accounts = new AccountsService(auth, chats, delivery);
   const todos = new TodoService(new TodoRepository(database), chats);
   const kanban = new KanbanService(database, new KanbanRepository(database));
@@ -135,7 +138,7 @@ export function createServer(
       new TransactionEntryService(
         cashFlow,
         monthlyExpenses,
-        new TransactionClassifierService(aiChat),
+        new TransactionClassifierService(aiChat, logger),
       ),
     ),
     ...createTodoTools(auth, todos),
@@ -145,9 +148,11 @@ export function createServer(
   ];
   const tools = new ToolExecutor(
     registeredTools.filter((tool) => !tool.external?.isExternalOnly),
+    logger,
   );
   const externalTools = new ToolExecutor(
     registeredTools.filter((tool) => tool.external),
+    logger,
   );
   const commands = new ChatCommandService(
     database,
@@ -180,9 +185,11 @@ export function createServer(
     storage,
     speechToText,
     isDevelopment,
+    logger,
   );
   return {
     config,
+    logger,
     services: {
       accounts,
       artifacts,

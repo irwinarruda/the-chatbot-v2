@@ -3,6 +3,8 @@ import type { Chat } from "~/domain/chat/chat";
 import { MessageLocale } from "~/domain/chat/message-locale";
 import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
 import { streamWebChatResponse } from "~/server/modules/chat/controllers/stream-web-chat-response.controller";
+import { LogSeverity } from "~/server/shared/gateways/logger";
+import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const currentModel = { provider: "openai-codex", model: "gpt-5.6-sol" };
@@ -33,6 +35,7 @@ describe("streamWebChatResponse", () => {
       "user@example.com",
       { text: "Hello", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,
+      new TestLoggerGateway(),
     );
     const reading = response.text();
 
@@ -54,6 +57,7 @@ describe("streamWebChatResponse", () => {
       "user@example.com",
       { text: "Hello", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,
+      new TestLoggerGateway(),
     );
 
     await response.text();
@@ -69,10 +73,35 @@ describe("streamWebChatResponse", () => {
       "user@example.com",
       { text: "Hello", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,
+      new TestLoggerGateway(),
     );
 
     await response.body?.cancel();
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("logs a turn that fails and tells the client it could not be completed", async () => {
+    const logger = new TestLoggerGateway();
+    const response = streamWebChatResponse(
+      createMessaging(Promise.reject(new Error("Database is down"))),
+      "user@example.com",
+      { text: "Hello", clientMessageId: crypto.randomUUID() },
+      MessageLocale.PtBr,
+      logger,
+    );
+
+    const lines = (await response.text()).split("\n").filter(Boolean);
+
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({ type: "error" });
+    expect(logger.events).toEqual([
+      expect.objectContaining({
+        name: "chat.stream.failed",
+        severity: LogSeverity.Error,
+        attributes: expect.objectContaining({
+          "exception.message": "Database is down",
+        }),
+      }),
+    ]);
   });
 });
