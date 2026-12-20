@@ -17,9 +17,7 @@ interface ParsedCompactChatCommand {
 }
 
 export type ParsedChatCommand =
-  | ParsedEffortChatCommand
-  | ParsedModelChatCommand
-  | ParsedCompactChatCommand;
+  ParsedEffortChatCommand | ParsedModelChatCommand | ParsedCompactChatCommand;
 
 export function parseChatCommand(text: string): ParsedChatCommand | undefined {
   const raw = text.trim();

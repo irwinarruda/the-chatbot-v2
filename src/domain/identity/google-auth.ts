@@ -17,7 +17,6 @@ export interface SyncUserChatAddressesDTO {
 }
 
 export type GoogleLoginResultDTO =
-  | { type: "redirect"; url: string }
-  | { type: "alreadySignedIn" };
+  { type: "redirect"; url: string } | { type: "alreadySignedIn" };
 
 export type WebGoogleLoginResultDTO = { type: "redirect"; url: string };
