@@ -10,12 +10,7 @@ import type {
 import type { SaveCashFlowTransferRequestDTO } from "~/contracts/http/cash-flow/cash-flow-transfer";
 
 export type CashFlowErrorCode =
-  | "loading"
-  | "saving"
-  | "updating"
-  | "syncing"
-  | "deleting"
-  | "connecting";
+  "loading" | "saving" | "updating" | "syncing" | "deleting" | "connecting";
 
 export interface CashFlowService {
   cashFlowDashboard: CashFlowDashboardResponseDTO;

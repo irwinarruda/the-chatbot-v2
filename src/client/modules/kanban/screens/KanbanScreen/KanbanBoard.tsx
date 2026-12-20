@@ -54,8 +54,7 @@ import { KanbanCardSurface } from "./KanbanCardItem";
 import { KanbanColumnOverlay, KanbanColumnView } from "./KanbanColumnView";
 
 type ActiveDragItem =
-  | { type: "column"; id: string }
-  | { type: "card"; id: string };
+  { type: "column"; id: string } | { type: "card"; id: string };
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
