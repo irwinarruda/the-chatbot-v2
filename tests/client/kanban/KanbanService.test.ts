@@ -235,4 +235,64 @@ describe("KanbanService", () => {
     ]);
     expect(store.getState().kanbanError).toBe("moving");
   });
+
+  test("keeps the board while it is fetched again and never drops an edit made meanwhile", async () => {
+    const beforeEdit = createDeferred<KanbanBoardResponseDTO>();
+    const renamed = { ...cardOne, title: "Renamed" };
+    const repo = createFakeRepository();
+    repo.getBoard
+      .mockResolvedValueOnce(baseBoard)
+      .mockReturnValueOnce(beforeEdit.promise)
+      .mockResolvedValueOnce({ ...baseBoard, cards: [renamed, cardTwo] });
+    repo.updateCard.mockResolvedValueOnce({
+      card: renamed,
+      cards: [renamed, cardTwo],
+    });
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+
+    const refresh = store.getState().bootstrapKanban();
+    expect(store.getState().kanbanCards).toEqual([cardOne, cardTwo]);
+    await vi.waitFor(() => expect(repo.getBoard).toHaveBeenCalledTimes(2));
+    await store.getState().updateKanbanCard(cardOne.id, { title: "Renamed" });
+    const titles: Array<string | undefined> = [];
+    store.subscribe((state) => titles.push(state.kanbanCards[0]?.title));
+    beforeEdit.resolve(baseBoard);
+    await refresh;
+
+    expect(repo.getBoard).toHaveBeenCalledTimes(3);
+    expect(new Set(titles)).toEqual(new Set(["Renamed"]));
+    expect(store.getState().isKanbanBootstrapping).toBe(false);
+  });
+
+  test("marks the kept board as stale until a refresh succeeds", async () => {
+    const repo = createFakeRepository();
+    repo.getBoard
+      .mockResolvedValueOnce(baseBoard)
+      .mockRejectedValueOnce(new Error("Offline"));
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+    expect(store.getState().isKanbanStale).toBe(false);
+    await store.getState().bootstrapKanban();
+    expect(store.getState()).toMatchObject({
+      kanbanBoard: baseBoard,
+      isKanbanStale: true,
+      kanbanError: "loading",
+    });
+    await store.getState().bootstrapKanban();
+    expect(store.getState().isKanbanStale).toBe(false);
+  });
+
+  test("does not redraw the board when fetching it again brings the same data", async () => {
+    const repo = createFakeRepository();
+    repo.getBoard.mockImplementation(async () => structuredClone(baseBoard));
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+    const { kanbanBoard } = store.getState();
+    await store.getState().bootstrapKanban();
+    expect(store.getState().kanbanBoard).toBe(kanbanBoard);
+  });
 });

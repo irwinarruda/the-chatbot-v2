@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { apiSessionRepository } from "~/client/modules/identity/app/repositories/ApiSessionRepository";
 import type { Prefs } from "~/client/shared/app/entities/Prefs";
 import { AppShell } from "~/client/shared/components/terminal/AppShell";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
@@ -176,5 +178,29 @@ describe("AppShell", () => {
     expect(
       screen.getByRole("link", { name: "The Chatbot" }).querySelector("img"),
     ).toHaveAttribute("src", "/brand/logo-light.svg");
+  });
+
+  test("remembers access only in the browser and only from a signed-in screen", async () => {
+    const hasWebAccess = vi
+      .spyOn(apiSessionRepository, "hasWebAccess")
+      .mockResolvedValue(true);
+    const signedIn = (
+      <AppShell dictionary={dictionary} showLogout title="Todos">
+        <p>content</p>
+      </AppShell>
+    );
+    useApp.getState().expireSession();
+    renderToString(signedIn);
+    render(
+      <AppShell dictionary={dictionary} title="Artifact">
+        <p>content</p>
+      </AppShell>,
+    );
+    await useApp.getState().hasWebAccess();
+    expect(hasWebAccess).toHaveBeenCalledOnce();
+
+    render(signedIn);
+    await useApp.getState().hasWebAccess();
+    expect(hasWebAccess).toHaveBeenCalledOnce();
   });
 });

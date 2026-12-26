@@ -100,6 +100,7 @@ export function KanbanColumnView({
   column,
   hasActiveFilters,
   isDropTarget,
+  isStale,
   isSubmitting,
   locale,
   now,
@@ -120,6 +121,7 @@ export function KanbanColumnView({
   column: KanbanColumnResponseDTO;
   hasActiveFilters: boolean;
   isDropTarget: boolean;
+  isStale: boolean;
   isSubmitting: boolean;
   locale: Locale;
   now: Date;
@@ -453,7 +455,7 @@ export function KanbanColumnView({
         cancelLabel={t.cancelAction}
         confirmLabel={t.deleteColumn}
         description={deleteDescription}
-        isDisabled={isSubmitting}
+        isDisabled={isSubmitting || isStale}
         onConfirm={() => void onConfirmDelete()}
         onOpenChange={setIsDeleteConfirmOpen}
         open={isDeleteConfirmOpen}

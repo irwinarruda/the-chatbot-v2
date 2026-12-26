@@ -8,6 +8,10 @@ A list load can be superseded by a newer one. Keep a request counter in the crea
 
 A history that only grows is read newest page first and older pages by cursor (`ChatService`). Every read of the newest page, whether a refresh, a send result or a reconnect poll, merges into the pages already loaded by id and by the server's `sequence`, never by arrival order or date. Before merging, read the pages between the newest one and what is loaded; when one cannot be read, show the newest page alone, because a hole looks like lost messages. Ignore an older page whose cursor is no longer the current one.
 
+## Revisits
+
+A section keeps its last data when its screen goes away, so coming back paints at once, and every visit still fetches it again. Show the skeleton only when there is nothing to keep. Clear the data before the request when what the URL names changed (search, filters, month); a money screen also checks at render that the month it holds is the one it shows. Until that fetch succeeds the rows may be out of date, and they stay so if it fails, so never open one of them for editing: fetch that record alone (`loadTodo`, `loadNote`), or wait for the list (`isKanbanStale`, `isMonthlyExpenseStale`, `isCashFlowStale`). A refetch that overlaps an edit must not win over it. The edit does not wait for it either: put the server's answer in the list, clear the submitting flag, and let the refetch run again on its own. Confirming access works the same way: only a signed-in screen on display calls `confirmWebAccess`, from an effect, so the server never remembers it for another user.
+
 ## Mutation consistency
 
 Choose one path per mutation: accept the authoritative entity the server returns, refresh because the backend owns ordering or generated fields, or acknowledge an optimistic item and reconcile it through a stream event by its correlation id. Never update from the response and then refetch by habit.

@@ -16,7 +16,7 @@ import {
   Sun,
   Wallet,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Theme } from "~/client/shared/app/entities/Prefs";
 import { Alert, AlertDescription } from "~/client/shared/components/ui/alert";
 import { Button } from "~/client/shared/components/ui/button";
@@ -178,6 +178,7 @@ export function AppShell({
   const toggleLocale = useApp((state) => state.toggleLocale);
   const sessionError = useApp((state) => state.sessionError);
   const logout = useApp((state) => state.logout);
+  const confirmWebAccess = useApp((state) => state.confirmWebAccess);
   const [isNavigationOpen, setIsNavigationOpen] = useState(false);
   const sessionErrorMessage = clientErrorMessage(sessionError, {
     logout: dictionary?.common.errorLogout ?? "Could not log out. Try again.",
@@ -240,6 +241,10 @@ export function AppShell({
     setIsNavigationOpen(false);
     await logout().catch(keepErrorInSession);
   }
+
+  useEffect(() => {
+    if (showLogout) confirmWebAccess();
+  }, [showLogout, confirmWebAccess]);
 
   const privacyControl = (
     <MonetaryPrivacyControl

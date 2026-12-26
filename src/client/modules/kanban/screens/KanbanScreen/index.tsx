@@ -52,9 +52,9 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
   const kanbanCards = useApp((s) => s.kanbanCards);
   const kanbanError = useApp((s) => s.kanbanError);
   const isKanbanBootstrapping = useApp((s) => s.isKanbanBootstrapping);
+  const isKanbanStale = useApp((s) => s.isKanbanStale);
   const isKanbanSubmitting = useApp((s) => s.isKanbanSubmitting);
   const bootstrapKanban = useApp((s) => s.bootstrapKanban);
-  const resetKanban = useApp((s) => s.resetKanban);
   const clearKanbanError = useApp((s) => s.clearKanbanError);
   const createKanbanColumn = useApp((s) => s.createKanbanColumn);
   const renameKanbanColumn = useApp((s) => s.renameKanbanColumn);
@@ -196,7 +196,6 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
 
   useEffect(() => {
     void bootstrapKanban();
-    return resetKanban;
   }, []);
 
   useEffect(() => {
@@ -272,7 +271,7 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
           </Alert>
         )}
       </div>
-      {!isKanbanBootstrapping && kanbanBoard && (
+      {kanbanBoard && (
         <KanbanFilterBar
           dueFilter={dueFilter}
           hasActiveFilters={hasActiveFilters}
@@ -344,6 +343,7 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
           columns={kanbanColumns}
           hasActiveFilters={hasActiveFilters}
           isAddColumnOpen={isAddColumnOpen}
+          isStale={isKanbanStale}
           isSubmitting={isKanbanSubmitting}
           locale={prefs.locale}
           now={now}

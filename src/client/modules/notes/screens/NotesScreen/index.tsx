@@ -55,15 +55,17 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const resetFeature = useApp((state) => state.resetNotes);
   const prefs = usePrefs();
   const notes = useApp((state) => state.notes);
   const noteError = useApp((state) => state.noteError);
-  const isNoteBootstrapping = useApp((state) => state.isNoteBootstrapping);
+  const isLoading = useApp(
+    (state) => state.isNoteBootstrapping && state.notes.length === 0,
+  );
   const isNoteSubmitting = useApp((state) => state.isNoteSubmitting);
   const bootstrapNotes = useApp((state) => state.bootstrapNotes);
   const openNote = useApp((state) => state.openNote);
   const createNote = useApp((state) => state.createNote);
+  const closeNote = useApp((state) => state.closeNote);
   const clearNoteError = useApp((state) => state.clearNoteError);
   const [queryDraft, setQueryDraft] = useState(search.q ?? "");
   const lastWrittenQueryRef = useRef(search.q ?? "");
@@ -101,7 +103,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
     if (!isOpeningElsewhere) void openNote(noteId);
   }
 
-  useEffect(() => resetFeature, [resetFeature]);
+  useEffect(() => closeNote, [closeNote]);
 
   useEffect(() => {
     void bootstrapNotes(search.q);
@@ -181,7 +183,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
               />
             </div>
           </div>
-          {isNoteBootstrapping ? (
+          {isLoading ? (
             <div aria-busy="true" aria-live="polite" className="space-y-2">
               <span className="sr-only">{t.loading}</span>
               {loadingRows.map((row) => (

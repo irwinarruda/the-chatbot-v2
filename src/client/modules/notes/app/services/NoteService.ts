@@ -1,6 +1,7 @@
 import type { StateCreator } from "zustand";
 import { container } from "~/client/shared/container";
 import { type ApiError, clientError } from "~/client/shared/error/ApiError";
+import { keepIfEqual } from "~/client/shared/utils/keepIfEqual";
 import type {
   NoteDTO,
   NoteSummaryResponseDTO,
@@ -38,6 +39,7 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
   let generation = 0;
   let view = 0;
   let listRequest = 0;
+  let savedChanges = 0;
   let currentSearch: string | undefined;
   let listError: NoteService["noteError"];
   let detailRequest = 0;
@@ -47,19 +49,34 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
     | { id: string; request: number; note: Promise<NoteDTO | undefined> }
     | undefined;
   let refineRequest = 0;
-  async function reconcileNotes(
-    requestGeneration: number,
-    previousListRequest: number,
-  ) {
+  async function refreshNotes() {
+    const request = ++listRequest;
+    listError = undefined;
+    set({ isNoteBootstrapping: true, noteError: undefined });
+    try {
+      let notes: NoteSummaryResponseDTO[];
+      let includedChanges: number;
+      do {
+        includedChanges = savedChanges;
+        notes = await container.get("NoteRepository").listNotes(currentSearch);
+        if (request !== listRequest) return;
+      } while (includedChanges !== savedChanges);
+      set((state) => ({ notes: keepIfEqual(state.notes, notes) }));
+    } catch (error) {
+      if (request === listRequest) {
+        listError = clientError(error, "loading");
+        set({ noteError: listError });
+      }
+    } finally {
+      if (request === listRequest) set({ isNoteBootstrapping: false });
+    }
+  }
+  function reconcileNotes(previousListRequest: number) {
+    savedChanges += 1;
     const { isNoteBootstrapping } = get();
-    if (!isNoteBootstrapping && listRequest === previousListRequest)
-      return false;
-    do {
-      const { bootstrapNotes } = get();
-      await bootstrapNotes(currentSearch);
-      const { isNoteBootstrapping } = get();
-      if (!isNoteBootstrapping) break;
-    } while (requestGeneration === generation);
+    if (isNoteBootstrapping) return true;
+    if (listRequest === previousListRequest) return false;
+    void refreshNotes();
     return true;
   }
   async function requestDetail(id: string, request: number) {
@@ -111,22 +128,12 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
       set({ selectedNote: undefined, isNoteRefining: false, noteError });
     },
     async bootstrapNotes(search) {
-      if (currentSearch !== search) view += 1;
-      currentSearch = search;
-      const request = ++listRequest;
-      listError = undefined;
-      set({ isNoteBootstrapping: true, noteError: undefined });
-      try {
-        const notes = await container.get("NoteRepository").listNotes(search);
-        if (request === listRequest) set({ notes });
-      } catch (error) {
-        if (request === listRequest) {
-          listError = clientError(error, "loading");
-          set({ noteError: listError });
-        }
-      } finally {
-        if (request === listRequest) set({ isNoteBootstrapping: false });
+      if (currentSearch !== search) {
+        view += 1;
+        set({ notes: [] });
       }
+      currentSearch = search;
+      await refreshNotes();
     },
     async createNote(name, search) {
       const { isNoteSubmitting } = get();
@@ -142,11 +149,7 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
           .get("NoteRepository")
           .createNote({ name: normalizedName });
         if (requestGeneration !== generation) return undefined;
-        const refreshed = await reconcileNotes(
-          requestGeneration,
-          previousListRequest,
-        );
-        if (requestGeneration !== generation) return undefined;
+        const isListFetched = reconcileNotes(previousListRequest);
         if (requestView === view) {
           detailRequest += 1;
           detailTarget = note.id;
@@ -155,7 +158,7 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
           let selectedNote = state.selectedNote;
           if (requestView === view) selectedNote = note;
           let notes = state.notes;
-          if (!refreshed)
+          if (!isListFetched || requestView === view)
             notes = [
               toNoteSummary(note),
               ...notes.filter((item) => item.id !== note.id),
@@ -204,28 +207,21 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
           .get("NoteRepository")
           .updateNote(id, patch);
         if (requestGeneration !== generation) return undefined;
-        const refreshed = await reconcileNotes(
-          requestGeneration,
-          previousListRequest,
-        );
-        if (requestGeneration !== generation) return undefined;
+        reconcileNotes(previousListRequest);
         if (detailTarget === id) detailRequest += 1;
         set((state) => {
           let selectedNote = state.selectedNote;
           if (selectedNote?.id === id || detailTarget === id)
             selectedNote = note;
-          let notes = state.notes;
-          if (!refreshed)
-            notes = state.notes
+          return {
+            notes: state.notes
               .map((item) => {
                 if (item.id === id) return toNoteSummary(note);
                 return item;
               })
               .sort((left, right) =>
                 right.updatedAt.localeCompare(left.updatedAt),
-              );
-          return {
-            notes,
+              ),
             selectedNote,
           };
         });
@@ -249,20 +245,14 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
       try {
         await container.get("NoteRepository").deleteNote(id);
         if (requestGeneration !== generation) return false;
-        const refreshed = await reconcileNotes(
-          requestGeneration,
-          previousListRequest,
-        );
-        if (requestGeneration !== generation) return false;
+        reconcileNotes(previousListRequest);
         if (detailTarget === id) detailRequest += 1;
         set((state) => {
           let selectedNote = state.selectedNote;
           if (selectedNote?.id === id || detailTarget === id)
             selectedNote = undefined;
-          let notes = state.notes;
-          if (!refreshed) notes = state.notes.filter((note) => note.id !== id);
           return {
-            notes,
+            notes: state.notes.filter((note) => note.id !== id),
             selectedNote,
           };
         });

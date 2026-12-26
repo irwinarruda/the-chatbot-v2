@@ -61,10 +61,10 @@ const loadingRows = ["first", "second", "third", "fourth"];
 
 export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
   const navigate = useNavigate();
-  const resetFeature = useApp((state) => state.resetCashFlow);
   const prefs = usePrefs();
   const dashboard = useApp((state) => state.cashFlowDashboard);
   const isBootstrapping = useApp((state) => state.isCashFlowBootstrapping);
+  const isStale = useApp((state) => state.isCashFlowStale);
   const isSubmitting = useApp((state) => state.isCashFlowSubmitting);
   const error = useApp((state) => state.cashFlowError);
   const bootstrap = useApp((state) => state.bootstrapCashFlow);
@@ -181,8 +181,6 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
     const synced = await syncBankAccount(value);
     if (synced) setIsSyncOpen(false);
   }
-
-  useEffect(() => resetFeature, [resetFeature]);
 
   useEffect(() => {
     void bootstrap();
@@ -383,7 +381,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
             {filteredTransactions.length} {t.results}
           </span>
         </div>
-        {isBootstrapping ? (
+        {isBootstrapping && dashboard.transactions.length === 0 ? (
           <div aria-busy="true" aria-live="polite" className="space-y-2">
             <span className="sr-only">{t.loading}</span>
             {loadingRows.map((row) => (
@@ -397,7 +395,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
           <CashFlowTransactionList
             currency={currency}
             hiddenMonetaryValueLabel={dictionary.common.hiddenMonetaryValue}
-            isSubmitting={isSubmitting}
+            isSubmitting={isSubmitting || isStale}
             key={transactionListKey}
             locale={prefs.locale}
             onDelete={(transaction) => void deleteTransaction(transaction)}

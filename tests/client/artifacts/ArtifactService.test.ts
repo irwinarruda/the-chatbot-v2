@@ -123,4 +123,27 @@ describe("ArtifactService token lifecycle", () => {
     store.getState().closeArtifact();
     expect(store.getState().viewedArtifact).toBeUndefined();
   });
+
+  test("does not bring back an artifact deleted while the list is fetched again", async () => {
+    const beforeDelete = createDeferred<ArtifactDTO[]>();
+    const afterDelete = createDeferred<ArtifactDTO[]>();
+    const repository = createRepository();
+    vi.mocked(repository.listArtifacts)
+      .mockResolvedValueOnce([privateArtifact])
+      .mockReturnValueOnce(beforeDelete.promise)
+      .mockReturnValueOnce(afterDelete.promise);
+    const store = createStore(repository);
+    await store.getState().loadArtifacts();
+    const refresh = store.getState().loadArtifacts();
+    await store.getState().deleteArtifact(privateArtifact.id);
+    expect(store.getState().isArtifactSubmitting).toBe(false);
+    beforeDelete.resolve([privateArtifact]);
+    await refresh;
+    expect(store.getState().artifacts).toEqual([]);
+    afterDelete.resolve([]);
+    await vi.waitFor(() =>
+      expect(store.getState().isArtifactsLoading).toBe(false),
+    );
+    expect(store.getState().artifacts).toEqual([]);
+  });
 });

@@ -9,6 +9,7 @@ export interface SessionService {
   isLoggingOut: boolean;
   isSessionExpired: boolean;
   hasWebAccess: () => Promise<boolean>;
+  confirmWebAccess: () => void;
   bootstrapSession: () => Promise<"ok" | "unauthorized" | "not_registered">;
   expireSession: () => void;
   logout: () => Promise<void>;
@@ -19,13 +20,18 @@ export function createSessionService(
 ): StateCreator<SessionService> {
   return (set, get) => {
     let generation = 0;
+    let isAccessConfirmed = false;
     return {
       currentUser: undefined,
       sessionError: undefined,
       isLoggingOut: false,
       isSessionExpired: false,
-      hasWebAccess() {
+      async hasWebAccess() {
+        if (isAccessConfirmed) return true;
         return container.get("SessionRepository").hasWebAccess();
+      },
+      confirmWebAccess() {
+        isAccessConfirmed = true;
       },
       async bootstrapSession() {
         const { isLoggingOut } = get();
@@ -57,6 +63,7 @@ export function createSessionService(
         }
       },
       expireSession() {
+        isAccessConfirmed = false;
         generation += 1;
         container.get("SessionRepository").cancelPendingRequests();
         resetFeatures();
@@ -69,6 +76,7 @@ export function createSessionService(
       async logout() {
         const { isLoggingOut } = get();
         if (isLoggingOut) return;
+        isAccessConfirmed = false;
         generation += 1;
         const sessionRepository = container.get("SessionRepository");
         sessionRepository.cancelPendingRequests();
