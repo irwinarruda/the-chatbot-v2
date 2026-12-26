@@ -1,12 +1,13 @@
 import type { StateCreator } from "zustand";
 import { container } from "~/client/shared/container";
 import { type ApiError, clientError } from "~/client/shared/error/ApiError";
-import type { NoteDTO } from "~/contracts/http/notes/note";
+import type { NoteDTO, NoteSummaryDTO } from "~/contracts/http/notes/note";
+import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
 
 export type NoteErrorCode = "loading" | "saving" | "deleting" | "refining";
 
 export interface NoteService {
-  notes: NoteDTO[];
+  notes: NoteSummaryDTO[];
   selectedNote?: NoteDTO;
   isNoteBootstrapping: boolean;
   isNoteSubmitting: boolean;
@@ -36,6 +37,9 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
   let currentSearch: string | undefined;
   let detailRequest = 0;
   let detailTarget: string | undefined;
+  let pendingDetail:
+    | { id: string; request: number; note: Promise<NoteDTO | undefined> }
+    | undefined;
   let refineRequest = 0;
   async function reconcileNotes(
     requestGeneration: number,
@@ -51,6 +55,24 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
       if (!isNoteBootstrapping) break;
     } while (requestGeneration === generation);
     return true;
+  }
+  async function requestDetail(id: string, request: number) {
+    try {
+      const note = await container.get("NoteRepository").getNote(id);
+      if (request !== detailRequest) return undefined;
+      set({ selectedNote: note });
+      return note;
+    } catch (error) {
+      if (request === detailRequest) {
+        set({
+          noteError: clientError(error, "loading"),
+          selectedNote: undefined,
+        });
+      }
+      return undefined;
+    } finally {
+      if (pendingDetail?.request === request) pendingDetail = undefined;
+    }
   }
   return {
     notes: [],
@@ -124,7 +146,10 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
           if (requestView === view) selectedNote = note;
           let notes = state.notes;
           if (!refreshed)
-            notes = [note, ...notes.filter((item) => item.id !== note.id)];
+            notes = [
+              toNoteSummary(note),
+              ...notes.filter((item) => item.id !== note.id),
+            ];
           return { notes, selectedNote };
         });
         if (requestView !== view) return undefined;
@@ -138,32 +163,19 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
       }
     },
     async loadNote(id) {
+      if (pendingDetail?.id === id && pendingDetail.request === detailRequest)
+        return pendingDetail.note;
       detailTarget = id;
       view += 1;
       refineRequest += 1;
       set({ isNoteRefining: false });
       const request = ++detailRequest;
-      const { notes } = get();
-      const existing = notes.find((note) => note.id === id);
-      if (existing) {
-        set({ selectedNote: existing });
-        return existing;
-      }
+      const { selectedNote } = get();
+      if (selectedNote?.id === id) return selectedNote;
       set({ noteError: undefined, selectedNote: undefined });
-      try {
-        const note = await container.get("NoteRepository").getNote(id);
-        if (request !== detailRequest) return undefined;
-        set({ selectedNote: note });
-        return note;
-      } catch (error) {
-        if (request === detailRequest) {
-          set({
-            noteError: clientError(error, "loading"),
-            selectedNote: undefined,
-          });
-        }
-        return undefined;
-      }
+      const note = requestDetail(id, request);
+      pendingDetail = { id, request, note };
+      return note;
     },
     async updateNote(id, patch) {
       const { isNoteSubmitting } = get();
@@ -191,7 +203,7 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
           if (!refreshed)
             notes = state.notes
               .map((item) => {
-                if (item.id === id) return note;
+                if (item.id === id) return toNoteSummary(note);
                 return item;
               })
               .sort((left, right) =>
@@ -272,3 +284,7 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
     },
   };
 };
+
+function toNoteSummary({ markdown, ...note }: NoteDTO): NoteSummaryDTO {
+  return { ...note, excerpt: markdown.slice(0, NOTE_EXCERPT_LENGTH) };
+}

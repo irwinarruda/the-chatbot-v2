@@ -6,15 +6,19 @@ import type {
   RefineNoteRequestDTO,
   SaveNoteRequestDTO,
 } from "~/contracts/http/notes/note";
+import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
 import { NotFoundError } from "./NotFoundError";
 
 export class TestNoteRepository implements NoteRepository {
   async listNotes(search?: string) {
     const query = search?.trim().toLowerCase();
-    if (!query) return mockDb.notes;
-    return mockDb.notes.filter((note) =>
-      `${note.name} ${note.markdown}`.toLowerCase().includes(query),
+    const notes = mockDb.notes.filter((note) =>
+      `${note.name} ${note.markdown}`.toLowerCase().includes(query ?? ""),
     );
+    return notes.map(({ markdown, ...note }) => ({
+      ...note,
+      excerpt: markdown.slice(0, NOTE_EXCERPT_LENGTH),
+    }));
   }
 
   async getNote(id: string) {

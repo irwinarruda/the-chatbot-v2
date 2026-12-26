@@ -5,6 +5,7 @@ import {
   useBlocker,
   useNavigate,
 } from "@tanstack/react-router";
+import { createClientOnlyFn } from "@tanstack/react-start";
 import { ArrowLeft, Eye, Pencil, Save, Sparkles, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { NotesSearchDTO } from "~/client/modules/notes/app/dtos/NotesSearchDTO";
@@ -15,15 +16,17 @@ import { Skeleton } from "~/client/shared/components/ui/skeleton";
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
+import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
 import type { MarkdownNoteEditorMethods } from "./MarkdownNoteEditor.client";
 import { MarkdownNoteViewer } from "./MarkdownNoteViewer";
 import { NoteAiComposer } from "./NoteAiComposer";
 
-const MarkdownNoteEditor = lazy(() =>
-  import("./MarkdownNoteEditor.client").then((module) => ({
-    default: module.MarkdownNoteEditor,
-  })),
-);
+const loadMarkdownNoteEditor = createClientOnlyFn(async () => {
+  const module = await import("./MarkdownNoteEditor.client");
+  return { default: module.MarkdownNoteEditor };
+});
+
+const MarkdownNoteEditor = lazy(loadMarkdownNoteEditor);
 
 export function NoteDetailScreen({
   noteId,
@@ -35,6 +38,9 @@ export function NoteDetailScreen({
   const navigate = useNavigate();
   const prefs = usePrefs();
   const selectedNote = useApp((state) => state.selectedNote);
+  const summary = useApp((state) =>
+    state.notes.find((item) => item.id === noteId),
+  );
   const isNoteSubmitting = useApp((state) => state.isNoteSubmitting);
   const isNoteRefining = useApp((state) => state.isNoteRefining);
   const closeNote = useApp((state) => state.closeNote);
@@ -43,13 +49,16 @@ export function NoteDetailScreen({
   const deleteNote = useApp((state) => state.deleteNote);
   const refineNote = useApp((state) => state.refineNote);
   const editorRef = useRef<MarkdownNoteEditorMethods>(null);
-  const [name, setName] = useState("");
-  const [markdown, setMarkdown] = useState("");
+  const [nameDraft, setNameDraft] = useState<string>();
+  const [markdownDraft, setMarkdownDraft] = useState<string>();
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.notesPage;
   const note = selectedNote?.id === noteId ? selectedNote : undefined;
+  const name = nameDraft ?? note?.name ?? summary?.name ?? "";
+  const markdown = markdownDraft ?? note?.markdown ?? summary?.excerpt ?? "";
+  const isCutShort = !note && markdown.length >= NOTE_EXCERPT_LENGTH;
   const isDirty = Boolean(
     note && (name !== note.name || markdown !== note.markdown),
   );
@@ -57,7 +66,7 @@ export function NoteDetailScreen({
   async function onSaveNote() {
     if (!note || !name.trim()) return;
     const normalizedName = name.trim();
-    setName(normalizedName);
+    setNameDraft(normalizedName);
     await updateNote(note.id, { name: normalizedName, markdown });
   }
 
@@ -70,7 +79,7 @@ export function NoteDetailScreen({
   async function onRefineNote(instruction: string): Promise<boolean> {
     const revised = await refineNote(markdown, instruction);
     if (revised === undefined) return false;
-    setMarkdown(revised);
+    setMarkdownDraft(revised);
     editorRef.current?.setMarkdown(revised);
     setIsPreviewing(false);
     return true;
@@ -88,13 +97,10 @@ export function NoteDetailScreen({
   }, [noteId, loadNote, closeNote]);
 
   useEffect(() => {
-    if (!note) return;
-    setName(note.name);
-    setMarkdown(note.markdown);
-    editorRef.current?.setMarkdown(note.markdown);
-  }, [note?.id]);
+    loadMarkdownNoteEditor().catch(() => undefined);
+  }, []);
 
-  if (!note) {
+  if (!note && !summary) {
     return (
       <div aria-busy="true" aria-live="polite" className="space-y-3 p-4">
         <span className="sr-only">{t.loading}</span>
@@ -104,8 +110,15 @@ export function NoteDetailScreen({
     );
   }
 
+  const reader = (
+    <div className="min-h-[32rem] rounded-lg border border-border bg-background/45 p-5 sm:p-8">
+      <MarkdownNoteViewer emptyLabel={t.emptyNote} markdown={markdown} />
+      {isCutShort && <Skeleton className="mt-5 h-40 w-full" />}
+    </div>
+  );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div aria-busy={!note} className="flex min-h-0 flex-1 flex-col">
       <div className="sticky top-14 z-20 -mx-4 flex items-center gap-1.5 border-border border-b bg-background/95 px-4 py-2 backdrop-blur-sm sm:-mx-8 sm:gap-2 sm:px-6 lg:top-18">
         <Button
           aria-label={t.backAction}
@@ -127,7 +140,7 @@ export function NoteDetailScreen({
               : "min-w-0 flex-1 truncate text-muted-foreground text-xs"
           }
         >
-          {isDirty ? t.unsavedStatus : t.savedStatus}
+          {note && (isDirty ? t.unsavedStatus : t.savedStatus)}
         </span>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="flex rounded-lg bg-muted p-0.5">
@@ -183,76 +196,69 @@ export function NoteDetailScreen({
             id="note-name"
             className="h-auto rounded-none border-0 bg-transparent px-0 py-1 font-display font-semibold pointer-fine:text-title text-foreground text-title tracking-tight shadow-none focus-visible:border-transparent focus-visible:ring-0"
             maxLength={160}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => setNameDraft(event.target.value)}
+            readOnly={!note}
             value={name}
           />
           <p className="m-0 text-muted-foreground text-xs">{t.markdownHint}</p>
         </div>
-        <div hidden={isPreviewing}>
-          <ClientOnly
-            fallback={
-              <Skeleton className="h-[32rem] w-full rounded-lg border border-border" />
-            }
-          >
-            <Suspense
-              fallback={
-                <Skeleton className="h-[32rem] w-full rounded-lg border border-border" />
-              }
-            >
-              <MarkdownNoteEditor
-                ref={editorRef}
-                initialMarkdown={markdown}
-                label={t.editorLabel}
-                onChange={setMarkdown}
-                placeholder={t.editorPlaceholder}
+        {(!note || isPreviewing) && reader}
+        {note && (
+          <>
+            <div hidden={isPreviewing}>
+              <ClientOnly fallback={reader}>
+                <Suspense fallback={reader}>
+                  <MarkdownNoteEditor
+                    ref={editorRef}
+                    initialMarkdown={markdown}
+                    label={t.editorLabel}
+                    onChange={setMarkdownDraft}
+                    placeholder={t.editorPlaceholder}
+                  />
+                </Suspense>
+              </ClientOnly>
+            </div>
+            {isAiOpen ? (
+              <NoteAiComposer
+                disabled={!name.trim()}
+                isRefining={isNoteRefining}
+                onRefine={onRefineNote}
+                t={t}
               />
-            </Suspense>
-          </ClientOnly>
-        </div>
-        <div hidden={!isPreviewing}>
-          <div className="min-h-[32rem] rounded-lg border border-border bg-background/45 p-5 sm:p-8">
-            <MarkdownNoteViewer emptyLabel={t.emptyNote} markdown={markdown} />
-          </div>
-        </div>
-        {isAiOpen ? (
-          <NoteAiComposer
-            disabled={!name.trim()}
-            isRefining={isNoteRefining}
-            onRefine={onRefineNote}
-            t={t}
-          />
-        ) : (
-          <Button
-            className="text-muted-foreground"
-            onClick={() => setIsAiOpen(true)}
-            type="button"
-            variant="ghost"
-          >
-            <Sparkles className="text-brand-text" />
-            {t.aiOpenAction}
-          </Button>
-        )}
-        <div className="flex justify-end border-border border-t pt-3">
-          <ConfirmDialog
-            cancelLabel={t.cancelAction}
-            confirmLabel={t.deleteAction}
-            description={t.deleteConfirmation}
-            isDisabled={isNoteSubmitting}
-            onConfirm={onDeleteNote}
-            title={t.deleteTitle.replace("{name}", note.name)}
-            trigger={
+            ) : (
               <Button
-                className="min-h-11 md:min-h-8"
-                disabled={isNoteSubmitting}
+                className="text-muted-foreground"
+                onClick={() => setIsAiOpen(true)}
                 type="button"
                 variant="ghost"
               >
-                <Trash2 />
-                {t.deleteAction}
+                <Sparkles className="text-brand-text" />
+                {t.aiOpenAction}
               </Button>
-            }
-          />
-        </div>
+            )}
+            <div className="flex justify-end border-border border-t pt-3">
+              <ConfirmDialog
+                cancelLabel={t.cancelAction}
+                confirmLabel={t.deleteAction}
+                description={t.deleteConfirmation}
+                isDisabled={isNoteSubmitting}
+                onConfirm={onDeleteNote}
+                title={t.deleteTitle.replace("{name}", note.name)}
+                trigger={
+                  <Button
+                    className="min-h-11 md:min-h-8"
+                    disabled={isNoteSubmitting}
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Trash2 />
+                    {t.deleteAction}
+                  </Button>
+                }
+              />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

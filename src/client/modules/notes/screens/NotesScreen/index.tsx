@@ -60,6 +60,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   const isNoteBootstrapping = useApp((state) => state.isNoteBootstrapping);
   const isNoteSubmitting = useApp((state) => state.isNoteSubmitting);
   const bootstrapNotes = useApp((state) => state.bootstrapNotes);
+  const loadNote = useApp((state) => state.loadNote);
   const createNote = useApp((state) => state.createNote);
   const clearNoteError = useApp((state) => state.clearNoteError);
   const [queryDraft, setQueryDraft] = useState(search.q ?? "");
@@ -182,6 +183,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                 <li key={note.id}>
                   <Link
                     className="group flex items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    onClick={() => void loadNote(note.id)}
                     params={{ noteId: note.id }}
                     search={toNotesSearch(queryDraft.trim())}
                     to="/notes/$noteId"
@@ -203,7 +205,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                         </time>
                       </span>
                       <span className="mt-0.5 line-clamp-2 block text-muted-foreground text-sm leading-relaxed">
-                        {getNoteExcerpt(note.markdown, note.name, t.emptyNote)}
+                        {getNoteExcerpt(note.excerpt, note.name, t.emptyNote)}
                       </span>
                     </span>
                   </Link>

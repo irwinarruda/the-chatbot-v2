@@ -1,12 +1,21 @@
-import { Note } from "~/domain/notes/note";
+import {
+  NOTE_EXCERPT_LENGTH,
+  Note,
+  type NoteSummary,
+} from "~/domain/notes/note";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 
 export class NoteRepository {
   constructor(private readonly database: DatabaseGateway) {}
 
-  async list(idUser: string, search?: string): Promise<Note[]> {
-    const rows = await this.database.sql<DbNote[]>`
-      SELECT *
+  async list(idUser: string, search?: string): Promise<NoteSummary[]> {
+    const rows = await this.database.sql<DbNoteSummary[]>`
+      SELECT
+        id,
+        name,
+        LEFT(markdown, ${NOTE_EXCERPT_LENGTH}) AS excerpt,
+        created_at,
+        updated_at
       FROM notes
       WHERE id_user = ${idUser}
       AND (${search ?? null}::text IS NULL OR (
@@ -15,7 +24,13 @@ export class NoteRepository {
       ))
       ORDER BY updated_at DESC
     `;
-    return rows.map(restoreNote);
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      excerpt: row.excerpt,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
   }
 
   async get(idUser: string, id: string): Promise<Note | undefined> {
@@ -96,6 +111,14 @@ function restoreNote(row: DbNote): Note {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
+}
+
+interface DbNoteSummary {
+  id: string;
+  name: string;
+  excerpt: string;
+  created_at: Date;
+  updated_at: Date;
 }
 
 interface DbNote {

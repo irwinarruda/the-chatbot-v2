@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { forwardRef, useImperativeHandle, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { NoteDetailScreen } from "~/client/modules/notes/screens/NoteDetailScreen";
+import type { NoteDTO, NoteSummaryDTO } from "~/contracts/http/notes/note";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const { appState, note, useBlocker } = vi.hoisted(() => {
@@ -17,7 +18,8 @@ const { appState, note, useBlocker } = vi.hoisted(() => {
     useBlocker: vi.fn<(options: { shouldBlockFn: () => boolean }) => void>(),
     note,
     appState: {
-      selectedNote: note,
+      notes: [] as NoteSummaryDTO[],
+      selectedNote: note as NoteDTO | undefined,
       isNoteSubmitting: false,
       isNoteRefining: false,
       loadNote: vi.fn(async () => note),
@@ -79,6 +81,7 @@ vi.mock(
 
 describe("NoteDetailScreen", () => {
   beforeEach(() => {
+    appState.notes = [];
     appState.selectedNote = note;
     appState.isNoteSubmitting = false;
     appState.updateNote.mockReset();
@@ -151,5 +154,31 @@ describe("NoteDetailScreen", () => {
     expect(editor).toHaveValue("Submitted text with newer edits");
     expect(name).toHaveValue("Newer name");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+  test("shows the name and the excerpt at once and edits only the complete note", async () => {
+    const { markdown: _markdown, ...summary } = note;
+    appState.notes = [{ ...summary, excerpt: "Saved" }];
+    appState.selectedNote = undefined;
+    const { rerender } = render(
+      <NoteDetailScreen noteId={note.id} search={{}} />,
+    );
+
+    const name = screen.getByRole("textbox", { name: "Note name" });
+    expect(name).toHaveValue("Working note");
+    expect(name).toHaveAttribute("readonly");
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "Markdown note editor" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+
+    appState.selectedNote = note;
+    rerender(<NoteDetailScreen noteId={note.id} search={{}} />);
+
+    expect(
+      await screen.findByRole("textbox", { name: "Markdown note editor" }),
+    ).toHaveValue("Saved text");
+    expect(name).not.toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 });

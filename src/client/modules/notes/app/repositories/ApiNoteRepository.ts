@@ -4,6 +4,7 @@ import {
   type CreateNoteRequestDTO,
   NoteItemResponseDTO,
   type NoteResponseDTO,
+  type NoteSummaryDTO,
   NotesResponseDTO,
   type RefineNoteRequestDTO,
   RefineNoteResponseDTO,
@@ -11,7 +12,7 @@ import {
 } from "~/contracts/http/notes/note";
 
 export const apiNoteRepository: NoteRepository = {
-  async listNotes(search?: string): Promise<NoteResponseDTO[]> {
+  async listNotes(search?: string): Promise<NoteSummaryDTO[]> {
     const params = new URLSearchParams();
     if (search) params.set("q", search);
     let url = "/api/v1/web/notes";
