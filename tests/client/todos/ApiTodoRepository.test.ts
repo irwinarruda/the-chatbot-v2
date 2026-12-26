@@ -37,6 +37,21 @@ describe("apiTodoRepository", () => {
     expect(requestBodies[2]).toMatchObject({ dueDate: "2026-07-15" });
   });
 
+  test("lets a tick outlive the page but not a long text the browser would refuse", async () => {
+    const fetchMock = vi.fn(async (..._args: Parameters<typeof fetch>) =>
+      Response.json(todoResponse, { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiTodoRepository.updateTodo(todoId, { status: "Completed" });
+    await apiTodoRepository.updateTodo(todoId, { description: "Long text" });
+
+    expect(fetchMock.mock.calls.map(([, init]) => init?.keepalive)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   test("maps an empty date input to an explicit clear value", () => {
     expect(toTodoDueDateRequestValue("")).toBeNull();
     expect(toTodoDueDateRequestValue("2026-07-15")).toBe("2026-07-15");

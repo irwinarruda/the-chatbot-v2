@@ -32,6 +32,7 @@ export interface TodoService {
     id: string,
     patch: Partial<TodoInput>,
   ) => Promise<TodoDTO | undefined>;
+  setTodoStatus: (id: string, status: TodoStatusDTO) => Promise<void>;
   deleteTodo: (id: string) => Promise<boolean>;
   clearTodoError: () => void;
 }
@@ -43,6 +44,64 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
   let currentFilters: TodoFiltersDTO | undefined;
   let detailRequest = 0;
   let detailTarget: string | undefined;
+  const unsavedStatuses = new Map<string, TodoStatusDTO>();
+  const statusSaves = new Map<string, Promise<void>>();
+  function withUnsavedStatus(todo: TodoDTO): TodoDTO {
+    const status = unsavedStatuses.get(todo.id);
+    if (!status) return todo;
+    return { ...todo, status };
+  }
+  async function saveTodoStatus(todo: TodoDTO) {
+    const { id } = todo;
+    const { isTodoBootstrapping } = get();
+    const previousListRequest = listRequest;
+    let savedTodo = todo;
+    let failure: unknown;
+    let status = unsavedStatuses.get(id);
+    while (status) {
+      const sentStatus = status;
+      try {
+        savedTodo = await container
+          .get("TodoRepository")
+          .updateTodo(id, { status: sentStatus });
+        failure = undefined;
+      } catch (error) {
+        failure = error;
+      }
+      status = unsavedStatuses.get(id);
+      if (status === sentStatus || isCancelled(failure)) break;
+    }
+    unsavedStatuses.delete(id);
+    statusSaves.delete(id);
+    if (!currentFilters || isCancelled(failure)) return;
+    if (failure) {
+      const { status } = savedTodo;
+      set((state) => {
+        let selectedTodo = state.selectedTodo;
+        if (selectedTodo?.id === id) selectedTodo = { ...selectedTodo, status };
+        return {
+          todos: state.todos.map((item) => {
+            if (item.id === id) return { ...item, status };
+            return item;
+          }),
+          selectedTodo,
+          todoError: clientError(failure, "saving"),
+        };
+      });
+      return;
+    }
+    set((state) => ({
+      todos: state.todos.map((item) => {
+        if (item.id === id) return savedTodo;
+        return item;
+      }),
+    }));
+    if (!isTodoBootstrapping && listRequest === previousListRequest) return;
+    const { bootstrapTodos, todoError } = get();
+    const refresh = bootstrapTodos(currentFilters);
+    set({ todoError });
+    await refresh;
+  }
   async function reconcileTodos(
     requestGeneration: number,
     previousListRequest: number,
@@ -74,6 +133,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
     })),
     resetTodos() {
       detailTarget = undefined;
+      currentFilters = undefined;
       generation += 1;
       listRequest += 1;
       detailRequest += 1;
@@ -110,7 +170,8 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       });
       try {
         const todos = await container.get("TodoRepository").listTodos(filters);
-        if (request === listRequest) set({ todos });
+        if (request === listRequest)
+          set({ todos: todos.map(withUnsavedStatus) });
       } catch (error) {
         if (request === listRequest)
           set({ todoError: clientError(error, "loading") });
@@ -165,7 +226,9 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       }
       set({ todoError: undefined, selectedTodo: undefined });
       try {
-        const todo = await container.get("TodoRepository").getTodo(id);
+        const todo = withUnsavedStatus(
+          await container.get("TodoRepository").getTodo(id),
+        );
         if (request !== detailRequest) return undefined;
         set({ selectedTodo: todo });
         return todo;
@@ -187,6 +250,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       const requestView = view;
       set({ isTodoSubmitting: true, todoError: undefined });
       try {
+        await statusSaves.get(id);
         const todo = await container.get("TodoRepository").updateTodo(id, {
           name: patch.name,
           description: patch.description,
@@ -225,6 +289,15 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
         if (requestGeneration === generation) set({ isTodoSubmitting: false });
       }
     },
+    async setTodoStatus(id, status) {
+      const { todos, isTodoSubmitting } = get();
+      const todo = todos.find((item) => item.id === id);
+      if (!todo || isTodoSubmitting) return;
+      unsavedStatuses.set(id, status);
+      set({ todos: todos.map(withUnsavedStatus), todoError: undefined });
+      if (!statusSaves.has(id)) statusSaves.set(id, saveTodoStatus(todo));
+      await statusSaves.get(id);
+    },
     async deleteTodo(id) {
       const { isTodoSubmitting } = get();
       if (isTodoSubmitting) return false;
@@ -233,6 +306,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       const requestView = view;
       set({ isTodoSubmitting: true, todoError: undefined });
       try {
+        await statusSaves.get(id);
         await container.get("TodoRepository").deleteTodo(id);
         if (requestGeneration !== generation) return false;
         const refreshed = await reconcileTodos(
@@ -266,3 +340,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
     },
   };
 };
+
+function isCancelled(error: unknown) {
+  return error instanceof Error && error.name === "AbortError";
+}

@@ -44,7 +44,7 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
   const isTodoSubmitting = useApp((s) => s.isTodoSubmitting);
   const bootstrapTodos = useApp((s) => s.bootstrapTodos);
   const createTodo = useApp((s) => s.createTodo);
-  const updateTodo = useApp((s) => s.updateTodo);
+  const setTodoStatus = useApp((s) => s.setTodoStatus);
   const clearTodoError = useApp((s) => s.clearTodoError);
   const [createName, setCreateName] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -98,9 +98,7 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
   }
 
   async function onToggleTodoStatus(id: string, status: TodoStatusDTO) {
-    await updateTodo(id, {
-      status: status === "Completed" ? "Pending" : "Completed",
-    });
+    await setTodoStatus(id, status === "Completed" ? "Pending" : "Completed");
   }
 
   useEffect(() => resetFeature, [resetFeature]);

@@ -47,6 +47,7 @@ export const apiTodoRepository: TodoRepository = {
   ): Promise<TodoResponseDTO> {
     const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
       method: "PATCH",
+      keepalive: !dto.description,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(dto),
     });
