@@ -8,7 +8,7 @@ import {
   upsertKanbanCard,
 } from "~/client/modules/kanban/parsers/KanbanBoardOrder";
 import { container } from "~/client/shared/container";
-import { type ApiError, clientError } from "~/client/shared/error/ApiError";
+import { ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   KanbanBoardResponseDTO,
   KanbanCardPlacementDTO,
@@ -101,6 +101,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
   let orderSequence = 0;
   let pendingSubmissions = 0;
   let pendingMoves: KanbanCardMove[] = [];
+  let hasLostAnswer = false;
   let mutationQueue: Promise<unknown> = Promise.resolve();
   let confirmedBoard: KanbanBoardResponseDTO | undefined;
   let cachedColumnsSource: KanbanColumnResponseDTO[] | undefined;
@@ -148,18 +149,40 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
     );
   }
 
-  function commitCards(
-    updater: (cards: KanbanCardResponseDTO[]) => KanbanCardResponseDTO[],
-  ) {
+  function showConfirmedCards() {
     if (!confirmedBoard) return;
-    const confirmedCards = updater(confirmedBoard.cards);
-    confirmedBoard = { ...confirmedBoard, cards: confirmedCards };
-    const cards = replayPendingMoves(confirmedCards);
+    const cards = replayPendingMoves(confirmedBoard.cards);
     set((state) =>
       state.kanbanBoard
         ? { kanbanBoard: { ...state.kanbanBoard, cards } }
         : state,
     );
+  }
+
+  function noteLostAnswer(error: unknown) {
+    if (error instanceof ApiError && error.statusCode < 500) return;
+    hasLostAnswer = true;
+  }
+
+  async function recoverLostAnswer(requestGeneration: number) {
+    try {
+      const { cards } = await container.get("KanbanRepository").getBoard();
+      if (requestGeneration !== generation) return;
+      hasLostAnswer = false;
+      patchConfirmedBoard((board) => ({ ...board, cards }));
+      showConfirmedCards();
+    } catch {
+      return;
+    }
+  }
+
+  async function commitCards(
+    requestGeneration: number,
+    updater: (cards: KanbanCardResponseDTO[]) => KanbanCardResponseDTO[],
+  ) {
+    patchConfirmedBoard((board) => ({ ...board, cards: updater(board.cards) }));
+    showConfirmedCards();
+    if (hasLostAnswer) await recoverLostAnswer(requestGeneration);
   }
 
   return {
@@ -187,6 +210,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
       orderSequence += 1;
       pendingSubmissions = 0;
       pendingMoves = [];
+      hasLostAnswer = false;
       mutationQueue = Promise.resolve();
       confirmedBoard = undefined;
       cachedColumnsSource = undefined;
@@ -502,7 +526,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
             placement: input.placement,
           });
           if (requestGeneration !== generation) return undefined;
-          commitCards((cards) =>
+          await commitCards(requestGeneration, (cards) =>
             applyKanbanCardPositions(
               upsertKanbanCard(cards, result.card),
               result.positions,
@@ -511,6 +535,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
           return result.card;
         } catch (error) {
           if (requestGeneration !== generation) return undefined;
+          noteLostAnswer(error);
           set({ kanbanError: clientError(error, "saving") });
           return undefined;
         } finally {
@@ -528,7 +553,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
             .get("KanbanRepository")
             .updateCard(cardId, patch);
           if (requestGeneration !== generation) return undefined;
-          commitCards((cards) =>
+          await commitCards(requestGeneration, (cards) =>
             applyKanbanCardPositions(
               upsertKanbanCard(cards, result.card),
               result.positions,
@@ -537,6 +562,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
           return result.card;
         } catch (error) {
           if (requestGeneration !== generation) return undefined;
+          noteLostAnswer(error);
           set({ kanbanError: clientError(error, "saving") });
           return undefined;
         } finally {
@@ -568,12 +594,15 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
             .moveCard(cardId, { columnId, position });
           if (requestGeneration !== generation) return false;
           pendingMoves = pendingMoves.filter((item) => item !== move);
-          commitCards((cards) => applyKanbanCardPositions(cards, positions));
+          await commitCards(requestGeneration, (cards) =>
+            applyKanbanCardPositions(cards, positions),
+          );
           return true;
         } catch (error) {
           if (requestGeneration !== generation) return false;
           pendingMoves = pendingMoves.filter((item) => item !== move);
-          commitCards((cards) => cards);
+          noteLostAnswer(error);
+          showConfirmedCards();
           set({ kanbanError: clientError(error, "moving") });
           return false;
         }
@@ -589,7 +618,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
             .get("KanbanRepository")
             .deleteCard(cardId);
           if (requestGeneration !== generation) return false;
-          commitCards((cards) =>
+          await commitCards(requestGeneration, (cards) =>
             applyKanbanCardPositions(
               cards.filter((card) => card.id !== cardId),
               positions,
@@ -598,6 +627,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
           return true;
         } catch (error) {
           if (requestGeneration !== generation) return false;
+          noteLostAnswer(error);
           set({ kanbanError: clientError(error, "deleting") });
           return false;
         } finally {

@@ -8,6 +8,7 @@ import {
 } from "~/client/modules/kanban/app/services/KanbanService";
 import { getColumnCards } from "~/client/modules/kanban/parsers/KanbanBoardOrder";
 import { container } from "~/client/shared/container";
+import { ApiError } from "~/client/shared/error/ApiError";
 import type {
   KanbanBoardResponseDTO,
   KanbanCardItemResponseDTO,
@@ -314,6 +315,10 @@ describe("KanbanService", () => {
     expect(columnOnScreen(cardTwo.id)).toBe(colB.id);
     expect(store.getState().kanbanError).toBe("moving");
 
+    repo.getBoard.mockResolvedValueOnce({
+      ...baseBoard,
+      cards: [cardOne, { ...cardTwo, columnId: colB.id, position: 0 }],
+    });
     secondMove.resolve([
       { id: cardOne.id, columnId: colA.id, position: 0 },
       { id: cardTwo.id, columnId: colB.id, position: 0 },
@@ -322,6 +327,104 @@ describe("KanbanService", () => {
 
     expect(columnOnScreen(cardOne.id)).toBe(colA.id);
     expect(columnOnScreen(cardTwo.id)).toBe(colB.id);
+  });
+
+  test("finds a move the server saved without answering on the next successful write", async () => {
+    const saved = { ...cardTwo, title: "Edited" };
+    const waitingMove = createDeferred<KanbanCardPositionResponseDTO[]>();
+    const repo = createFakeRepository();
+    repo.moveCard
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockReturnValueOnce(waitingMove.promise);
+    repo.updateCard.mockResolvedValueOnce({ card: saved, positions: [] });
+    repo.getBoard.mockResolvedValueOnce(baseBoard).mockResolvedValueOnce({
+      ...baseBoard,
+      cards: [{ ...cardOne, columnId: colB.id, position: 0 }, saved],
+    });
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+    const columnOnScreen = (cardId: string) =>
+      store.getState().kanbanCards.find((card) => card.id === cardId)?.columnId;
+
+    await store.getState().moveKanbanCard(cardOne.id, colB.id, 0);
+    expect(columnOnScreen(cardOne.id)).toBe(colA.id);
+
+    const save = store
+      .getState()
+      .updateKanbanCard(cardTwo.id, { title: "Edited" });
+    void store.getState().moveKanbanCard(cardTwo.id, colB.id, 1);
+    await save;
+
+    expect(repo.getBoard).toHaveBeenCalledTimes(2);
+    expect(columnOnScreen(cardOne.id)).toBe(colB.id);
+    expect(columnOnScreen(cardTwo.id)).toBe(colB.id);
+  });
+
+  test("shows a card whose creation was saved without an answer when it is added again", async () => {
+    const hidden = { ...cardOne, id: "77777777-7777-4777-8777-777777777777" };
+    const added = { ...cardOne, id: "88888888-8888-4888-8888-888888888888" };
+    const repo = createFakeRepository();
+    repo.createCard
+      .mockRejectedValueOnce(new ApiError("Gateway timeout", 504))
+      .mockResolvedValueOnce({ card: added, positions: [] });
+    repo.getBoard.mockResolvedValueOnce(baseBoard).mockResolvedValueOnce({
+      ...baseBoard,
+      cards: [...baseBoard.cards, hidden, added],
+    });
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+
+    const input = { columnId: colA.id, title: "Ship board" };
+    await store.getState().createKanbanCard(input);
+    await store.getState().createKanbanCard(input);
+
+    expect(store.getState().kanbanCards.map((card) => card.id)).toEqual([
+      cardOne.id,
+      cardTwo.id,
+      hidden.id,
+      added.id,
+    ]);
+  });
+
+  test("keeps a write successful when the board cannot be read after a lost answer and reads it on the next one", async () => {
+    const repo = createFakeRepository();
+    repo.deleteCard.mockRejectedValueOnce(new Error("network down"));
+    repo.getBoard
+      .mockResolvedValueOnce(baseBoard)
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ ...baseBoard, cards: [cardOne] });
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+    await store.getState().deleteKanbanCard(cardTwo.id);
+
+    const patch = { title: cardOne.title };
+    const saved = await store.getState().updateKanbanCard(cardOne.id, patch);
+    expect(saved).toEqual(cardOne);
+    expect(store.getState().kanbanError).toBeUndefined();
+    expect(store.getState().kanbanCards).toHaveLength(2);
+
+    await store.getState().updateKanbanCard(cardOne.id, patch);
+    expect(store.getState().kanbanCards).toEqual([cardOne]);
+
+    await store.getState().updateKanbanCard(cardOne.id, patch);
+    expect(repo.getBoard).toHaveBeenCalledTimes(3);
+  });
+
+  test("does not read the board again after successful or rejected writes", async () => {
+    const repo = createFakeRepository();
+    repo.updateCard.mockRejectedValueOnce(new ApiError("Invalid title", 400));
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+
+    await store.getState().updateKanbanCard(cardOne.id, { title: "" });
+    await store.getState().updateKanbanCard(cardOne.id, { title: "Edited" });
+    await store.getState().moveKanbanCard(cardOne.id, colB.id, 0);
+
+    expect(repo.getBoard).toHaveBeenCalledTimes(1);
   });
 
   test("strips deleted tag ids from board cards and removes deleted column cards", async () => {
