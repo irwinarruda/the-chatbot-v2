@@ -53,7 +53,7 @@ A module imports only lower levels. When a flow must change two modules, it live
 | `gateways/`     | gateways, utils, `shared/{config,errors}`, the database gateway, domain, contracts                           | services, repositories, controllers           |
 | `utils/`        | utils, `shared/{config,errors}`, domain, contracts                                                          | everything else                               |
 
-`tests/architecture.test.ts` fails on a violation, on an upward module import, on SQL or `node:*` in a service, on an environment read outside `production.ts`, on `production.ts` imported away from the HTTP edge, on a gateway implementation without its interface, and on a `console` call outside `shared/gateways/console.logger.ts`. Change the test and this table together.
+`tests/architecture.test.ts` fails on a violation, on an upward module import, on SQL or `node:*` in a service, on an environment read outside `production.ts`, on `production.ts` imported away from the HTTP edge, on a gateway implementation without its interface, on a `console` call outside `shared/gateways/console.logger.ts`, and on an import of `googleapis`, which loads every Google API at startup (use the package of the one API, like `@googleapis/sheets`). Change the test and this table together.
 
 ## The edge
 

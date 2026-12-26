@@ -222,6 +222,14 @@ describe("server", () => {
     expect(bad).toEqual([]);
   });
 
+  test("loads single Google API packages, never the bundle of all of them", () => {
+    const bad = offenders(
+      "src/server",
+      (_file, specifier) => specifier === "googleapis",
+    );
+    expect(bad).toEqual([]);
+  });
+
   test("reads the environment only at the composition root", () => {
     const readers = readSources("src/server")
       .filter(
