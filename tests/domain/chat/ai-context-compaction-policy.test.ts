@@ -16,6 +16,7 @@ describe("AiContextCompactionPolicy", () => {
       hardInputTokens: 127_616,
       triggerTokens: 57_427,
       targetTokens: 38_284,
+      pastToolResultTokens: 2_392,
       protectedRecentTurns: 6,
     });
   });
@@ -27,6 +28,7 @@ describe("AiContextCompactionPolicy", () => {
       hardInputTokens: 20_608,
       triggerTokens: 9_273,
       targetTokens: 6_182,
+      pastToolResultTokens: 386,
       protectedRecentTurns: 6,
     });
   });

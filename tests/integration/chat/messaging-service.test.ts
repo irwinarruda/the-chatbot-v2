@@ -4,7 +4,7 @@ import { createAiContextCompactionPolicy } from "~/domain/chat/ai-context-compac
 import { Chat } from "~/domain/chat/chat";
 import { ChatChannel } from "~/domain/chat/chat-channel";
 import { ConversationSummary } from "~/domain/chat/conversation-summary";
-import { Message } from "~/domain/chat/message";
+import { Message, type ToolResultContent } from "~/domain/chat/message";
 import { MessageAudience } from "~/domain/chat/message-audience";
 import { MessageContentType } from "~/domain/chat/message-content-type";
 import { MessageLocale } from "~/domain/chat/message-locale";
@@ -499,6 +499,73 @@ describe("MessagingService", () => {
       });
     } finally {
       aiGateway.summaryError = undefined;
+      aiGateway.contextWindowTokens = originalContextWindowTokens;
+    }
+  });
+
+  test("a chat that already holds a tool result larger than the model answers again", async () => {
+    await orquestrator.clearDatabase();
+    const user = await orquestrator.createUser({
+      phoneNumber: "5511912345678",
+    });
+    const webAddress = user.email ?? "";
+    const aiGateway = orquestrator.aiGateway;
+    const originalContextWindowTokens = aiGateway.contextWindowTokens;
+    aiGateway.scriptedResponses = [
+      {
+        toolCalls: [
+          {
+            type: MessageContentType.ToolCall,
+            callId: "call-1",
+            name: "list_todos",
+            arguments: { status: "Pending" },
+          },
+        ],
+        finishReason: "tool_calls",
+      },
+    ];
+    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+      text: "list my todos",
+    });
+    const oversized: ToolResultContent = {
+      type: MessageContentType.ToolResult,
+      callId: "call-1",
+      outcome: {
+        status: ToolResultStatus.Succeeded,
+        data: { count: 1, todos: ["x".repeat(600_000)] },
+      },
+    };
+    const { database } = orquestrator;
+    await database.sql`
+      UPDATE messages SET content = ${database.json(oversized)}
+      WHERE role = ${MessageRole.Tool}
+    `;
+    aiGateway.contextWindowTokens = 256_000;
+    const initialSummaryCalls = aiGateway.summaryCalls;
+    try {
+      const chat = await orquestrator.messagingService.receiveWebMessage(
+        webAddress,
+        { text: "are you there?" },
+      );
+      expect(chat?.messages.at(-1)?.text).toBe("Response to: are you there?");
+      expect(aiGateway.summaryCalls).toBe(initialSummaryCalls);
+      expect(
+        aiGateway.lastRequest?.messages.find(
+          ({ content }) => content.type === MessageContentType.ToolResult,
+        )?.content,
+      ).toMatchObject({
+        callId: "call-1",
+        outcome: { data: { incomplete: expect.any(String) } },
+      });
+      const stored =
+        await orquestrator.messagingService.getChatByChannelAddress(
+          webAddress,
+          ChatChannel.Web,
+        );
+      expect(
+        stored?.messages.find(({ role }) => role === MessageRole.Tool)?.content,
+      ).toEqual(oversized);
+    } finally {
       aiGateway.contextWindowTokens = originalContextWindowTokens;
     }
   });
