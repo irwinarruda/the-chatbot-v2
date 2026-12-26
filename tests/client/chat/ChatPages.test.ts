@@ -21,6 +21,7 @@ const currentModel = { provider: "openai-codex", model: "gpt-5.6-sol" };
 class PagedChatRepository implements ChatRepository {
   turns: ChatMessageDTO[][] = [];
   reads: (number | undefined)[] = [];
+  chatId = crypto.randomUUID();
   private sequence = 0;
 
   ask(question: string, clientMessageId?: string) {
@@ -58,6 +59,7 @@ class PagedChatRepository implements ChatRepository {
     );
     const page = older.slice(-pageTurns);
     return {
+      chatId: this.chatId,
       messages: page
         .flat()
         .sort(
@@ -225,6 +227,27 @@ describe("chat pages", () => {
 
     expect(texts()).toEqual(savedTexts().slice(2));
     expect(texts()).toContain("Before the late answer 1");
+  });
+
+  test("never mixes in messages of another chat", async () => {
+    const { repository, store, texts, savedTexts } = await openChat(0);
+    for (let turn = 1; turn <= 3; turn += 1) {
+      repository.addTurn(`Mine ${turn}`);
+      repository.addTurn(`Another account ${turn}`);
+    }
+    const allTurns = repository.turns;
+    repository.turns = allTurns.filter((_, index) => index % 2 === 0);
+    await store.getState().bootstrapChat();
+    const mine = texts();
+    repository.turns = allTurns.filter((_, index) => index % 2 === 1);
+    repository.chatId = crypto.randomUUID();
+
+    await store.getState().loadOlderChatMessages();
+    expect(texts()).toEqual(mine);
+    expect(store.getState().chatError).toBe("loadingOlder");
+    await store.getState().refreshChat();
+
+    expect(texts()).toEqual(savedTexts().slice(-4));
   });
 
   test("orders an older page by when each message was saved", async () => {

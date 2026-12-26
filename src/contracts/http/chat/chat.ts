@@ -73,6 +73,7 @@ export const ChatOlderCursorDTO = z.coerce.number().int().positive();
 export type ChatOlderCursorDTO = z.infer<typeof ChatOlderCursorDTO>;
 
 export const ChatMessagesResponseDTO = z.object({
+  chatId: z.string().uuid().optional(),
   messages: z.array(ChannelMessageResponseDTO),
   olderCursor: z.number().int().positive().optional(),
   currentModel: AiModelSelectionResponseDTO,

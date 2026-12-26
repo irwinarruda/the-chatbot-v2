@@ -131,6 +131,7 @@ describe("Chat contracts", () => {
     );
 
     expect(response).toMatchObject({
+      chatId: chat.id,
       messages: [{ text: "hello", sequence: 41 }],
       olderCursor: 41,
     });

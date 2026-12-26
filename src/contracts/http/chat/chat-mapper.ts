@@ -80,6 +80,7 @@ export function toChatMessagesResponse(
       return toChannelMessageResponse(message, trace, isAnswered);
     }),
     olderCursor,
+    chatId: chat.id,
     currentModel: modelConfiguration.currentModel,
     availableModels: modelConfiguration.availableModels,
     reasoningEffort: chat.reasoningEffort,
