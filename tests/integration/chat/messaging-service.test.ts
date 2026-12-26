@@ -18,6 +18,7 @@ import type {
   AiChatGateway,
 } from "~/server/modules/chat/gateways/ai-chat";
 import { TestWhatsAppMessagingGateway } from "~/server/modules/chat/gateways/test.whatsapp-messaging";
+import { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
 import {
   MessageLoader,
   MessageTemplate,
@@ -1371,6 +1372,55 @@ describe("MessagingService", () => {
       );
     },
   );
+
+  test("a turn that failed before the result of a write was recorded says the action may be done", async () => {
+    await orquestrator.clearDatabase();
+    const user = await orquestrator.createUser({
+      phoneNumber: "5511912345678",
+    });
+    orquestrator.aiGateway.scriptedResponses = [
+      {
+        toolCalls: [
+          {
+            type: MessageContentType.ToolCall,
+            callId: "call-read",
+            name: "list_todos",
+            arguments: { status: "Pending" },
+          },
+          {
+            type: MessageContentType.ToolCall,
+            callId: "call-write",
+            name: "create_note",
+            arguments: { name: "Ideas", markdown: "# Ideas" },
+          },
+        ],
+        finishReason: "tool_calls",
+      },
+    ];
+    const createMessage = ChatRepository.prototype.createMessage;
+    let failed = false;
+    const spy = vi
+      .spyOn(ChatRepository.prototype, "createMessage")
+      .mockImplementation(function (this: ChatRepository, message, sql) {
+        if (!failed && message.content.type === MessageContentType.ToolResult) {
+          failed = true;
+          return Promise.reject(new Error("connection terminated"));
+        }
+        return createMessage.call(this, message, sql);
+      });
+    try {
+      const chat = await orquestrator.messagingService.receiveWebMessage(
+        user.email ?? "",
+        { text: "do it" },
+      );
+      expect(failed).toBe(true);
+      expect(chat?.messages.at(-1)?.text).toContain(
+        MessageLoader.getMessage(MessageTemplate.ReplyFailedAfterWrite).trim(),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
 
   test("web responses publish reasoning and persisted tool lifecycle progress", async () => {
     await orquestrator.clearDatabase();

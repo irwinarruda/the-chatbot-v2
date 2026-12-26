@@ -49,7 +49,7 @@ export class AiAgentService {
       }
       const result = chat.getToolResult(turnId, content.callId)?.content;
       return (
-        result?.type === MessageContentType.ToolResult &&
+        result?.type !== MessageContentType.ToolResult ||
         result.outcome.status !== ToolResultStatus.Failed
       );
     });
