@@ -2,7 +2,7 @@ import type { StateCreator } from "zustand";
 import { compute } from "zustand-computed-state";
 import type { TodoFiltersDTO } from "~/client/modules/todos/app/dtos/TodoFiltersDTO";
 import { container } from "~/client/shared/container";
-import { type ApiError, clientError } from "~/client/shared/error/ApiError";
+import { ApiError, clientError } from "~/client/shared/error/ApiError";
 import type { TodoDTO, TodoStatusDTO } from "~/contracts/http/todos/todo";
 
 export type TodoErrorCode = "loading" | "saving" | "deleting";
@@ -17,6 +17,7 @@ export interface TodoInput {
 export interface TodoService {
   todos: TodoDTO[];
   selectedTodo?: TodoDTO;
+  unsavedTodoStatuses: ReadonlyMap<string, TodoStatusDTO>;
   isTodoBootstrapping: boolean;
   isTodoSubmitting: boolean;
   todoError?: TodoErrorCode | ApiError;
@@ -44,20 +45,20 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
   let currentFilters: TodoFiltersDTO | undefined;
   let detailRequest = 0;
   let detailTarget: string | undefined;
-  const unsavedStatuses = new Map<string, TodoStatusDTO>();
   const statusSaves = new Map<string, Promise<void>>();
   function withUnsavedStatus(todo: TodoDTO): TodoDTO {
-    const status = unsavedStatuses.get(todo.id);
+    const { unsavedTodoStatuses } = get();
+    const status = unsavedTodoStatuses.get(todo.id);
     if (!status) return todo;
     return { ...todo, status };
   }
   async function saveTodoStatus(todo: TodoDTO) {
     const { id } = todo;
-    const { isTodoBootstrapping } = get();
+    const { isTodoBootstrapping, unsavedTodoStatuses } = get();
     const previousListRequest = listRequest;
     let savedTodo = todo;
     let failure: unknown;
-    let status = unsavedStatuses.get(id);
+    let status = unsavedTodoStatuses.get(id);
     while (status) {
       const sentStatus = status;
       try {
@@ -68,11 +69,24 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       } catch (error) {
         failure = error;
       }
-      status = unsavedStatuses.get(id);
+      if (isUnconfirmed(failure)) {
+        try {
+          savedTodo = await container.get("TodoRepository").getTodo(id);
+          if (savedTodo.status === sentStatus) failure = undefined;
+        } catch (error) {
+          failure = error;
+        }
+      }
+      const { unsavedTodoStatuses } = get();
+      status = unsavedTodoStatuses.get(id);
       if (status === sentStatus || isCancelled(failure)) break;
     }
-    unsavedStatuses.delete(id);
     statusSaves.delete(id);
+    set((state) => {
+      const unsavedTodoStatuses = new Map(state.unsavedTodoStatuses);
+      unsavedTodoStatuses.delete(id);
+      return { unsavedTodoStatuses };
+    });
     if (!currentFilters || isCancelled(failure)) return;
     if (failure) {
       const { status } = savedTodo;
@@ -120,6 +134,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
   return {
     todos: [],
     selectedTodo: undefined,
+    unsavedTodoStatuses: new Map(),
     isTodoBootstrapping: false,
     isTodoSubmitting: false,
     todoError: undefined,
@@ -293,8 +308,11 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       const { todos, isTodoSubmitting } = get();
       const todo = todos.find((item) => item.id === id);
       if (!todo || isTodoSubmitting) return;
-      unsavedStatuses.set(id, status);
-      set({ todos: todos.map(withUnsavedStatus), todoError: undefined });
+      set((state) => ({
+        unsavedTodoStatuses: new Map(state.unsavedTodoStatuses).set(id, status),
+        todoError: undefined,
+      }));
+      set({ todos: todos.map(withUnsavedStatus) });
       if (!statusSaves.has(id)) statusSaves.set(id, saveTodoStatus(todo));
       await statusSaves.get(id);
     },
@@ -340,6 +358,10 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
     },
   };
 };
+
+function isUnconfirmed(error: unknown) {
+  return Boolean(error) && !(error instanceof ApiError) && !isCancelled(error);
+}
 
 function isCancelled(error: unknown) {
   return error instanceof Error && error.name === "AbortError";

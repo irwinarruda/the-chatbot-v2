@@ -92,15 +92,26 @@ export function TodoDetailDialog({
       setName(initialName);
       setDescription("");
       setDueDate("");
-      setStatus("Pending");
       return;
     }
     if (!todo) return;
     setName(todo.name);
     setDescription(todo.description);
     setDueDate(toTodoDueDateInputValue(todo.dueDate));
-    setStatus(todo.status);
-  }, [initialName, isCreate, open, todo]);
+  }, [
+    initialName,
+    isCreate,
+    open,
+    todo?.id,
+    todo?.name,
+    todo?.description,
+    todo?.dueDate,
+  ]);
+
+  useEffect(() => {
+    if (!open) return;
+    setStatus(todo?.status ?? "Pending");
+  }, [open, todo?.id, todo?.status]);
 
   return (
     <TerminalResponsiveOverlay

@@ -52,6 +52,23 @@ describe("ApiClient", () => {
     expect(client.onUnauthorized).toHaveBeenCalledOnce();
   });
 
+  test("cancels a request that has its own time limit when the session ends", async () => {
+    const client = new ApiClient();
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason),
+          );
+        }),
+    );
+    const { signal } = new AbortController();
+    const request = client.request("/api/v1/web/todos", { signal });
+    client.cancelPendingRequests();
+    await expect(request).rejects.toMatchObject({ name: "AbortError" });
+  });
+
   test("a cancelled session's late 401 cannot expire its replacement", async () => {
     const oldResponse = createDeferred<Response>();
     const client = new ApiClient();

@@ -7,6 +7,7 @@ import {
   type TodoService,
 } from "~/client/modules/todos/app/services/TodoService";
 import { container } from "~/client/shared/container";
+import { ApiError } from "~/client/shared/error/ApiError";
 import type { TodoDTO } from "~/contracts/http/todos/todo";
 import { createDeferred } from "~/tests/support/create-deferred";
 
@@ -281,6 +282,7 @@ describe("Ticking todos", () => {
   test("goes back to the last saved status when a second change is refused", async () => {
     const service = createService();
     service.listTodos.mockResolvedValue([firstTodo]);
+    service.getTodo.mockResolvedValue(tickedFirst);
     service.updateTodo
       .mockResolvedValueOnce(tickedFirst)
       .mockRejectedValueOnce(new Error("Connection dropped"));
@@ -290,6 +292,53 @@ describe("Ticking todos", () => {
     await store.getState().setTodoStatus("first", "Pending");
     expect(store.getState().todos).toEqual([tickedFirst]);
     expect(store.getState().todoError).toBe("saving");
+  });
+
+  test("names a todo as unsaved from the tap until its last wish is answered", async () => {
+    const tick = createDeferred<TodoDTO>();
+    const untick = createDeferred<TodoDTO>();
+    const service = createService();
+    service.listTodos.mockResolvedValue([firstTodo, secondTodo]);
+    service.updateTodo
+      .mockReturnValueOnce(tick.promise)
+      .mockReturnValueOnce(untick.promise);
+    const store = createTickStore(service);
+    const unsavedIds = () => [...store.getState().unsavedTodoStatuses.keys()];
+    await store.getState().bootstrapTodos({ status: "Pending" });
+    void store.getState().setTodoStatus("first", "Completed");
+    const last = store.getState().setTodoStatus("first", "Pending");
+    expect(unsavedIds()).toEqual(["first"]);
+    tick.resolve(tickedFirst);
+    await vi.waitFor(() => expect(service.updateTodo).toHaveBeenCalledTimes(2));
+    expect(unsavedIds()).toEqual(["first"]);
+    untick.resolve(firstTodo);
+    await last;
+    expect(unsavedIds()).toEqual([]);
+  });
+
+  test("keeps a tick the server saved although its answer was lost", async () => {
+    const service = createService();
+    service.listTodos.mockResolvedValue([firstTodo]);
+    service.updateTodo.mockRejectedValueOnce(new Error("Connection dropped"));
+    service.getTodo.mockResolvedValue(tickedFirst);
+    const store = createTickStore(service);
+    await store.getState().bootstrapTodos({ status: "Pending" });
+    await store.getState().setTodoStatus("first", "Completed");
+    expect(store.getState().todos).toEqual([tickedFirst]);
+    expect(store.getState().todoError).toBeUndefined();
+  });
+
+  test("undoes a tick the server refused without asking for the todo again", async () => {
+    const refusal = new ApiError("Todo not found", 404);
+    const service = createService();
+    service.listTodos.mockResolvedValue([firstTodo]);
+    service.updateTodo.mockRejectedValueOnce(refusal);
+    const store = createTickStore(service);
+    await store.getState().bootstrapTodos({ status: "Pending" });
+    await store.getState().setTodoStatus("first", "Completed");
+    expect(service.getTodo).not.toHaveBeenCalled();
+    expect(store.getState().todos).toEqual([firstTodo]);
+    expect(store.getState().todoError).toBe(refusal);
   });
 
   test("keeps a pending tick through a list load and refreshes that list once it is saved", async () => {

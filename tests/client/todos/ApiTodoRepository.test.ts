@@ -15,6 +15,7 @@ const todoResponse = {
 };
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -50,6 +51,26 @@ describe("apiTodoRepository", () => {
       true,
       false,
     ]);
+  });
+
+  test("gives up on a tick and on reading a todo when no answer comes", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() =>
+      AbortSignal.abort(new DOMException("No answer", "TimeoutError")),
+    );
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return Response.json(todoResponse);
+    });
+
+    await expect(
+      apiTodoRepository.updateTodo(todoId, { status: "Completed" }),
+    ).rejects.toMatchObject({ name: "TimeoutError" });
+    await expect(apiTodoRepository.getTodo(todoId)).rejects.toMatchObject({
+      name: "TimeoutError",
+    });
+    await expect(
+      apiTodoRepository.updateTodo(todoId, { description: "Long text" }),
+    ).resolves.toMatchObject({ id: todoId });
   });
 
   test("maps an empty date input to an explicit clear value", () => {

@@ -187,6 +187,7 @@
     "statusLabel": "Status",
     "statusPending": "Pendente",
     "statusCompleted": "Concluída",
+    "saving": "Salvando...",
     "dueAll": "Todos os prazos",
     "dueDateLabel": "Data de vencimento",
     "dueWithDueDate": "Com prazo",
