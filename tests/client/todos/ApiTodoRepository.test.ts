@@ -15,6 +15,7 @@ const todoResponse = {
 };
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -35,6 +36,41 @@ describe("apiTodoRepository", () => {
     expect(requestBodies[0]).not.toHaveProperty("dueDate");
     expect(requestBodies[1]).toMatchObject({ dueDate: null });
     expect(requestBodies[2]).toMatchObject({ dueDate: "2026-07-15" });
+  });
+
+  test("lets a tick outlive the page but not a long text the browser would refuse", async () => {
+    const fetchMock = vi.fn(async (..._args: Parameters<typeof fetch>) =>
+      Response.json(todoResponse, { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiTodoRepository.updateTodo(todoId, { status: "Completed" });
+    await apiTodoRepository.updateTodo(todoId, { description: "Long text" });
+
+    expect(fetchMock.mock.calls.map(([, init]) => init?.keepalive)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  test("gives up on a tick and on reading a todo when no answer comes", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() =>
+      AbortSignal.abort(new DOMException("No answer", "TimeoutError")),
+    );
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return Response.json(todoResponse);
+    });
+
+    await expect(
+      apiTodoRepository.updateTodo(todoId, { status: "Completed" }),
+    ).rejects.toMatchObject({ name: "TimeoutError" });
+    await expect(apiTodoRepository.getTodo(todoId)).rejects.toMatchObject({
+      name: "TimeoutError",
+    });
+    await expect(
+      apiTodoRepository.updateTodo(todoId, { description: "Long text" }),
+    ).resolves.toMatchObject({ id: todoId });
   });
 
   test("maps an empty date input to an explicit clear value", () => {
