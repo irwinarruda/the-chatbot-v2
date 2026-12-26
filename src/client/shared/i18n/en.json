@@ -187,6 +187,7 @@
     "statusLabel": "Status",
     "statusPending": "Pending",
     "statusCompleted": "Completed",
+    "saving": "Saving...",
     "dueAll": "All due dates",
     "dueDateLabel": "Due date",
     "dueWithDueDate": "With due date",

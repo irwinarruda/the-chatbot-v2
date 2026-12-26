@@ -9,6 +9,8 @@ import {
   TodosResponseDTO,
 } from "~/contracts/http/todos/todo";
 
+const requestTimeoutMs = 15_000;
+
 export function parseTodo(data: unknown): TodoResponseDTO {
   return TodoResponseDTO.parse(data);
 }
@@ -28,8 +30,12 @@ export const apiTodoRepository: TodoRepository = {
   },
 
   async getTodo(id: string): Promise<TodoResponseDTO> {
-    const response = await apiClient.request(`/api/v1/web/todos/${id}`);
-    return TodoItemResponseDTO.parse(await response.json()).todo;
+    return withTimeLimit(async (signal) => {
+      const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
+        signal,
+      });
+      return TodoItemResponseDTO.parse(await response.json()).todo;
+    });
   },
 
   async createTodo(dto: CreateTodoRequestDTO): Promise<TodoResponseDTO> {
@@ -45,12 +51,18 @@ export const apiTodoRepository: TodoRepository = {
     id: string,
     dto: SaveTodoRequestDTO,
   ): Promise<TodoResponseDTO> {
-    const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dto),
-    });
-    return TodoItemResponseDTO.parse(await response.json()).todo;
+    const isShort = !dto.description;
+    async function save(signal?: AbortSignal) {
+      const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
+        method: "PATCH",
+        keepalive: isShort,
+        signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dto),
+      });
+      return TodoItemResponseDTO.parse(await response.json()).todo;
+    }
+    return isShort ? withTimeLimit(save) : save();
   },
 
   async deleteTodo(id: string): Promise<void> {
@@ -59,3 +71,13 @@ export const apiTodoRepository: TodoRepository = {
     });
   },
 };
+
+async function withTimeLimit<T>(send: (limit: AbortSignal) => Promise<T>) {
+  const limit = AbortSignal.timeout(requestTimeoutMs);
+  try {
+    return await send(limit);
+  } catch (error) {
+    limit.throwIfAborted();
+    throw error;
+  }
+}
