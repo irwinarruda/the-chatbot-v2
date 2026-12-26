@@ -3,7 +3,10 @@ import type { CashFlowService } from "~/server/modules/cash-flow/services/cash-f
 import type { MonthlyExpenseService } from "~/server/modules/cash-flow/services/monthly-expense.service";
 import type { TransactionClassifierService } from "~/server/modules/cash-flow/services/transaction-classifier.service";
 import type { AiModelSelectionDTO } from "~/server/modules/chat/gateways/ai-chat";
-import type { InCallOrder } from "~/server/modules/chat/services/tool-executor.service";
+import type {
+  InCallOrder,
+  OncePerRound,
+} from "~/server/modules/chat/services/tool-executor.service";
 
 export interface DescribedEntryDTO {
   idUser: string;
@@ -12,6 +15,7 @@ export interface DescribedEntryDTO {
   date: Date;
   model?: AiModelSelectionDTO;
   inCallOrder?: InCallOrder;
+  oncePerRound?: OncePerRound;
 }
 
 export interface DescribedTransactionDTO extends DescribedEntryDTO {
@@ -35,18 +39,17 @@ export class TransactionEntryService {
   ) {}
 
   async addTransaction(dto: DescribedTransactionDTO) {
-    const [categories, bankAccounts] = await Promise.all([
+    const lists = await this.loadLists(dto);
+    const categories =
       dto.type === "Expense"
-        ? this.cashFlow.getExpenseCategories(dto.phoneNumber)
-        : this.cashFlow.getEarningCategories(dto.phoneNumber),
-      this.cashFlow.getBankAccount(dto.phoneNumber),
-    ]);
+        ? lists.expenseCategories
+        : lists.earningCategories;
     const parsed = await this.classifier.classifyTransaction(
       dto.type,
       dto.userMessage,
       dto.value,
       categories,
-      bankAccounts,
+      lists.bankAccounts,
       dto.idUser,
       dto.model,
     );
@@ -73,7 +76,7 @@ export class TransactionEntryService {
   }
 
   async transfer(dto: DescribedTransferDTO) {
-    const bankAccounts = await this.cashFlow.getBankAccount(dto.phoneNumber);
+    const { bankAccounts } = await this.loadLists(dto);
     const parsed = await this.classifier.classifyTransfer(
       dto.userMessage,
       dto.value,
@@ -122,6 +125,11 @@ export class TransactionEntryService {
       description: parsed.description,
       date: dto.date,
     });
+  }
+
+  private loadLists(dto: DescribedEntryDTO) {
+    const load = () => this.cashFlow.getLists(dto.phoneNumber);
+    return dto.oncePerRound?.("cash-flow-lists", load) ?? load();
   }
 }
 

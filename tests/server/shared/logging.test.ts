@@ -1,6 +1,7 @@
 import { ValidationException } from "~/domain/shared/domain-errors";
 import {
   InternalServerException,
+  TooManyRequestsException,
   UnauthorizedException,
 } from "~/server/shared/errors/application-errors";
 import { LogSeverity } from "~/server/shared/gateways/logger";
@@ -44,6 +45,20 @@ describe("logRequest", () => {
     expect(JSON.stringify(event)).not.toContain("buy milk");
     expect(log(401, new UnauthorizedException()).attributes).toMatchObject({
       "error.type": "UnauthorizedException",
+    });
+  });
+
+  test("keeps why another service refused a request", () => {
+    const cause = new Error("Quota exceeded for read requests");
+    const event = log(
+      429,
+      new TooManyRequestsException("Google is busy", undefined, cause),
+    );
+
+    expect(event.severity).toBe(LogSeverity.Warn);
+    expect(event.attributes).toMatchObject({
+      "error.type": "TooManyRequestsException",
+      "exception.cause": "Quota exceeded for read requests",
     });
   });
 

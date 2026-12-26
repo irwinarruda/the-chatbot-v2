@@ -10,7 +10,13 @@ import type {
 import type { SaveCashFlowTransferRequestDTO } from "~/contracts/http/cash-flow/cash-flow-transfer";
 
 export type CashFlowErrorCode =
-  "loading" | "saving" | "updating" | "syncing" | "deleting" | "connecting";
+  | "loading"
+  | "refreshing"
+  | "saving"
+  | "updating"
+  | "syncing"
+  | "deleting"
+  | "connecting";
 
 export interface CashFlowService {
   cashFlowDashboard: CashFlowDashboardResponseDTO;
@@ -63,9 +69,8 @@ export const createCashFlowService: StateCreator<CashFlowService> = (
     try {
       const dashboard = await container.get("CashFlowRepository").load();
       if (request === listRequest) set({ cashFlowDashboard: dashboard });
-    } catch (error) {
-      if (request === listRequest)
-        set({ cashFlowError: clientError(error, "loading") });
+    } catch {
+      if (request === listRequest) set({ cashFlowError: "refreshing" });
     }
   }
   async function mutateCashFlow(

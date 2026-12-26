@@ -110,6 +110,7 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
   );
   const errorMessages: Record<CashFlowErrorCode, string> = {
     loading: t.errorLoading,
+    refreshing: t.errorRefreshing,
     saving: t.errorSaving,
     updating: t.errorUpdating,
     syncing: t.errorSyncing,

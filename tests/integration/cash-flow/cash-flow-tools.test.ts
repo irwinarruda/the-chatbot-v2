@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Chat } from "~/domain/chat/chat";
 import { MessageContentType } from "~/domain/chat/message-content-type";
 import { ToolResultStatus } from "~/domain/chat/tool-result-status";
@@ -58,6 +58,10 @@ describe("cash-flow AI tools", () => {
       "Registre na NuConta: 40 de pizza e 25,50 de sorvete",
     );
 
+    const getLists = vi.spyOn(
+      orquestrator.cashFlowSpreadsheetGateway,
+      "getLists",
+    );
     const results = await orquestrator.aiToolService.executeRound(
       [
         {
@@ -80,6 +84,8 @@ describe("cash-flow AI tools", () => {
       { idUser: chat.idUser, idSourceMessage: sourceMessage.id },
     );
 
+    expect(getLists).toHaveBeenCalledOnce();
+    getLists.mockRestore();
     expect(results.map((result) => result.callId)).toEqual([
       "pizza",
       "sorvete",

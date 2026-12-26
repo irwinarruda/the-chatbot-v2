@@ -218,6 +218,7 @@ export function createCashFlowTools(
           date: parseToolDate(input.date) ?? new Date(),
           model: context.model,
           inCallOrder: context.inCallOrder,
+          oncePerRound: context.oncePerRound,
         });
         return {
           message: "Transaction added",
@@ -256,6 +257,7 @@ export function createCashFlowTools(
           date: parseToolDate(input.date) ?? new Date(),
           model: context.model,
           inCallOrder: context.inCallOrder,
+          oncePerRound: context.oncePerRound,
         });
         return { message: "Transfer completed successfully", ...transfer };
       },
