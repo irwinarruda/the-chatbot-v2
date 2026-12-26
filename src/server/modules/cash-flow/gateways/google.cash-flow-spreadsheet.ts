@@ -1,4 +1,4 @@
-import { google, type sheets_v4 } from "googleapis";
+import { auth, sheets, type sheets_v4 } from "@googleapis/sheets";
 import type { SaveSpreadsheetTransferDTO } from "~/contracts/http/cash-flow/cash-flow-transfer";
 import {
   formatCashFlowDate,
@@ -640,17 +640,17 @@ export class GoogleCashFlowSpreadsheetGateway
 
   private getSheetsService(sheetId: string, accessToken: string) {
     if (sheetId === this.googleSheetsConfig.testSheetId) {
-      const { JWT } = google.auth;
+      const { JWT } = auth;
       const authClient = new JWT({
         email: this.googleConfig.serviceAccountId,
         key: this.googleConfig.serviceAccountPrivateKey,
         scopes: ["https://www.googleapis.com/auth/spreadsheets"],
       });
-      return google.sheets({ version: "v4", auth: authClient });
+      return sheets({ version: "v4", auth: authClient });
     }
-    const oauth2Client = new google.auth.OAuth2();
+    const oauth2Client = new auth.OAuth2();
     oauth2Client.setCredentials({ access_token: accessToken });
-    return google.sheets({ version: "v4", auth: oauth2Client });
+    return sheets({ version: "v4", auth: oauth2Client });
   }
 
   private throwWrongSpreadsheetException(data: unknown): void {

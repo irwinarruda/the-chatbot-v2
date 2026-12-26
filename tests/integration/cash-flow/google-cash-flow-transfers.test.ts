@@ -1,9 +1,11 @@
-import { google, type sheets_v4 } from "googleapis";
+import { sheets, type sheets_v4 } from "@googleapis/sheets";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { SaveSpreadsheetTransferDTO } from "~/contracts/http/cash-flow/cash-flow-transfer";
 import { ValidationException } from "~/domain/shared/domain-errors";
 import { GoogleCashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/google.cash-flow-spreadsheet";
 import { orquestrator } from "~/tests/support/orchestrator";
+
+vi.mock("@googleapis/sheets", { spy: true });
 
 const transfer: SaveSpreadsheetTransferDTO = {
   sheetId: "local-protocol-fixture",
@@ -61,7 +63,7 @@ function setup(rows: sheets_v4.Schema$RowData[] = [], rowCount = 1000) {
       return { data: {} };
     },
   );
-  vi.spyOn(google, "sheets").mockReturnValue({
+  vi.mocked(sheets).mockReturnValue({
     spreadsheets: { get, batchUpdate },
   } as unknown as sheets_v4.Sheets);
   const gateway = new GoogleCashFlowSpreadsheetGateway(
