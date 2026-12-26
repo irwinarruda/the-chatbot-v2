@@ -13,15 +13,15 @@ export class UserRepository {
   ) {}
 
   async list(): Promise<User[]> {
-    const rows = await this.database.sql<DbUser[]>`SELECT * FROM users`;
-    const users: User[] = [];
-    for (const row of rows) users.push(await this.hydrate(row));
-    return users;
+    const rows = await this.database.sql<DbUser[]>`
+      ${selectUsers(this.database.sql)}
+    `;
+    return rows.map((row) => this.hydrate(row));
   }
 
   async findById(id: string): Promise<User | undefined> {
     const rows = await this.database.sql<DbUser[]>`
-      SELECT * FROM users
+      ${selectUsers(this.database.sql)}
       WHERE id = ${id}
     `;
     return this.hydrateFirst(rows);
@@ -29,7 +29,7 @@ export class UserRepository {
 
   async findByPhoneNumber(phoneNumber: string): Promise<User | undefined> {
     const rows = await this.database.sql<DbUser[]>`
-      SELECT * FROM users
+      ${selectUsers(this.database.sql)}
       WHERE phone_number = ${phoneNumber}
     `;
     return this.hydrateFirst(rows);
@@ -37,7 +37,7 @@ export class UserRepository {
 
   async findByBsuid(bsuid: string): Promise<User | undefined> {
     const rows = await this.database.sql<DbUser[]>`
-      SELECT * FROM users
+      ${selectUsers(this.database.sql)}
       WHERE bsuid = ${bsuid}
     `;
     return this.hydrateFirst(rows);
@@ -48,10 +48,10 @@ export class UserRepository {
     sql: DatabaseGatewaySql = this.database.sql,
   ): Promise<User | undefined> {
     const rows = await sql<DbUser[]>`
-      SELECT * FROM users
+      ${selectUsers(sql)}
       WHERE lower(email) = ${email.toLowerCase()}
     `;
-    return this.hydrateFirst(rows, sql);
+    return this.hydrateFirst(rows);
   }
 
   async findByChannelAddress(
@@ -59,13 +59,13 @@ export class UserRepository {
     sql: DatabaseGatewaySql = this.database.sql,
   ): Promise<User | undefined> {
     const rows = await sql<DbUser[]>`
-      SELECT * FROM users
+      ${selectUsers(sql)}
       WHERE bsuid = ${channelAddress}
         OR phone_number = ${channelAddress}
         OR lower(email) = ${channelAddress.toLowerCase()}
       LIMIT 1
     `;
-    return this.hydrateFirst(rows, sql);
+    return this.hydrateFirst(rows);
   }
 
   async create(
@@ -171,40 +171,32 @@ export class UserRepository {
     `;
   }
 
-  private async hydrateFirst(
-    rows: DbUser[],
-    sql: DatabaseGatewaySql = this.database.sql,
-  ): Promise<User | undefined> {
+  private hydrateFirst(rows: DbUser[]): User | undefined {
     const row = rows[0];
     if (!row) return undefined;
-    return this.hydrate(row, sql);
+    return this.hydrate(row);
   }
 
-  private async hydrate(
-    dbUser: DbUser,
-    sql: DatabaseGatewaySql = this.database.sql,
-  ): Promise<User> {
-    const dbCredentials = await sql<DbGoogleCredential[]>`
-      SELECT * FROM google_credentials
-      WHERE id_user = ${dbUser.id}
-    `;
-    const dbCred = dbCredentials[0];
+  private hydrate(dbUser: DbUser): User {
+    const dbCred = dbUser.google_credential;
     let googleCredential: Credential | undefined;
     if (dbCred) {
       const { accessToken, refreshToken } = this.encryption.decrypt(
         dbCred.token_envelope,
         dbCred.id,
-        dbCred.id_user,
+        dbUser.id,
       );
       googleCredential = Credential.restore({
         id: dbCred.id,
-        idUser: dbCred.id_user,
+        idUser: dbUser.id,
         accessToken,
         refreshToken,
         expiresInSeconds: dbCred.expires_in_seconds ?? undefined,
-        expirationDate: dbCred.expiration_date ?? undefined,
-        createdAt: dbCred.created_at,
-        updatedAt: dbCred.updated_at,
+        expirationDate: dbCred.expiration_date
+          ? new Date(dbCred.expiration_date)
+          : undefined,
+        createdAt: new Date(dbCred.created_at),
+        updatedAt: new Date(dbCred.updated_at),
       });
     }
     return User.restore({
@@ -221,6 +213,18 @@ export class UserRepository {
   }
 }
 
+function selectUsers(sql: DatabaseGatewaySql) {
+  return sql`
+    SELECT users.*, (
+      SELECT to_jsonb(google_credentials)
+      FROM google_credentials
+      WHERE google_credentials.id_user = users.id
+      LIMIT 1
+    ) AS google_credential
+    FROM users
+  `;
+}
+
 interface DbUser {
   id: string;
   name: string;
@@ -230,14 +234,14 @@ interface DbUser {
   is_inactive: boolean;
   created_at: Date;
   updated_at: Date;
+  google_credential: DbGoogleCredentialJson | null;
 }
 
-interface DbGoogleCredential {
+interface DbGoogleCredentialJson {
   id: string;
-  id_user: string;
   token_envelope: unknown;
   expires_in_seconds: number | null;
-  expiration_date: Date | null;
-  created_at: Date;
-  updated_at: Date;
+  expiration_date: string | null;
+  created_at: string;
+  updated_at: string;
 }

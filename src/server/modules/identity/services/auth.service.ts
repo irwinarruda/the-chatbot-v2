@@ -161,7 +161,7 @@ export class AuthService {
     await this.users.saveCredential(user.googleCredential);
   }
 
-  async authenticateWebUser(token: string): Promise<User> {
+  async verifyWebToken(token: string): Promise<WebAuthTokenPayloadDTO> {
     if (!token) {
       throw new UnauthorizedException(
         "Authentication required",
@@ -184,6 +184,11 @@ export class AuthService {
         "Please log in again.",
       );
     }
+    return payload;
+  }
+
+  async authenticateWebUser(token: string): Promise<User> {
+    const payload = await this.verifyWebToken(token);
     const user = await this.getUserById(payload.userId);
     if (!user || user.email !== payload.email || user.isInactive) {
       throw new UnauthorizedException(
