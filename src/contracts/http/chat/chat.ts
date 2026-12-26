@@ -39,6 +39,7 @@ export const AiGenerationTraceDTO = z.object({
 
 export const ChannelMessageResponseDTO = z.object({
   id: z.string().uuid(),
+  sequence: z.number().int().positive().optional(),
   clientMessageId: z.string().min(1).optional(),
   type: z.enum(["text", "interactive", "audio", "command"]),
   userType: z.enum(["user", "bot"]),
@@ -67,8 +68,14 @@ export type AiModelSelectionResponseDTO = z.infer<
   typeof AiModelSelectionResponseDTO
 >;
 
+export const ChatOlderCursorDTO = z.coerce.number().int().positive();
+
+export type ChatOlderCursorDTO = z.infer<typeof ChatOlderCursorDTO>;
+
 export const ChatMessagesResponseDTO = z.object({
+  chatId: z.string().uuid().optional(),
   messages: z.array(ChannelMessageResponseDTO),
+  olderCursor: z.number().int().positive().optional(),
   currentModel: AiModelSelectionResponseDTO,
   availableModels: z.array(AiModelSelectionResponseDTO),
   reasoningEffort: z.enum(ReasoningEffort),

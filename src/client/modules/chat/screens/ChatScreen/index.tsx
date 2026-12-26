@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   CircleAlert,
+  LoaderCircle,
   MessageSquare,
   Mic,
   Send,
@@ -50,6 +51,10 @@ import { isReasoningEffort } from "~/domain/chat/reasoning-effort";
 import { ChatMessage } from "./ChatMessage";
 import { ChatResponseProgress } from "./ChatResponseProgress";
 
+const olderMessagesRowHeight = 56;
+const olderMessagesPreloadScreens = 2;
+const neverStickToEndOnResize = -1;
+
 export function ChatScreen() {
   "use no memo";
   const navigate = useNavigate();
@@ -65,6 +70,13 @@ export function ChatScreen() {
   const chatError = useApp((s) => s.chatError);
   const isChatBootstrapping = useApp((s) => s.isChatBootstrapping);
   const isChatSubmitting = useApp((s) => s.isChatSubmitting);
+  const hasOlderChatMessages = useApp((s) => s.hasOlderChatMessages);
+  const isLoadingOlderChatMessages = useApp(
+    (s) => s.isLoadingOlderChatMessages,
+  );
+  const hasLoadedOlderChatMessages = useApp(
+    (s) => s.hasLoadedOlderChatMessages,
+  );
   const audioInputOptions = useApp((s) => s.audioInputOptions);
   const selectedAudioInputId = useApp((s) => s.selectedAudioInputId);
   const isRecording = useApp((s) => s.isRecording);
@@ -77,6 +89,7 @@ export function ChatScreen() {
   const resetRecording = useApp((state) => state.resetRecording);
   const bootstrapChat = useApp((s) => s.bootstrapChat);
   const refreshChat = useApp((s) => s.refreshChat);
+  const loadOlderChatMessages = useApp((s) => s.loadOlderChatMessages);
   const watchAudioInputs = useApp((s) => s.watchAudioInputs);
   const selectAudioInput = useApp((s) => s.selectAudioInput);
   const sendChatInput = useApp((s) => s.sendChatInput);
@@ -90,8 +103,9 @@ export function ChatScreen() {
   const inputElRef = useRef<HTMLTextAreaElement | null>(null);
   const assistantProgressRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLDivElement>(null);
-  const parentRef = useRef<HTMLDivElement>(null);
+  const parentRef = useRef<HTMLElement>(null);
   const isNearBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const isAssistantResponding =
     isChatSubmitting && chatMessages.at(-1)?.userType === "user";
@@ -111,6 +125,9 @@ export function ChatScreen() {
     count: chatItemCount,
     getScrollElement: () => parentRef.current,
     getItemKey: getChatItemKey,
+    anchorTo: "end",
+    scrollEndThreshold: neverStickToEndOnResize,
+    paddingStart: hasOlderChatMessages ? olderMessagesRowHeight : 0,
     estimateSize: (index) => {
       if (index === chatMessages.length) return 180;
       const msg = chatMessages[index];
@@ -132,13 +149,26 @@ export function ChatScreen() {
     },
     [virtualizer],
   );
+  const keepFocusInMessages = useCallback((button: HTMLButtonElement) => {
+    return () => {
+      if (document.activeElement !== button) return;
+      parentRef.current?.focus({ preventScroll: true });
+    };
+  }, []);
   const chatErrorMessages: Record<ChatErrorCode, string> = {
     microphone: t.errorMicrophone,
     sending: t.errorSending,
     unanswered: t.errorUnanswered,
     loading: t.errorLoading,
+    loadingOlder: t.errorLoading,
   };
   const chatErrorMessage = clientErrorMessage(chatError, chatErrorMessages);
+  const olderMessagesLabel = isLoadingOlderChatMessages
+    ? t.loadingOlderMessages
+    : t.loadOlderMessages;
+  let olderMessagesStatus = "";
+  if (isLoadingOlderChatMessages) olderMessagesStatus = t.loadingOlderMessages;
+  if (hasLoadedOlderChatMessages) olderMessagesStatus = t.loadedOlderMessages;
   let windowTitle = t.windowTitle;
   if (currentUser) windowTitle = `${t.windowTitle} - ${currentUser.name}`;
   function onScroll() {
@@ -147,6 +177,13 @@ export function ChatScreen() {
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
     isNearBottomRef.current = nearBottom;
     setShowScrollBtn(!nearBottom);
+    const isScrollingUp = el.scrollTop < lastScrollTopRef.current;
+    lastScrollTopRef.current = el.scrollTop;
+    const isNearTop =
+      el.scrollTop < el.clientHeight * olderMessagesPreloadScreens;
+    if (isScrollingUp && isNearTop && chatError !== "loadingOlder") {
+      void loadOlderChatMessages();
+    }
   }
 
   function resizeInput(element: HTMLTextAreaElement) {
@@ -212,6 +249,10 @@ export function ChatScreen() {
 
   function onSendRecording() {
     stopRecording(true);
+  }
+
+  function onOlderMessagesLoad() {
+    void loadOlderChatMessages();
   }
 
   function onStartRecording() {
@@ -352,8 +393,10 @@ export function ChatScreen() {
         </h1>
         <span className="text-muted-foreground text-xs">{t.syncedHint}</span>
       </header>
-      <div
+      <section
         ref={parentRef}
+        aria-label={t.messagesLabel}
+        tabIndex={-1}
         onScroll={onScroll}
         className="chat-scroll-fade relative flex-1 overflow-y-auto overscroll-y-contain px-[max(0.75rem,env(safe-area-inset-left))] pt-4 pb-10 pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-5 sm:pt-6"
       >
@@ -387,6 +430,30 @@ export function ChatScreen() {
               position: "relative",
             }}
           >
+            <span role="status" className="sr-only">
+              {olderMessagesStatus}
+            </span>
+            {hasOlderChatMessages && (
+              <div className="absolute inset-x-0 top-0 flex justify-center">
+                <Button
+                  ref={keepFocusInMessages}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-busy={isLoadingOlderChatMessages}
+                  onClick={onOlderMessagesLoad}
+                  className="text-muted-foreground"
+                >
+                  {isLoadingOlderChatMessages && (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="motion-safe:animate-spin"
+                    />
+                  )}
+                  {olderMessagesLabel}
+                </Button>
+              </div>
+            )}
             {virtualizer.getVirtualItems().map((virtualItem) => {
               if (virtualItem.index === chatMessages.length) {
                 return (
@@ -452,7 +519,7 @@ export function ChatScreen() {
             })}
           </div>
         )}
-      </div>
+      </section>
 
       <div
         ref={composerRef}

@@ -1,6 +1,6 @@
 import type { AiModelConfigurationDTO } from "~/domain/chat/ai-chat";
 import type { AiGeneration } from "~/domain/chat/ai-generation";
-import type { Chat } from "~/domain/chat/chat";
+import type { ChatPageDTO } from "~/domain/chat/chat-page";
 import type { Message } from "~/domain/chat/message";
 import { MessageAudience } from "~/domain/chat/message-audience";
 import { MessageContentType } from "~/domain/chat/message-content-type";
@@ -19,6 +19,7 @@ export function toChannelMessageResponse(
 ): ChannelMessageResponseDTO {
   return ChannelMessageResponseDTO.parse({
     ...message.toJSON(),
+    sequence: message.sequence,
     clientMessageId: message.channelMessageId,
     trace,
     isAnswered,
@@ -26,10 +27,10 @@ export function toChannelMessageResponse(
 }
 
 export function toChatMessagesResponse(
-  chat: Chat | undefined,
+  page: ChatPageDTO | undefined,
   modelConfiguration: AiModelConfigurationDTO,
 ): ChatMessagesResponseDTO {
-  if (!chat) {
+  if (!page) {
     return ChatMessagesResponseDTO.parse({
       messages: [],
       currentModel: modelConfiguration.currentModel,
@@ -38,6 +39,7 @@ export function toChatMessagesResponse(
       supportedReasoningEfforts: modelConfiguration.supportedReasoningEfforts,
     });
   }
+  const { chat, olderCursor } = page;
   const channelMessages = chat.getChannelMessages();
   const traceAnchorByTurn = new Map<string, string>();
   const answeredTurnIds = new Set<string>();
@@ -77,6 +79,8 @@ export function toChatMessagesResponse(
       }
       return toChannelMessageResponse(message, trace, isAnswered);
     }),
+    olderCursor,
+    chatId: chat.id,
     currentModel: modelConfiguration.currentModel,
     availableModels: modelConfiguration.availableModels,
     reasoningEffort: chat.reasoningEffort,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { Chat } from "~/domain/chat/chat";
+import type { ChatPageDTO } from "~/domain/chat/chat-page";
 import { MessageLocale } from "~/domain/chat/message-locale";
 import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
 import { streamWebChatResponse } from "~/server/modules/chat/controllers/stream-web-chat-response.controller";
@@ -9,7 +9,7 @@ import { createDeferred } from "~/tests/support/create-deferred";
 
 const currentModel = { provider: "openai-codex", model: "gpt-5.6-sol" };
 
-function createMessaging(turn: Promise<Chat | undefined>) {
+function createMessaging(turn: Promise<ChatPageDTO | undefined>) {
   return {
     async receiveWebMessage() {
       return turn;
@@ -29,7 +29,7 @@ describe("streamWebChatResponse", () => {
 
   test("sends a heartbeat line while the turn is silent and ends with the snapshot", async () => {
     vi.useFakeTimers();
-    const turn = createDeferred<Chat | undefined>();
+    const turn = createDeferred<ChatPageDTO | undefined>();
     const response = streamWebChatResponse(
       createMessaging(turn.promise),
       "user@example.com",
@@ -67,7 +67,7 @@ describe("streamWebChatResponse", () => {
 
   test("stops the heartbeat when the client goes away", async () => {
     vi.useFakeTimers();
-    const turn = createDeferred<Chat | undefined>();
+    const turn = createDeferred<ChatPageDTO | undefined>();
     const response = streamWebChatResponse(
       createMessaging(turn.promise),
       "user@example.com",

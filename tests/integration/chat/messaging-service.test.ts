@@ -543,10 +543,11 @@ describe("MessagingService", () => {
     aiGateway.contextWindowTokens = 256_000;
     const initialSummaryCalls = aiGateway.summaryCalls;
     try {
-      const chat = await orquestrator.messagingService.receiveWebMessage(
+      const page = await orquestrator.messagingService.receiveWebMessage(
         webAddress,
         { text: "are you there?" },
       );
+      const chat = page?.chat;
       expect(chat?.messages.at(-1)?.text).toBe("Response to: are you there?");
       expect(aiGateway.summaryCalls).toBe(initialSummaryCalls);
       expect(
@@ -580,12 +581,13 @@ describe("MessagingService", () => {
 
     const incomingWebAddress = webAddress.toUpperCase();
 
-    const chat = await orquestrator.messagingService.receiveWebMessage(
+    const page = await orquestrator.messagingService.receiveWebMessage(
       incomingWebAddress,
       {
         text: "Hello from web",
       },
     );
+    const chat = page?.chat;
     expect(chat).toBeDefined();
     expect(chat?.channel).toBe(ChatChannel.Web);
     expect(chat?.webAddress).toBe(webAddress);
@@ -1110,13 +1112,14 @@ describe("MessagingService", () => {
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
 
-    const chat = await orquestrator.messagingService.receiveWebMessage(
+    const page = await orquestrator.messagingService.receiveWebMessage(
       webAddress,
       {
         audioBuffer: Buffer.from("audio-content"),
         mimeType: "audio/mp4; codecs=mp4a.40.2",
       },
     );
+    const chat = page?.chat;
     expect(chat?.messages).toHaveLength(3);
     expect(chat?.messages[0]?.content.type).toBe(MessageContentType.Audio);
     expect(chat?.messages[0]?.transcript).toBe(
@@ -1264,12 +1267,13 @@ describe("MessagingService", () => {
       },
     ];
 
-    const chat = await orquestrator.messagingService.receiveWebMessage(
+    const page = await orquestrator.messagingService.receiveWebMessage(
       webAddress,
       {
         text: "Need choices",
       },
     );
+    const chat = page?.chat;
     expect(chat?.messages.at(-1)).toMatchObject({
       text: "Choose",
       buttonReplyOptions: ["A", "B"],
@@ -1382,10 +1386,11 @@ describe("MessagingService", () => {
         }),
     );
     try {
-      const chat = await orquestrator.messagingService.receiveWebMessage(
+      const page = await orquestrator.messagingService.receiveWebMessage(
         webAddress,
         { text: "hello" },
       );
+      const chat = page?.chat;
       expect(chat?.messages).toHaveLength(2);
       expect(chat?.messages.at(-1)?.text).toContain("Algo deu errado");
     } finally {
@@ -1430,10 +1435,11 @@ describe("MessagingService", () => {
         },
         { toolCalls: [], finishReason: "stop" },
       ];
-      const chat = await orquestrator.messagingService.receiveWebMessage(
+      const page = await orquestrator.messagingService.receiveWebMessage(
         user.email ?? "",
         { text: "do it" },
       );
+      const chat = page?.chat;
       expect(chat?.messages.at(-1)?.text).toContain(
         MessageLoader.getMessage(expected).trim(),
       );
@@ -1476,10 +1482,11 @@ describe("MessagingService", () => {
         return createMessage.call(this, message, sql);
       });
     try {
-      const chat = await orquestrator.messagingService.receiveWebMessage(
+      const page = await orquestrator.messagingService.receiveWebMessage(
         user.email ?? "",
         { text: "do it" },
       );
+      const chat = page?.chat;
       expect(failed).toBe(true);
       expect(chat?.messages.at(-1)?.text).toContain(
         MessageLoader.getMessage(MessageTemplate.ReplyFailedAfterWrite).trim(),

@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import { Chat } from "~/domain/chat/chat";
 import { ChatChannel } from "~/domain/chat/chat-channel";
 import { parseChatCommand } from "~/domain/chat/chat-command";
+import type { ChatPageDTO } from "~/domain/chat/chat-page";
 import type { Message } from "~/domain/chat/message";
 import { MessageAudience } from "~/domain/chat/message-audience";
 import { MessageContentType } from "~/domain/chat/message-content-type";
@@ -50,6 +51,8 @@ import {
   LogSeverity,
 } from "~/server/shared/gateways/logger";
 
+const webChatPageTurns = 20;
+
 export class MessagingService {
   constructor(
     private database: DatabaseGateway,
@@ -93,22 +96,14 @@ export class MessagingService {
     body: unknown,
     onProgress?: ChatResponseProgressListener,
     locale: MessageLocale = MessageLocale.PtBr,
-  ): Promise<Chat | undefined> {
+  ): Promise<ChatPageDTO | undefined> {
     const receiveMessage = await this.webMessagingGateway.receiveWebMessage(
       webAddress,
       body,
     );
-    if (!receiveMessage) {
-      return this.getChatByChannelAddress(
-        webAddress.toLowerCase(),
-        ChatChannel.Web,
-      );
-    }
+    if (!receiveMessage) return this.getWebChatPage(webAddress.toLowerCase());
     await this.listenToMessage(receiveMessage, onProgress, locale);
-    return this.getChatByChannelAddress(
-      receiveMessage.fromAddress,
-      ChatChannel.Web,
-    );
+    return this.getWebChatPage(receiveMessage.fromAddress);
   }
 
   async getSupportedReasoningEfforts(
@@ -316,6 +311,17 @@ export class MessagingService {
     channel?: ChatChannel,
   ): Promise<Chat | undefined> {
     return this.chats.findByChannelAddress(channelAddress, channel);
+  }
+
+  async getWebChatPage(
+    webAddress: string,
+    before?: number,
+  ): Promise<ChatPageDTO | undefined> {
+    return this.chats.findPageByWebAddress(
+      webAddress,
+      webChatPageTurns,
+      before,
+    );
   }
 
   async getChatByPhoneNumber(phoneNumber: string): Promise<Chat | undefined> {

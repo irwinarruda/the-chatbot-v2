@@ -6,7 +6,7 @@ function encodeEvent(event: WebChatResponseEventDTO): Uint8Array {
   return new TextEncoder().encode(`${JSON.stringify(event)}\n`);
 }
 
-const snapshot: WebChatResponseEventDTO = {
+const snapshot: Extract<WebChatResponseEventDTO, { type: "snapshot" }> = {
   type: "snapshot",
   chat: {
     messages: [],
@@ -37,6 +37,19 @@ describe("apiChatRepository", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  test("asks for the page before a cursor", async () => {
+    const fetch = vi.fn(async (_url: string) => Response.json(snapshot.chat));
+    vi.stubGlobal("fetch", fetch);
+
+    await apiChatRepository.getChat();
+    await apiChatRepository.getChat(42);
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/web/messages",
+      "/api/v1/web/messages?before=42",
+    ]);
   });
 
   test("consumes progress events before returning the final snapshot", async () => {

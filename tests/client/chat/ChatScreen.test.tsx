@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ChatScreen } from "~/client/modules/chat/screens/ChatScreen";
@@ -45,7 +45,10 @@ const chatState = vi.hoisted(() => ({
   ],
   reasoningEffort: "high",
   supportedReasoningEfforts: ["off", "low", "medium", "high", "max"],
-  chatError: undefined,
+  chatError: undefined as string | undefined,
+  hasOlderChatMessages: false,
+  isLoadingOlderChatMessages: false,
+  hasLoadedOlderChatMessages: false,
   isChatBootstrapping: false,
   isChatSubmitting: true,
   audioInputOptions: [],
@@ -58,6 +61,7 @@ const chatState = vi.hoisted(() => ({
   clearChatError: vi.fn(),
   bootstrapChat: vi.fn(() => Promise.resolve("ready")),
   refreshChat: vi.fn(),
+  loadOlderChatMessages: vi.fn(),
   syncAudioInputs: vi.fn(),
   watchAudioInputs: vi.fn(() => vi.fn()),
   selectAudioInput: vi.fn(),
@@ -123,6 +127,11 @@ describe("ChatScreen", () => {
     chatState.chatInput = "";
     chatState.chatResponseProgress = undefined;
     chatState.isChatSubmitting = true;
+    chatState.chatError = undefined;
+    chatState.hasOlderChatMessages = false;
+    chatState.isLoadingOlderChatMessages = false;
+    chatState.hasLoadedOlderChatMessages = false;
+    chatState.loadOlderChatMessages.mockClear();
     chatState.setModel.mockClear();
     virtualizerHarness.options = undefined;
     virtualizerHarness.measure.mockClear();
@@ -179,5 +188,87 @@ describe("ChatScreen", () => {
       provider: "zai-coding-cn",
       model: "glm-5.2",
     });
+  });
+
+  test("loads older messages from the button and keeps focus when it goes away", () => {
+    chatState.hasOlderChatMessages = true;
+    const { rerender } = render(<ChatScreen />);
+    const messages = screen.getByRole("region", { name: "Messages" });
+    const [status] = within(messages).getAllByRole("status");
+    expect(status).toBeEmptyDOMElement();
+    const button = screen.getByRole("button", { name: "Load older messages" });
+    button.focus();
+    fireEvent.click(button);
+    expect(chatState.loadOlderChatMessages).toHaveBeenCalledTimes(1);
+
+    chatState.isLoadingOlderChatMessages = true;
+    rerender(<ChatScreen />);
+    expect(status).toHaveTextContent("Loading older messages...");
+    expect(button).toHaveFocus();
+
+    chatState.hasOlderChatMessages = false;
+    chatState.isLoadingOlderChatMessages = false;
+    chatState.hasLoadedOlderChatMessages = true;
+    rerender(<ChatScreen />);
+    expect(status).toBeInTheDocument();
+    expect(status).toHaveTextContent("Older messages loaded");
+    expect(button).not.toBeInTheDocument();
+    expect(document.activeElement).toContainElement(screen.getByText("Hello"));
+    expect(document.body).not.toHaveFocus();
+  });
+
+  test("shows the day of the first message while older ones are not loaded", () => {
+    chatState.hasOlderChatMessages = true;
+
+    render(<ChatScreen />);
+
+    expect(screen.getByText("Friday, July 31")).toBeInTheDocument();
+  });
+
+  test.each([
+    { move: "up near the top", from: 900, to: 700, error: undefined, loads: 1 },
+    {
+      move: "up far from the top",
+      from: 3000,
+      to: 2000,
+      error: undefined,
+      loads: 0,
+    },
+    {
+      move: "down near the top",
+      from: 100,
+      to: 700,
+      error: undefined,
+      loads: 0,
+    },
+    {
+      move: "up after a failure",
+      from: 900,
+      to: 700,
+      error: "loadingOlder",
+      loads: 0,
+    },
+    {
+      move: "up with an unrelated error",
+      from: 900,
+      to: 700,
+      error: "microphone",
+      loads: 1,
+    },
+  ])("scrolling $move asks for older messages $loads times", (scroll) => {
+    chatState.hasOlderChatMessages = true;
+    chatState.chatError = scroll.error;
+    render(<ChatScreen />);
+    const messages = screen.getByRole("region", { name: "Messages" });
+    Object.defineProperties(messages, {
+      clientHeight: { value: 400 },
+      scrollHeight: { value: 5000 },
+    });
+    fireEvent.scroll(messages, { target: { scrollTop: scroll.from } });
+    chatState.loadOlderChatMessages.mockClear();
+
+    fireEvent.scroll(messages, { target: { scrollTop: scroll.to } });
+
+    expect(chatState.loadOlderChatMessages).toHaveBeenCalledTimes(scroll.loads);
   });
 });

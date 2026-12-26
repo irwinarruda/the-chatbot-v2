@@ -10,10 +10,11 @@ describe("note AI tools", () => {
 
   test("creates, lists, reads, and appends to a note", async () => {
     const user = await orquestrator.createUser();
-    const chat = await orquestrator.messagingService.receiveWebMessage(
+    const page = await orquestrator.messagingService.receiveWebMessage(
       user.email ?? "",
       { text: "Anota minha ideia para um editor Markdown" },
     );
+    const chat = page?.chat;
     const sourceMessage = chat?.messages[0];
     expect(chat).toBeDefined();
     expect(sourceMessage).toBeDefined();

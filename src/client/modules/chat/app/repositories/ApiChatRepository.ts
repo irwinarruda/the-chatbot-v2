@@ -99,8 +99,10 @@ async function sendThroughWebChatStream(
 }
 
 export const apiChatRepository: ChatRepository = {
-  async getChat(): Promise<WebChatDTO> {
-    const response = await apiClient.request("/api/v1/web/messages");
+  async getChat(before?: number): Promise<WebChatDTO> {
+    let url = "/api/v1/web/messages";
+    if (before !== undefined) url += `?before=${before}`;
+    const response = await apiClient.request(url);
     return parseWebChat(await response.json());
   },
 

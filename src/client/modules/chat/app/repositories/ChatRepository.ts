@@ -10,7 +10,7 @@ export type ChatProgressListener = (
 ) => void;
 
 export interface ChatRepository {
-  getChat(): Promise<WebChatDTO>;
+  getChat(before?: number): Promise<WebChatDTO>;
   sendMessage(
     dto: SendWebMessageDTO,
     onProgress?: ChatProgressListener,
