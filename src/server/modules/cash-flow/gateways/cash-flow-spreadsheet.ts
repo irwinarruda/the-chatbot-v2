@@ -1,18 +1,22 @@
 import type { SaveSpreadsheetTransferDTO } from "~/contracts/http/cash-flow/cash-flow-transfer";
+import type { CashFlowDashboardDTO } from "~/domain/cash-flow/cash-flow-commands";
 import type {
   AddEarningDTO,
   AddExpenseDTO,
   AddTransactionDTO,
   BankAccountStatusDTO,
+  CashFlowListsDTO,
   SheetConfigDTO,
   TransactionDTO,
 } from "~/domain/cash-flow/cash-flow-transaction";
 
+export type { CashFlowDashboardDTO } from "~/domain/cash-flow/cash-flow-commands";
 export type {
   AddEarningDTO,
   AddExpenseDTO,
   AddTransactionDTO,
   BankAccountStatusDTO,
+  CashFlowListsDTO,
   SheetConfigDTO,
   TransactionDTO,
 } from "~/domain/cash-flow/cash-flow-transaction";
@@ -32,12 +36,11 @@ export interface CashFlowSpreadsheetGateway {
   updateTransaction(
     sheetConfig: SheetConfigDTO,
     position: number,
-    expected: TransactionDTO,
-    transaction: TransactionDTO,
+    change: (current: TransactionDTO) => TransactionDTO,
   ): Promise<void>;
   deleteTransactions(
     sheetConfig: SheetConfigDTO,
-    positions: number[],
+    select: (transactions: TransactionDTO[]) => number[],
   ): Promise<void>;
   getSpreadsheetIdByUrl(url: string): string;
   getAllTransactions(sheetConfig: SheetConfigDTO): Promise<TransactionDTO[]>;
@@ -48,10 +51,11 @@ export interface CashFlowSpreadsheetGateway {
   getLastTransaction(
     sheetConfig: SheetConfigDTO,
   ): Promise<TransactionDTO | undefined>;
-  getExpenseCategories(sheetConfig: SheetConfigDTO): Promise<string[]>;
-  getEarningCategories(sheetConfig: SheetConfigDTO): Promise<string[]>;
-  getTransferCategory(sheetConfig: SheetConfigDTO): Promise<string>;
-  getBankAccount(sheetConfig: SheetConfigDTO): Promise<string[]>;
+  getDashboard(
+    sheetConfig: SheetConfigDTO,
+    date?: Date,
+  ): Promise<CashFlowDashboardDTO>;
+  getLists(sheetConfig: SheetConfigDTO): Promise<CashFlowListsDTO>;
   getBankAccountsStatus(
     sheetConfig: SheetConfigDTO,
     date?: Date,

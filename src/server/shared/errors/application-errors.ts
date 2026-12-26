@@ -114,6 +114,17 @@ export class PayloadTooLargeException extends AppError {
   }
 }
 
+export class TooManyRequestsException extends AppError {
+  constructor(message?: string, action?: string) {
+    super(
+      message ?? "Too many requests were made.",
+      action ?? "Wait a minute and try again.",
+      "TooManyRequestsException",
+      429,
+    );
+  }
+}
+
 export class InternalServerException extends AppError {
   constructor(cause?: Error, statusCode = 500) {
     super(

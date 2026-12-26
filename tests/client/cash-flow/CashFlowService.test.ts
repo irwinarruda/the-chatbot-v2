@@ -6,6 +6,7 @@ import {
   createCashFlowService,
 } from "~/client/modules/cash-flow/app/services/CashFlowService";
 import { container } from "~/client/shared/container";
+import { ApiError } from "~/client/shared/error/ApiError";
 import type { CashFlowDashboardResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
 import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
 import { createDeferred } from "~/tests/support/create-deferred";
@@ -165,7 +166,7 @@ describe("cashFlowSlice", () => {
       async deleteTransfer() {},
       async load() {
         loadCount += 1;
-        if (loadCount > 1) throw new Error("refresh failed");
+        if (loadCount > 1) throw new ApiError("Google is busy", 429);
         return createDashboard(0);
       },
       async create() {},
@@ -187,7 +188,7 @@ describe("cashFlowSlice", () => {
     });
 
     expect(created).toBe(true);
-    expect(store.getState().cashFlowError).toBe("loading");
+    expect(store.getState().cashFlowError).toBe("refreshing");
   });
 
   test("drops the deleted transaction and moves the rows below it up when the refresh after it fails", async () => {
@@ -233,7 +234,7 @@ describe("cashFlowSlice", () => {
       ["Lunch", 0],
       ["Coffee", 1],
     ]);
-    expect(store.getState().cashFlowError).toBe("loading");
+    expect(store.getState().cashFlowError).toBe("refreshing");
   });
   test("reset stops a pending mutation from refreshing or clearing new loading state", async () => {
     const mutation = createDeferred<void>();

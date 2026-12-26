@@ -26,3 +26,10 @@ export interface BankAccountStatusDTO {
   bankAccount: string;
   balance: number;
 }
+
+export interface CashFlowListsDTO {
+  expenseCategories: string[];
+  earningCategories: string[];
+  bankAccounts: string[];
+  transferCategory: string;
+}

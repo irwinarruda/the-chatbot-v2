@@ -7,6 +7,8 @@ import type {
   AddExpenseDTO,
   AddTransactionDTO,
   BankAccountStatusDTO,
+  CashFlowDashboardDTO,
+  CashFlowListsDTO,
   CashFlowSpreadsheetGateway,
   SheetConfigDTO,
   TransactionDTO,
@@ -121,8 +123,7 @@ export class TestCashFlowSpreadsheetGateway
   async updateTransaction(
     sheetConfig: SheetConfigDTO,
     position: number,
-    expected: TransactionDTO,
-    transaction: TransactionDTO,
+    change: (current: TransactionDTO) => TransactionDTO,
   ): Promise<void> {
     const transactions = await this.getAllTransactions(sheetConfig);
     const current = transactions[position];
@@ -132,22 +133,8 @@ export class TestCashFlowSpreadsheetGateway
         "Reload the cash flow and try again",
       );
     }
-    if (
-      current.date.getTime() !== expected.date.getTime() ||
-      current.value !== expected.value ||
-      current.category !== expected.category ||
-      current.description !== expected.description ||
-      current.bankAccount !== expected.bankAccount ||
-      current.transferId !== expected.transferId ||
-      current.paymentId !== expected.paymentId
-    ) {
-      throw new ValidationException(
-        "This transaction changed in the spreadsheet",
-        "Reload the cash flow and try again",
-      );
-    }
     Object.assign(current, {
-      ...transaction,
+      ...change(current),
       transferId: current.transferId,
       paymentId: current.paymentId,
     });
@@ -155,9 +142,10 @@ export class TestCashFlowSpreadsheetGateway
 
   async deleteTransactions(
     sheetConfig: SheetConfigDTO,
-    positions: number[],
+    select: (transactions: TransactionDTO[]) => number[],
   ): Promise<void> {
     const transactions = await this.getAllTransactions(sheetConfig);
+    const positions = select(transactions);
     if (positions.some((position) => !transactions[position])) {
       throw new ValidationException(
         "The transaction could not be found",
@@ -210,20 +198,21 @@ export class TestCashFlowSpreadsheetGateway
     return last;
   }
 
-  async getExpenseCategories(sheetConfig: SheetConfigDTO): Promise<string[]> {
-    TestCashFlowSpreadsheetGateway.validateAccessToken(
-      sheetConfig.sheetAccessToken,
-    );
-    if (sheetConfig.sheetId !== this.validSheetId) {
-      throw new ServiceException(
-        undefined,
-        "The provided sheet ID is not valid",
-      );
-    }
-    return ["Telefone, internet e TV", "Delivery"];
+  async getDashboard(
+    sheetConfig: SheetConfigDTO,
+    date = new Date(),
+  ): Promise<CashFlowDashboardDTO> {
+    const lists = await this.getLists(sheetConfig);
+    return {
+      transactions: await this.getAllTransactions(sheetConfig),
+      bankAccounts: lists.bankAccounts,
+      expenseCategories: lists.expenseCategories,
+      earningCategories: lists.earningCategories,
+      bankAccountStatuses: await this.getBankAccountsStatus(sheetConfig, date),
+    };
   }
 
-  async getEarningCategories(sheetConfig: SheetConfigDTO): Promise<string[]> {
+  async getLists(sheetConfig: SheetConfigDTO): Promise<CashFlowListsDTO> {
     TestCashFlowSpreadsheetGateway.validateAccessToken(
       sheetConfig.sheetAccessToken,
     );
@@ -233,33 +222,12 @@ export class TestCashFlowSpreadsheetGateway
         "The provided sheet ID is not valid",
       );
     }
-    return ["Salário", "Outras Receitas"];
-  }
-
-  async getTransferCategory(sheetConfig: SheetConfigDTO): Promise<string> {
-    TestCashFlowSpreadsheetGateway.validateAccessToken(
-      sheetConfig.sheetAccessToken,
-    );
-    if (sheetConfig.sheetId !== this.validSheetId) {
-      throw new ServiceException(
-        undefined,
-        "The provided sheet ID is not valid",
-      );
-    }
-    return "Transferência de contas";
-  }
-
-  async getBankAccount(sheetConfig: SheetConfigDTO): Promise<string[]> {
-    TestCashFlowSpreadsheetGateway.validateAccessToken(
-      sheetConfig.sheetAccessToken,
-    );
-    if (sheetConfig.sheetId !== this.validSheetId) {
-      throw new ServiceException(
-        undefined,
-        "The provided sheet ID is not valid",
-      );
-    }
-    return ["NuConta", "Caju"];
+    return {
+      expenseCategories: ["Telefone, internet e TV", "Delivery"],
+      earningCategories: ["Salário", "Outras Receitas"],
+      bankAccounts: ["NuConta", "Caju"],
+      transferCategory: "Transferência de contas",
+    };
   }
 
   async getBankAccountsStatus(

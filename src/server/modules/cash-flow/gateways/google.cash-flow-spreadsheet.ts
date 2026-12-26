@@ -11,16 +11,40 @@ import type {
   GoogleConfig,
   GoogleSheetsConfig,
 } from "~/server/shared/config/config";
-import { ServiceException } from "~/server/shared/errors/application-errors";
+import {
+  ServiceException,
+  TooManyRequestsException,
+} from "~/server/shared/errors/application-errors";
 import type {
   AddEarningDTO,
   AddExpenseDTO,
   AddTransactionDTO,
   BankAccountStatusDTO,
+  CashFlowDashboardDTO,
+  CashFlowListsDTO,
   CashFlowSpreadsheetGateway,
   SheetConfigDTO,
   TransactionDTO,
 } from "./cash-flow-spreadsheet";
+
+const journalRange = "Diário!B:G";
+const listRanges = [
+  "D9:D12",
+  "D15:D26",
+  "D29:D35",
+  "D38:D44",
+  "D47:D58",
+  "D61:D65",
+  "D68:D80",
+  "B9:B14",
+  "B17:B19",
+  "B22:B23",
+  "F9:F24",
+].map((range) => `'DADOS Gerais + Plano de Contas'!${range}`);
+const transferCategoryRow = 16;
+const flowYearRow = 3;
+const flowBalancesRow = 119;
+const flowLastRow = 135;
 
 export class GoogleCashFlowSpreadsheetGateway
   implements CashFlowSpreadsheetGateway
@@ -31,7 +55,7 @@ export class GoogleCashFlowSpreadsheetGateway
   ) {}
 
   async addTransaction(transaction: AddTransactionDTO): Promise<void> {
-    return this.withRetry(async () => {
+    return this.translateErrors(async () => {
       const sheetsService = this.getSheetsService(
         transaction.sheetId,
         transaction.sheetAccessToken,
@@ -80,10 +104,12 @@ export class GoogleCashFlowSpreadsheetGateway
 
   async deleteTransactions(
     sheetConfig: SheetConfigDTO,
-    positions: number[],
+    select: (transactions: TransactionDTO[]) => number[],
   ): Promise<void> {
-    return this.withRetry(async () => {
+    return this.translateErrors(async () => {
       const journal = await this.readJournal(sheetConfig);
+      const positions = select(journal.transactions);
+      if (positions.length === 0) return;
       if (positions.some((position) => !journal.transactions[position])) {
         throw new ValidationException(
           "The transaction could not be found",
@@ -143,10 +169,9 @@ export class GoogleCashFlowSpreadsheetGateway
   async updateTransaction(
     sheetConfig: SheetConfigDTO,
     position: number,
-    expected: TransactionDTO,
-    transaction: TransactionDTO,
+    change: (current: TransactionDTO) => TransactionDTO,
   ): Promise<void> {
-    return this.withRetry(async () => {
+    return this.translateErrors(async () => {
       const journal = await this.readJournal(sheetConfig);
       const current = journal.transactions[position];
       if (!current) {
@@ -155,15 +180,9 @@ export class GoogleCashFlowSpreadsheetGateway
           "Reload the cash flow and try again",
         );
       }
-      if (!this.isSameTransaction(current, expected)) {
-        throw new ValidationException(
-          "This transaction changed in the spreadsheet",
-          "Reload the cash flow and try again",
-        );
-      }
       await this.writeJournal(sheetConfig, journal.sheetId, journal.rowCount, [
         {
-          ...transaction,
+          ...change(current),
           transferId: current.transferId,
           paymentId: current.paymentId,
           note: current.note,
@@ -194,68 +213,72 @@ export class GoogleCashFlowSpreadsheetGateway
   async getAllTransactions(
     sheetConfig: SheetConfigDTO,
   ): Promise<TransactionDTO[]> {
-    const journal = await this.readJournal(sheetConfig);
-    return journal.transactions.map(
-      ({ rowIndex, note, ...transaction }) => transaction,
-    );
+    return this.translateErrors(async () => {
+      const journal = await this.readJournal(sheetConfig);
+      return this.toTransactions(journal);
+    });
   }
 
   async saveTransfer(
     dto: SaveSpreadsheetTransferDTO,
     replace: boolean,
   ): Promise<void> {
-    const journal = await this.readJournal(dto);
-    const existing = journal.transactions.filter(
-      (item) => item.transferId === dto.id,
-    );
-    if ((replace || existing.length > 0) && existing.length !== 2) {
-      throw new ValidationException("The linked transfer could not be found");
-    }
-    if (!replace && existing.length > 0) return;
-    const common = {
-      sheetId: dto.sheetId,
-      date: dto.date,
-      category: dto.category,
-      description: dto.description,
-      transferId: dto.id,
-    };
-    await this.writeJournal(dto, journal.sheetId, journal.rowCount, [
-      {
-        ...common,
-        value: -dto.value,
-        bankAccount: dto.from,
-        rowIndex: existing[0]?.rowIndex ?? journal.nextRow,
-      },
-      {
-        ...common,
-        value: dto.value,
-        bankAccount: dto.to,
-        rowIndex: existing[1]?.rowIndex ?? journal.nextRow + 1,
-      },
-    ]);
+    return this.translateErrors(async () => {
+      const journal = await this.readJournal(dto);
+      const existing = journal.transactions.filter(
+        (item) => item.transferId === dto.id,
+      );
+      if ((replace || existing.length > 0) && existing.length !== 2) {
+        throw new ValidationException("The linked transfer could not be found");
+      }
+      if (!replace && existing.length > 0) return;
+      const common = {
+        sheetId: dto.sheetId,
+        date: dto.date,
+        category: dto.category,
+        description: dto.description,
+        transferId: dto.id,
+      };
+      await this.writeJournal(dto, journal.sheetId, journal.rowCount, [
+        {
+          ...common,
+          value: -dto.value,
+          bankAccount: dto.from,
+          rowIndex: existing[0]?.rowIndex ?? journal.nextRow,
+        },
+        {
+          ...common,
+          value: dto.value,
+          bankAccount: dto.to,
+          rowIndex: existing[1]?.rowIndex ?? journal.nextRow + 1,
+        },
+      ]);
+    });
   }
 
   async addBillPayment(
     dto: AddExpenseDTO & { paymentId: string },
   ): Promise<TransactionDTO> {
-    const journal = await this.readJournal(dto);
-    const existing = journal.transactions.find(
-      (item) => item.paymentId === dto.paymentId,
-    );
-    if (existing) return existing;
-    const transaction = {
-      sheetId: dto.sheetId,
-      date: dto.date,
-      value: -Math.abs(dto.value),
-      category: dto.category,
-      description: dto.description,
-      bankAccount: dto.bankAccount,
-      paymentId: dto.paymentId,
-    };
-    await this.writeJournal(dto, journal.sheetId, journal.rowCount, [
-      { ...transaction, rowIndex: journal.nextRow },
-    ]);
-    return transaction;
+    return this.translateErrors(async () => {
+      const journal = await this.readJournal(dto);
+      const existing = journal.transactions.find(
+        (item) => item.paymentId === dto.paymentId,
+      );
+      if (existing) return existing;
+      const transaction = {
+        sheetId: dto.sheetId,
+        date: dto.date,
+        value: -Math.abs(dto.value),
+        category: dto.category,
+        description: dto.description,
+        bankAccount: dto.bankAccount,
+        paymentId: dto.paymentId,
+      };
+      await this.writeJournal(dto, journal.sheetId, journal.rowCount, [
+        { ...transaction, rowIndex: journal.nextRow },
+      ]);
+      return transaction;
+    });
   }
 
   private async readJournal(config: SheetConfigDTO) {
@@ -264,11 +287,17 @@ export class GoogleCashFlowSpreadsheetGateway
       config.sheetAccessToken,
     ).spreadsheets.get({
       spreadsheetId: config.sheetId,
-      ranges: ["Diário!B:G"],
+      ranges: [journalRange],
       fields:
         "sheets(properties(sheetId,gridProperties(rowCount)),data(startRow,rowData(values(formattedValue,note))))",
     });
-    const sheet = result.data.sheets?.[0];
+    return this.parseJournal(config, result.data.sheets?.[0]);
+  }
+
+  private parseJournal(
+    config: SheetConfigDTO,
+    sheet: sheets_v4.Schema$Sheet | undefined,
+  ) {
     const sheetId = sheet?.properties?.sheetId;
     if (sheetId === undefined || sheetId === null)
       throw new ValidationException("Journal sheet not found");
@@ -319,6 +348,14 @@ export class GoogleCashFlowSpreadsheetGateway
       }
     });
     return { sheetId, rowCount, transactions, nextRow };
+  }
+
+  private toTransactions(
+    journal: ReturnType<typeof this.parseJournal>,
+  ): TransactionDTO[] {
+    return journal.transactions.map(
+      ({ rowIndex, note, ...transaction }) => transaction,
+    );
   }
 
   private async writeJournal(
@@ -412,92 +449,10 @@ export class GoogleCashFlowSpreadsheetGateway
     return last;
   }
 
-  async getExpenseCategories(sheetConfig: SheetConfigDTO): Promise<string[]> {
-    return this.withRetry(async () => {
-      const sheetsService = this.getSheetsService(
-        sheetConfig.sheetId,
-        sheetConfig.sheetAccessToken,
-      );
-      const result = await sheetsService.spreadsheets.values.batchGet({
-        spreadsheetId: sheetConfig.sheetId,
-        ranges: [
-          "DADOS Gerais + Plano de Contas!D9:D12",
-          "DADOS Gerais + Plano de Contas!D15:D26",
-          "DADOS Gerais + Plano de Contas!D29:D35",
-          "DADOS Gerais + Plano de Contas!D38:D44",
-          "DADOS Gerais + Plano de Contas!D47:D58",
-          "DADOS Gerais + Plano de Contas!D61:D65",
-          "DADOS Gerais + Plano de Contas!D68:D80",
-        ],
-      });
-      this.throwWrongSpreadsheetException(result.data.valueRanges);
-      return (result.data.valueRanges ?? [])
-        .flatMap((range) => range.values ?? [])
-        .flat()
-        .map((item) => String(item ?? ""))
-        .filter((s) => s.length > 0);
-    });
-  }
-
-  async getEarningCategories(sheetConfig: SheetConfigDTO): Promise<string[]> {
-    return this.withRetry(async () => {
-      const sheetsService = this.getSheetsService(
-        sheetConfig.sheetId,
-        sheetConfig.sheetAccessToken,
-      );
-      const result = await sheetsService.spreadsheets.values.batchGet({
-        spreadsheetId: sheetConfig.sheetId,
-        ranges: [
-          "DADOS Gerais + Plano de Contas!B9:B14",
-          "DADOS Gerais + Plano de Contas!B17:B19",
-          "DADOS Gerais + Plano de Contas!B22:B23",
-        ],
-      });
-      this.throwWrongSpreadsheetException(result.data.valueRanges);
-      return (result.data.valueRanges ?? [])
-        .flatMap((range) => range.values ?? [])
-        .flat()
-        .map((item) => String(item ?? ""))
-        .filter((s) => s.length > 0);
-    });
-  }
-
-  async getTransferCategory(sheetConfig: SheetConfigDTO): Promise<string> {
-    return this.withRetry(async () => {
-      const sheetsService = this.getSheetsService(
-        sheetConfig.sheetId,
-        sheetConfig.sheetAccessToken,
-      );
-      const sheet = await sheetsService.spreadsheets.values.get({
-        spreadsheetId: sheetConfig.sheetId,
-        range: "DADOS Gerais + Plano de Contas!B17",
-      });
-      const category = String(sheet.data.values?.[0]?.[0] ?? "");
-      if (!category.trim()) {
-        throw new ValidationException(
-          "Transfer category is not configured in the spreadsheet",
-          "Set the transfer category in 'DADOS Gerais + Plano de Contas' cell B17.",
-        );
-      }
-      return category;
-    });
-  }
-
-  async getBankAccount(sheetConfig: SheetConfigDTO): Promise<string[]> {
-    return this.withRetry(async () => {
-      const sheetsService = this.getSheetsService(
-        sheetConfig.sheetId,
-        sheetConfig.sheetAccessToken,
-      );
-      const sheet = await sheetsService.spreadsheets.values.get({
-        spreadsheetId: sheetConfig.sheetId,
-        range: "DADOS Gerais + Plano de Contas!F9:F24",
-      });
-      this.throwWrongSpreadsheetException(sheet.data.values);
-      return (sheet.data.values ?? [])
-        .flat()
-        .map((item) => String(item ?? ""))
-        .filter((s) => s.length > 0);
+  async getLists(sheetConfig: SheetConfigDTO): Promise<CashFlowListsDTO> {
+    return this.translateErrors(async () => {
+      const sheets = await this.readSheets(sheetConfig, listRanges);
+      return this.parseLists(sheets);
     });
   }
 
@@ -505,133 +460,175 @@ export class GoogleCashFlowSpreadsheetGateway
     sheetConfig: SheetConfigDTO,
     date = new Date(),
   ): Promise<BankAccountStatusDTO[]> {
-    return this.withRetry(async () => {
-      const sheetsService = this.getSheetsService(
-        sheetConfig.sheetId,
-        sheetConfig.sheetAccessToken,
-      );
-      const spreadsheet = await sheetsService.spreadsheets.get({
-        spreadsheetId: sheetConfig.sheetId,
-        fields: "sheets.properties.title",
-        includeGridData: false,
-      });
-      this.throwWrongSpreadsheetException(spreadsheet.data.sheets);
-      const candidateTitles = (spreadsheet.data.sheets ?? [])
-        .map((sheet) => sheet.properties?.title ?? "")
-        .filter((title) => /^Fluxo de Caixa(?: \d{4})?$/.test(title));
-      if (candidateTitles.length === 0) {
-        throw new ValidationException(
-          "There is something wrong with your spreadsheet",
-          "The cash flow sheet could not be found",
-        );
-      }
-
-      const yearRanges = candidateTitles.map(
-        (title) => `${this.quoteSheetName(title)}!B4`,
-      );
-      const yearResult = await sheetsService.spreadsheets.values.batchGet({
-        spreadsheetId: sheetConfig.sheetId,
-        ranges: yearRanges,
-        valueRenderOption: "UNFORMATTED_VALUE",
-      });
-      this.throwWrongSpreadsheetException(yearResult.data.valueRanges);
-      const { year: expectedYear, monthIndex } = getCashFlowMonth(date);
-      const sheetTitle = (yearResult.data.valueRanges ?? [])
-        .map((range, index) => ({
-          title: candidateTitles[index],
-          year: this.parseCellNumber(range.values?.[0]?.[0]),
-        }))
-        .find((item) => item.year === expectedYear)?.title;
-
-      if (!sheetTitle) {
-        throw new ValidationException(
-          "There is something wrong with your spreadsheet",
-          `The cash flow sheet for ${expectedYear} could not be found`,
-        );
-      }
-
-      const monthColumns = [
-        "C",
-        "E",
-        "G",
-        "I",
-        "K",
-        "M",
-        "O",
-        "Q",
-        "S",
-        "U",
-        "W",
-        "Y",
-      ];
-      const balanceColumn = monthColumns[monthIndex];
-      if (!balanceColumn) {
-        throw new ValidationException("Invalid date");
-      }
-
-      const quotedTitle = this.quoteSheetName(sheetTitle);
-      const statusResult = await sheetsService.spreadsheets.values.batchGet({
-        spreadsheetId: sheetConfig.sheetId,
-        ranges: [
-          `${quotedTitle}!B120:B135`,
-          `${quotedTitle}!${balanceColumn}120:${balanceColumn}135`,
-        ],
-        valueRenderOption: "UNFORMATTED_VALUE",
-      });
-      this.throwWrongSpreadsheetException(statusResult.data.valueRanges);
-      const accountRows = statusResult.data.valueRanges?.[0]?.values ?? [];
-      const balanceRows = statusResult.data.valueRanges?.[1]?.values ?? [];
-      return accountRows
-        .map((row, index) => ({
-          bankAccount: String(row[0] ?? "").trim(),
-          balance: this.parseCellNumber(balanceRows[index]?.[0]),
-        }))
-        .filter(
-          (item) =>
-            item.bankAccount.length > 0 &&
-            Number.isFinite(item.balance) &&
-            item.balance !== 0,
-        );
+    return this.translateErrors(async () => {
+      const flowRanges = await this.getFlowRanges(sheetConfig, date);
+      const sheets = await this.readSheets(sheetConfig, flowRanges);
+      return this.parseBalances(sheets, date);
     });
   }
 
-  private isSameTransaction(
-    current: TransactionDTO,
-    expected: TransactionDTO,
-  ): boolean {
-    return (
-      formatCashFlowDate(current.date) === formatCashFlowDate(expected.date) &&
-      current.value === expected.value &&
-      current.category === expected.category &&
-      current.description === expected.description &&
-      current.bankAccount === expected.bankAccount &&
-      current.transferId === expected.transferId &&
-      current.paymentId === expected.paymentId
+  async getDashboard(
+    sheetConfig: SheetConfigDTO,
+    date = new Date(),
+  ): Promise<CashFlowDashboardDTO> {
+    return this.translateErrors(async () => {
+      const flowRanges = await this.getFlowRanges(sheetConfig, date);
+      const sheets = await this.readSheets(sheetConfig, [
+        journalRange,
+        ...listRanges,
+        ...flowRanges,
+      ]);
+      const journal = this.parseJournal(
+        sheetConfig,
+        this.findSheet(sheets, "Diário"),
+      );
+      const lists = this.parseLists(sheets);
+      return {
+        transactions: this.toTransactions(journal),
+        bankAccounts: lists.bankAccounts,
+        expenseCategories: lists.expenseCategories,
+        earningCategories: lists.earningCategories,
+        bankAccountStatuses: this.parseBalances(sheets, date),
+      };
+    });
+  }
+
+  private async readSheets(
+    config: SheetConfigDTO,
+    ranges: string[],
+  ): Promise<sheets_v4.Schema$Sheet[]> {
+    const result = await this.getSheetsService(
+      config.sheetId,
+      config.sheetAccessToken,
+    ).spreadsheets.get({
+      spreadsheetId: config.sheetId,
+      ranges,
+      fields:
+        "sheets(properties(sheetId,title,gridProperties(rowCount)),data(startRow,startColumn,rowData(values(formattedValue,effectiveValue(numberValue),note))))",
+      prettyPrint: false,
+    });
+    this.throwWrongSpreadsheetException(result.data.sheets);
+    return result.data.sheets ?? [];
+  }
+
+  private async getFlowRanges(
+    config: SheetConfigDTO,
+    date: Date,
+  ): Promise<string[]> {
+    const { monthIndex } = getCashFlowMonth(date);
+    const balanceColumn = "CEGIKMOQSUWY"[monthIndex];
+    if (!balanceColumn) throw new ValidationException("Invalid date");
+    const columnCount = balanceColumn.charCodeAt(0) - 64;
+    const spreadsheet = await this.getSheetsService(
+      config.sheetId,
+      config.sheetAccessToken,
+    ).spreadsheets.get({
+      spreadsheetId: config.sheetId,
+      fields: "sheets.properties(title,gridProperties(rowCount,columnCount))",
+    });
+    const ranges = (spreadsheet.data.sheets ?? []).flatMap(({ properties }) => {
+      const title = properties?.title ?? "";
+      const grid = properties?.gridProperties;
+      if (
+        !this.isFlowTitle(title) ||
+        (grid?.rowCount ?? 0) < flowLastRow ||
+        (grid?.columnCount ?? 0) < columnCount
+      )
+        return [];
+      const quotedTitle = this.quoteSheetName(title);
+      return [
+        `${quotedTitle}!B${flowYearRow + 1}`,
+        `${quotedTitle}!B${flowBalancesRow + 1}:${balanceColumn}${flowLastRow}`,
+      ];
+    });
+    if (ranges.length === 0) {
+      throw new ValidationException(
+        "There is something wrong with your spreadsheet",
+        "The cash flow sheet could not be found",
+      );
+    }
+    return ranges;
+  }
+
+  private parseLists(sheets: sheets_v4.Schema$Sheet[]): CashFlowListsDTO {
+    const sheet = this.findSheet(sheets, "DADOS Gerais + Plano de Contas");
+    this.throwWrongSpreadsheetException(sheet);
+    const blocks = sheet?.data ?? [];
+    const getColumn = (startColumn: number) =>
+      blocks
+        .filter((block) => block.startColumn === startColumn)
+        .flatMap((block) => block.rowData ?? [])
+        .map((row) => row.values?.[0]?.formattedValue ?? "")
+        .filter((item) => item.length > 0);
+    const transferBlock = blocks.find(
+      (block) =>
+        block.startColumn === 1 && block.startRow === transferCategoryRow,
+    );
+    return {
+      earningCategories: getColumn(1),
+      expenseCategories: getColumn(3),
+      bankAccounts: getColumn(5),
+      transferCategory:
+        transferBlock?.rowData?.[0]?.values?.[0]?.formattedValue ?? "",
+    };
+  }
+
+  private parseBalances(
+    sheets: sheets_v4.Schema$Sheet[],
+    date: Date,
+  ): BankAccountStatusDTO[] {
+    const { year, monthIndex } = getCashFlowMonth(date);
+    const getRows = (sheet: sheets_v4.Schema$Sheet, startRow: number) =>
+      sheet.data?.find((block) => block.startRow === startRow)?.rowData ?? [];
+    const flowSheet = sheets.find(
+      (sheet) =>
+        this.isFlowTitle(sheet.properties?.title ?? "") &&
+        this.parseCell(getRows(sheet, flowYearRow)[0]?.values?.[0]) === year,
+    );
+    if (!flowSheet) {
+      throw new ValidationException(
+        "There is something wrong with your spreadsheet",
+        `The cash flow sheet for ${year} could not be found`,
+      );
+    }
+    return getRows(flowSheet, flowBalancesRow)
+      .map((row) => ({
+        bankAccount: (row.values?.[0]?.formattedValue ?? "").trim(),
+        balance: this.parseCell(row.values?.[1 + monthIndex * 2]),
+      }))
+      .filter(
+        (item) =>
+          item.bankAccount.length > 0 &&
+          Number.isFinite(item.balance) &&
+          item.balance !== 0,
+      );
+  }
+
+  private isFlowTitle(title: string): boolean {
+    return /^Fluxo de Caixa(?: \d{4})?$/.test(title);
+  }
+
+  private findSheet(sheets: sheets_v4.Schema$Sheet[], title: string) {
+    return sheets.find(
+      (sheet) => sheet.properties?.title?.toLowerCase() === title.toLowerCase(),
     );
   }
 
-  private async withRetry<T>(operation: () => Promise<T>): Promise<T> {
+  private async translateErrors<T>(operation: () => Promise<T>): Promise<T> {
     try {
       return await operation();
     } catch (ex) {
-      if (this.isRateLimitError(ex)) {
-        await new Promise((resolve) => setTimeout(resolve, 60_000));
-        return operation();
-      }
       throw this.handleError(ex);
     }
   }
 
   private isRateLimitError(ex: unknown): boolean {
-    const cause =
-      ex instanceof ServiceException
-        ? (ex.cause as Error | undefined)
-        : ex instanceof Error
-          ? ex
-          : null;
-    if (!cause) return false;
-    const message = cause.message ?? "";
+    const error = ex as
+      | { status?: unknown; code?: unknown; message?: unknown }
+      | undefined;
+    const message = String(error?.message ?? "");
     return (
+      [error?.status, error?.code].some((value) => Number(value) === 429) ||
       message.includes("Quota exceeded") ||
       message.includes("rateLimitExceeded") ||
       message.includes("RESOURCE_EXHAUSTED")
@@ -672,6 +669,11 @@ export class GoogleCashFlowSpreadsheetGateway
   private handleError(ex: unknown): Error {
     if (ex instanceof ValidationException || ex instanceof ServiceException)
       return ex;
+    if (this.isRateLimitError(ex)) {
+      return new TooManyRequestsException(
+        "Google is busy right now, try again in a minute",
+      );
+    }
     if (this.isMissingAccessError(ex)) {
       return new ValidationException(
         "The Chatbot does not have access to your spreadsheet",
@@ -708,9 +710,11 @@ export class GoogleCashFlowSpreadsheetGateway
     return parseFloat(value);
   }
 
-  private parseCellNumber(value: unknown): number {
-    if (typeof value === "number") return value;
-    return this.parseDouble(String(value ?? ""));
+  private parseCell(cell?: sheets_v4.Schema$CellData): number {
+    return (
+      cell?.effectiveValue?.numberValue ??
+      this.parseDouble(cell?.formattedValue ?? "")
+    );
   }
 
   private quoteSheetName(sheetName: string): string {

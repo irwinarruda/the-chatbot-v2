@@ -259,7 +259,7 @@ describe("Deleting any transaction", () => {
         sheetId: orquestrator.googleSheetsConfig.testSheetId,
         sheetAccessToken: "ya29.a0ARrdaM9test_access_token_123456789",
       },
-      [1],
+      () => [1],
     );
     const [debit] = await getShownTransactions();
 
@@ -370,6 +370,25 @@ describe("Editing any transaction", () => {
         (item) => item.value,
       ),
     ).toEqual([-15, -11]);
+  });
+
+  test("keeps one of two edits of the same row sent at the same time", async () => {
+    await setupUser();
+    await addExpenses(["Lunch", "Dinner"]);
+    const [lunch] = await getShownTransactions();
+
+    const results = await Promise.allSettled([
+      editShown(lunch, { value: 15 }),
+      editShown(lunch, { value: 20 }),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    const [edited, dinner] = await cashFlow.getAllTransactions(phoneNumber);
+    expect([-15, -20]).toContain(edited.value);
+    expect(dinner).toMatchObject({ description: "Dinner", value: -11 });
   });
 
   test("rejects an empty field or a non-positive amount", async () => {

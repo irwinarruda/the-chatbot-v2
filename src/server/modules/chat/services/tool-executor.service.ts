@@ -21,6 +21,11 @@ import {
 
 export type InCallOrder = <T>(write: () => Promise<T>) => Promise<T>;
 
+export type OncePerRound = <T>(
+  key: string,
+  load: () => Promise<T>,
+) => Promise<T>;
+
 export interface AiToolContext {
   idUser?: string;
   idSourceMessage?: string;
@@ -28,6 +33,7 @@ export interface AiToolContext {
   publicOrigin?: string;
   model?: AiModelSelectionDTO;
   inCallOrder?: InCallOrder;
+  oncePerRound?: OncePerRound;
 }
 
 export interface ExternalToolDefinitionDTO extends AiToolDefinitionDTO {
@@ -158,6 +164,7 @@ export class ToolExecutor {
   ): Promise<ToolResultContent[]> {
     const writeTurns = calls.map(() => createSignal());
     const results: ToolResultContent[] = [];
+    const oncePerRound = createOncePerRound();
     let nextIndex = 0;
     const executeNext = async () => {
       while (nextIndex < calls.length) {
@@ -178,6 +185,7 @@ export class ToolExecutor {
           results[index] = await this.execute(calls[index], {
             ...context,
             inCallOrder,
+            oncePerRound,
           });
         } finally {
           releaseWrite();
@@ -289,6 +297,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function toRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
+}
+
+function createOncePerRound(): OncePerRound {
+  const loads = new Map<string, Promise<unknown>>();
+  return <T>(key: string, load: () => Promise<T>) => {
+    const value = (loads.get(key) ?? load()) as Promise<T>;
+    loads.set(key, value);
+    return value;
+  };
 }
 
 function createSignal() {
