@@ -81,7 +81,7 @@ export class GoogleAuthGateway implements AuthGateway {
     }
     return {
       accessToken: credentials.access_token,
-      refreshToken: credentials.refresh_token ?? refreshToken,
+      refreshToken,
       expiresInSeconds: credentials.expiry_date
         ? Math.floor((credentials.expiry_date - Date.now()) / 1000)
         : 3600,
