@@ -8,11 +8,13 @@ const maximumTriggerTokens = 96_000;
 const triggerRatio = 0.45;
 const maximumTargetTokens = 64_000;
 const targetRatio = 0.3;
+const pastToolResultRatio = 1 / 16;
 
 export interface AiContextCompactionPolicy {
   hardInputTokens: number;
   triggerTokens: number;
   targetTokens: number;
+  pastToolResultTokens: number;
   protectedRecentTurns: number;
 }
 
@@ -32,16 +34,18 @@ export function createAiContextCompactionPolicy(
       "Choose a model with a larger context window.",
     );
   }
+  const targetTokens = Math.min(
+    maximumTargetTokens,
+    Math.floor(hardInputTokens * targetRatio),
+  );
   return {
     hardInputTokens,
     triggerTokens: Math.min(
       maximumTriggerTokens,
       Math.floor(hardInputTokens * triggerRatio),
     ),
-    targetTokens: Math.min(
-      maximumTargetTokens,
-      Math.floor(hardInputTokens * targetRatio),
-    ),
+    targetTokens,
+    pastToolResultTokens: Math.floor(targetTokens * pastToolResultRatio),
     protectedRecentTurns: 6,
   };
 }
