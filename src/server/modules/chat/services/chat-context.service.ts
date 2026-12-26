@@ -26,6 +26,11 @@ import {
 const fillableInputRatio = 0.75;
 const charactersPerToken = 3;
 
+interface CurrentTurn {
+  id: string;
+  maximumCharacters: number;
+}
+
 export class ChatContextService {
   constructor(
     private chats: ChatRepository,
@@ -57,29 +62,44 @@ export class ChatContextService {
         tools,
         chat.summary,
       );
+    const currentTurn = {
+      id: reasoningTurnId,
+      maximumCharacters: getLongestToolResult(chat, reasoningTurnId),
+    };
     let messages = this.toAiContextMessages(
       chat,
       chat.getModelMessages(reasoningTurnId),
       policy,
     );
     let requestTokens = estimate(messages);
-    while (requestTokens > policy.triggerTokens) {
+    while (true) {
       const compactableTurns = selectCompactableTurns(
         chat.getUncompactedTurns(),
         policy.protectedRecentTurns,
       );
       if (compactableTurns.length === 0) break;
+      const shouldMakeRoom = this.canCompactionFitCurrentTurn(
+        chat,
+        compactableTurns,
+        currentTurn,
+        policy,
+        estimate,
+      );
+      if (!shouldMakeRoom && requestTokens <= policy.triggerTokens) break;
       try {
-        const requiredTurns = this.selectTurnsForCompaction(
-          chat,
-          compactableTurns,
-          reasoningTurnId,
-          idUser,
-          model,
-          channelAddress,
-          tools,
-          policy,
-        );
+        let requiredTurns = compactableTurns;
+        if (!shouldMakeRoom) {
+          requiredTurns = this.selectTurnsForCompaction(
+            chat,
+            compactableTurns,
+            reasoningTurnId,
+            idUser,
+            model,
+            channelAddress,
+            tools,
+            policy,
+          );
+        }
         const turns = this.limitSummaryBatch(
           chat,
           requiredTurns,
@@ -94,7 +114,8 @@ export class ChatContextService {
         this.logger.emit({
           name: "chat.compaction.failed",
           severity: LogSeverity.Warn,
-          message: "Chat compaction failed and the full history was sent",
+          message:
+            "Chat compaction failed and the history was sent without a new summary",
           attributes: toExceptionAttributes(error),
         });
         break;
@@ -115,7 +136,7 @@ export class ChatContextService {
     return this.expandCurrentToolResults(
       chat,
       messages,
-      reasoningTurnId,
+      currentTurn,
       policy,
       estimate,
     );
@@ -152,28 +173,48 @@ export class ChatContextService {
     return isCompacted;
   }
 
+  private canCompactionFitCurrentTurn(
+    chat: Chat,
+    compactableTurns: Message[][],
+    currentTurn: CurrentTurn,
+    policy: AiContextCompactionPolicy,
+    estimate: (messages: AiChatContextMessageDTO[]) => number,
+  ): boolean {
+    if (
+      currentTurn.maximumCharacters <=
+      policy.pastToolResultTokens * charactersPerToken
+    ) {
+      return false;
+    }
+    const canFit = (messages: Message[]) =>
+      estimate(this.toAiContextMessages(chat, messages, policy, currentTurn)) <=
+      policy.hardInputTokens * fillableInputRatio;
+    const modelMessages = chat.getModelMessages(currentTurn.id);
+    if (canFit(modelMessages)) return false;
+    const compactableIds = new Set(
+      compactableTurns.flat().map((message) => message.id),
+    );
+    return canFit(
+      modelMessages.filter((message) => !compactableIds.has(message.id)),
+    );
+  }
+
   private expandCurrentToolResults(
     chat: Chat,
     limitedMessages: AiChatContextMessageDTO[],
-    currentTurnId: string,
+    currentTurn: CurrentTurn,
     policy: AiContextCompactionPolicy,
     estimate: (messages: AiChatContextMessageDTO[]) => number,
   ): AiChatContextMessageDTO[] {
-    const modelMessages = chat.getModelMessages(currentTurnId);
-    const longestResult = Math.max(
-      0,
-      ...modelMessages
-        .filter((message) => message.turnId === currentTurnId)
-        .map((message) => serializeToolData(message.content)?.length ?? 0),
-    );
+    const modelMessages = chat.getModelMessages(currentTurn.id);
     const step = policy.pastToolResultTokens * charactersPerToken;
     let expanded = limitedMessages;
     let fitting = step;
-    let candidate = longestResult;
-    let exceeding = longestResult;
+    let candidate = currentTurn.maximumCharacters;
+    let exceeding = currentTurn.maximumCharacters;
     while (candidate > fitting) {
       const messages = this.toAiContextMessages(chat, modelMessages, policy, {
-        id: currentTurnId,
+        id: currentTurn.id,
         maximumCharacters: candidate,
       });
       if (estimate(messages) <= policy.hardInputTokens * fillableInputRatio) {
@@ -345,7 +386,7 @@ export class ChatContextService {
     chat: Chat,
     messages: Message[],
     policy: AiContextCompactionPolicy,
-    currentTurn?: { id: string; maximumCharacters: number },
+    currentTurn?: CurrentTurn,
   ): AiChatContextMessageDTO[] {
     const pastCharacters = policy.pastToolResultTokens * charactersPerToken;
     const generationsById = new Map(
@@ -383,6 +424,16 @@ export class ChatContextService {
       return contextMessage;
     });
   }
+}
+
+function getLongestToolResult(chat: Chat, turnId: string): number {
+  return Math.max(
+    0,
+    ...chat
+      .getModelMessages(turnId)
+      .filter((message) => message.turnId === turnId)
+      .map((message) => serializeToolData(message.content)?.length ?? 0),
+  );
 }
 
 function serializeToolData(content: MessageContent): string | undefined {

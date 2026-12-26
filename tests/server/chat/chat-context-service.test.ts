@@ -161,6 +161,53 @@ describe("ChatContextService tool results", () => {
     );
   });
 
+  describe("when the whole result does not fit beside the older turns", () => {
+    function createLongConversation(): ChatConversation {
+      const conversation = new ChatConversation();
+      conversation.aiGateway.contextWindowTokens = 400_000;
+      for (let turn = 0; turn < 8; turn++) {
+        conversation.answer(
+          conversation.ask(
+            createTransactions(1_000),
+            createTransactions(1_000),
+          ),
+        );
+      }
+      return conversation;
+    }
+
+    test("the older turns are summarized so the turn that asked sees it whole", async () => {
+      const conversation = createLongConversation();
+      const large = createTransactions(6_200);
+      const messages = await conversation.build(conversation.ask(large));
+
+      expect(getToolData(messages).at(-1)).toEqual(large);
+      expect(conversation.aiGateway.summaryCalls).toBe(1);
+      expect(conversation.chat.getUncompactedTurns()).toHaveLength(7);
+    });
+
+    test("nothing is summarized when it would have to be cut anyway", async () => {
+      const conversation = createLongConversation();
+      const messages = await conversation.build(
+        conversation.ask(createTransactions(9_000)),
+      );
+
+      expect(getToolData(messages).at(-1)).toHaveProperty("incomplete");
+      expect(conversation.aiGateway.summaryCalls).toBe(0);
+    });
+
+    test("it is cut when the summary fails", async () => {
+      const conversation = createLongConversation();
+      conversation.aiGateway.summaryError = new Error("Summary failed");
+      const messages = await conversation.build(
+        conversation.ask(createTransactions(6_200)),
+      );
+
+      expect(getToolData(messages).at(-1)).toHaveProperty("incomplete");
+      expect(conversation.chat.summary).toBeUndefined();
+    });
+  });
+
   test("a turn with a result larger than the model can still be summarized", async () => {
     const conversation = new ChatConversation();
     conversation.aiGateway.contextWindowTokens = 200_000;
