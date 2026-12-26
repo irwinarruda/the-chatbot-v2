@@ -11,6 +11,7 @@ import type {
   CreateKanbanTagRequestDTO,
   KanbanBoardResponseDTO,
   KanbanCardItemResponseDTO,
+  KanbanCardPositionResponseDTO,
   KanbanCardResponseDTO,
   KanbanColumnResponseDTO,
   KanbanTagResponseDTO,
@@ -140,7 +141,7 @@ export class TestKanbanRepository implements KanbanRepository {
     mockDb.kanban.cards.push(card);
     return {
       card: { ...card, tagIds: [...card.tagIds] },
-      cards: cloneCards(mockDb.kanban.cards),
+      positions: toPositions(mockDb.kanban.cards),
     };
   }
 
@@ -173,14 +174,14 @@ export class TestKanbanRepository implements KanbanRepository {
     updated.updatedAt = DemoNow;
     return {
       card: { ...updated, tagIds: [...updated.tagIds] },
-      cards: cloneCards(mockDb.kanban.cards),
+      positions: toPositions(mockDb.kanban.cards),
     };
   }
 
   async moveCard(
     cardId: string,
     dto: MoveKanbanCardRequestDTO,
-  ): Promise<KanbanCardResponseDTO[]> {
+  ): Promise<KanbanCardPositionResponseDTO[]> {
     const exists = mockDb.kanban.cards.some((item) => item.id === cardId);
     if (!exists) throw new NotFoundError("Kanban card not found");
     mockDb.kanban.cards = applyKanbanCardMove(
@@ -189,10 +190,10 @@ export class TestKanbanRepository implements KanbanRepository {
       dto.columnId,
       dto.position,
     );
-    return cloneCards(mockDb.kanban.cards);
+    return toPositions(mockDb.kanban.cards);
   }
 
-  async deleteCard(cardId: string): Promise<KanbanCardResponseDTO[]> {
+  async deleteCard(cardId: string): Promise<KanbanCardPositionResponseDTO[]> {
     const card = mockDb.kanban.cards.find((item) => item.id === cardId);
     if (!card) throw new NotFoundError("Kanban card not found");
     const columnId = card.columnId;
@@ -207,8 +208,18 @@ export class TestKanbanRepository implements KanbanRepository {
       const position = columnOrder.get(item.id);
       return position === undefined ? item : { ...item, position };
     });
-    return cloneCards(mockDb.kanban.cards);
+    return toPositions(mockDb.kanban.cards);
   }
+}
+
+function toPositions(
+  cards: KanbanCardResponseDTO[],
+): KanbanCardPositionResponseDTO[] {
+  return cards.map(({ id, columnId, position }) => ({
+    id,
+    columnId,
+    position,
+  }));
 }
 
 function cloneCards(cards: KanbanCardResponseDTO[]): KanbanCardResponseDTO[] {

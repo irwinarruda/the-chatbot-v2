@@ -87,18 +87,29 @@ export const KanbanTagItemResponseDTO = z.object({
 });
 export type KanbanTagItemResponseDTO = z.infer<typeof KanbanTagItemResponseDTO>;
 
+export const KanbanCardPositionResponseDTO = KanbanCardResponseDTO.pick({
+  id: true,
+  columnId: true,
+  position: true,
+});
+export type KanbanCardPositionResponseDTO = z.infer<
+  typeof KanbanCardPositionResponseDTO
+>;
+
 export const KanbanCardItemResponseDTO = z.object({
   card: KanbanCardResponseDTO,
-  cards: z.array(KanbanCardResponseDTO),
+  positions: z.array(KanbanCardPositionResponseDTO),
 });
 export type KanbanCardItemResponseDTO = z.infer<
   typeof KanbanCardItemResponseDTO
 >;
 
-export const KanbanCardsResponseDTO = z.object({
-  cards: z.array(KanbanCardResponseDTO),
+export const KanbanCardPositionsResponseDTO = z.object({
+  positions: z.array(KanbanCardPositionResponseDTO),
 });
-export type KanbanCardsResponseDTO = z.infer<typeof KanbanCardsResponseDTO>;
+export type KanbanCardPositionsResponseDTO = z.infer<
+  typeof KanbanCardPositionsResponseDTO
+>;
 
 export const CreateKanbanColumnRequestDTO = z.object({
   name: z.string().trim().min(1).max(MAX_KANBAN_COLUMN_NAME_LENGTH),

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
   KanbanCardItemResponseDTO,
-  KanbanCardsResponseDTO,
+  KanbanCardPositionsResponseDTO,
   UpdateKanbanCardRequestDTO,
 } from "~/contracts/http/kanban/kanban";
 import {
@@ -38,22 +38,18 @@ export const Route = createFileRoute("/api/v1/web/kanban/cards/$cardId")({
         return Http.json(
           KanbanCardItemResponseDTO.parse({
             card: toKanbanCardResponse(result.card),
-            cards: result.cards.map(toKanbanCardResponse),
+            positions: result.positions,
           }),
         );
       },
       async DELETE({ context, params }) {
         const kanbanService = getServer().services.kanban;
         const cardId = z.string().uuid().parse(params.cardId);
-        const cards = await kanbanService.deleteCard(
+        const positions = await kanbanService.deleteCard(
           context.webAuth.userId,
           cardId,
         );
-        return Http.json(
-          KanbanCardsResponseDTO.parse({
-            cards: cards.map(toKanbanCardResponse),
-          }),
-        );
+        return Http.json(KanbanCardPositionsResponseDTO.parse({ positions }));
       },
     },
   },

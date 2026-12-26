@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { KanbanBoard } from "~/domain/kanban/kanban-board";
 import type { KanbanCard } from "~/domain/kanban/kanban-card";
 import type { KanbanColumn } from "~/domain/kanban/kanban-column";
@@ -155,10 +155,11 @@ class FakeKanbanRepository {
       .sort((a, b) => a.position - b.position);
   }
 
-  async listColumnCards(idBoard: string, idColumn: string) {
+  async listColumnCardIds(idBoard: string, idColumn: string) {
     return this.cards
       .filter((card) => card.idBoard === idBoard && card.idColumn === idColumn)
-      .sort((a, b) => a.position - b.position);
+      .sort((a, b) => a.position - b.position)
+      .map((card) => card.id);
   }
 
   async getCard(idBoard: string, idCard: string) {
@@ -324,7 +325,7 @@ describe("KanbanService", () => {
       title: "First",
       dueDate: new Date("2026-12-01T12:00:00.000Z"),
     });
-    const second = await service.createCard({
+    await service.createCard({
       idUser: userId,
       columnId: columns[0].id,
       title: "Top card",
@@ -332,7 +333,7 @@ describe("KanbanService", () => {
     });
 
     expect(
-      second.cards
+      (await service.getBoard(userId)).cards
         .filter((card) => card.idColumn === columns[0].id)
         .map((card) => [card.title, card.position]),
     ).toEqual([
@@ -376,12 +377,13 @@ describe("KanbanService", () => {
       title: "C",
     });
 
-    const moved = await service.moveCard({
+    await service.moveCard({
       idUser: userId,
       id: a.card.id,
       columnId: columns[1].id,
       position: 0,
     });
+    const { cards: moved } = await service.getBoard(userId);
 
     expect(
       moved
@@ -396,6 +398,63 @@ describe("KanbanService", () => {
       ["A", 0],
       ["C", 1],
     ]);
+  });
+
+  test("answers a card write with that card and the positions it changed", async () => {
+    const { repository, service } = createService();
+    const { columns } = await service.getBoard(userId);
+    const [todo, doing] = columns;
+    const readBoard = vi.spyOn(repository, "listCards");
+    const { card: a, positions: none } = await service.createCard({
+      idUser: userId,
+      columnId: todo.id,
+      title: "A",
+    });
+    const { card: b, positions: shifted } = await service.createCard({
+      idUser: userId,
+      columnId: todo.id,
+      title: "B",
+      placement: KanbanCardPlacement.Top,
+    });
+    expect(none).toEqual([]);
+    expect(shifted).toEqual([
+      { id: b.id, columnId: todo.id, position: 0 },
+      { id: a.id, columnId: todo.id, position: 1 },
+    ]);
+
+    const edited = await service.updateCard({
+      idUser: userId,
+      id: a.id,
+      description: "Edited",
+    });
+    expect(edited.card.description).toBe("Edited");
+    expect(edited.positions).toEqual([]);
+
+    const recolumned = await service.updateCard({
+      idUser: userId,
+      id: b.id,
+      columnId: doing.id,
+    });
+    expect(recolumned.card).toMatchObject({ idColumn: doing.id, position: 0 });
+    expect(recolumned.positions).toEqual([
+      { id: a.id, columnId: todo.id, position: 0 },
+    ]);
+
+    expect(
+      await service.moveCard({
+        idUser: userId,
+        id: a.id,
+        columnId: doing.id,
+        position: 0,
+      }),
+    ).toEqual([
+      { id: a.id, columnId: doing.id, position: 0 },
+      { id: b.id, columnId: doing.id, position: 1 },
+    ]);
+    expect(await service.deleteCard(userId, a.id)).toEqual([
+      { id: b.id, columnId: doing.id, position: 0 },
+    ]);
+    expect(readBoard).not.toHaveBeenCalled();
   });
 
   test("rejects missing column or card references", async () => {

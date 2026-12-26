@@ -3,6 +3,8 @@ import {
   CreateKanbanCardRequestDTO,
   CreateKanbanColumnRequestDTO,
   CreateKanbanTagRequestDTO,
+  KanbanCardItemResponseDTO,
+  KanbanCardPositionsResponseDTO,
   MoveKanbanCardRequestDTO,
   ReorderKanbanColumnsRequestDTO,
   UpdateKanbanCardRequestDTO,
@@ -86,6 +88,39 @@ describe("Kanban HTTP contracts", () => {
     expect(() =>
       MoveKanbanCardRequestDTO.parse({ columnId, position: -1 }),
     ).toThrow();
+  });
+
+  test("keeps only the identity and place of a moved card", () => {
+    const id = "44444444-4444-4444-8444-444444444444";
+    expect(
+      KanbanCardPositionsResponseDTO.parse({
+        positions: [{ id, columnId, position: 1, title: "Not sent" }],
+      }),
+    ).toEqual({ positions: [{ id, columnId, position: 1 }] });
+    expect(() =>
+      KanbanCardPositionsResponseDTO.parse({
+        positions: [{ id, position: 1 }],
+      }),
+    ).toThrow();
+  });
+
+  test("answers a saved card with the card and the positions it changed", () => {
+    const card = {
+      id: "44444444-4444-4444-8444-444444444444",
+      columnId,
+      title: "Ship board",
+      description: "**Details**",
+      position: 0,
+      tagIds: [tagId],
+      createdAt: "2026-11-01T12:00:00.000Z",
+      updatedAt: "2026-11-01T12:00:00.000Z",
+    };
+    const positions = [{ id: card.id, columnId, position: 0 }];
+    expect(KanbanCardItemResponseDTO.parse({ card, positions })).toEqual({
+      card,
+      positions,
+    });
+    expect(() => KanbanCardItemResponseDTO.parse({ card })).toThrow();
   });
 
   test("round-trips domain entities through the board mapper", () => {
