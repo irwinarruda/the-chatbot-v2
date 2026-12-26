@@ -118,12 +118,27 @@ describe("noteSlice", () => {
     service.getNote.mockReturnValueOnce(detail.promise);
     container.register("NoteRepository", service);
     const store = create<NoteService>()(createNoteService);
-    const tapped = store.getState().loadNote(firstNote.id);
+    const tapped = store.getState().openNote(firstNote.id);
     const opened = store.getState().loadNote(firstNote.id);
     detail.resolve(firstNote);
     expect(await Promise.all([tapped, opened])).toEqual([firstNote, firstNote]);
     expect(service.getNote).toHaveBeenCalledTimes(1);
     expect(store.getState().selectedNote).toEqual(firstNote);
+  });
+
+  test("asks for the current text on every tap, even when an older copy was never shown", async () => {
+    const changedNote = { ...firstNote, markdown: "First text from WhatsApp" };
+    const service = createService();
+    service.getNote
+      .mockResolvedValueOnce(firstNote)
+      .mockResolvedValueOnce(changedNote);
+    container.register("NoteRepository", service);
+    const store = create<NoteService>()(createNoteService);
+    await store.getState().openNote(firstNote.id);
+    await store.getState().openNote(firstNote.id);
+    expect(await store.getState().loadNote(firstNote.id)).toEqual(changedNote);
+    expect(service.getNote).toHaveBeenCalledTimes(2);
+    expect(store.getState().selectedNote).toEqual(changedNote);
   });
 
   test("asks again for a note whose load failed or was closed", async () => {

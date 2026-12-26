@@ -1,12 +1,22 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { apiNoteRepository } from "~/client/modules/notes/app/repositories/ApiNoteRepository";
 import { NotesScreen } from "~/client/modules/notes/screens/NotesScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 
 const navigateMock = vi.fn();
+const routerMock = vi.hoisted(() => ({
+  latestLocation: { pathname: "/notes" },
+}));
+const lisbonTrip = {
+  id: "2d43dd2f-c399-4013-bb04-ad958ab8cd86",
+  name: "Lisbon trip",
+  excerpt: "# Lisbon trip\n\nBook the **train**",
+  createdAt: "2026-07-21T12:00:00.000Z",
+  updatedAt: "2026-07-21T12:00:00.000Z",
+};
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -15,14 +25,14 @@ vi.mock("@tanstack/react-router", () => ({
     to,
   }: {
     children: ReactNode;
-    onClick?: () => void;
+    onClick?: (event: MouseEvent) => void;
     to: string;
   }) => (
     <a
       href={to}
       onClick={(event) => {
         event.preventDefault();
-        onClick?.();
+        onClick?.(event);
       }}
     >
       {children}
@@ -30,6 +40,7 @@ vi.mock("@tanstack/react-router", () => ({
   ),
   Outlet: () => null,
   useNavigate: () => navigateMock,
+  useRouter: () => routerMock,
   useRouterState: () => "/notes",
 }));
 
@@ -46,6 +57,7 @@ const t = getDictionary("en").notesPage;
 describe("NotesScreen", () => {
   beforeEach(() => {
     navigateMock.mockReset();
+    routerMock.latestLocation.pathname = "/notes";
     vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([]);
   });
 
@@ -76,17 +88,40 @@ describe("NotesScreen", () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  test("does not return to the list when the user leaves it right after typing", async () => {
+    render(<NotesScreen search={{}} />);
+    await userEvent.type(screen.getByLabelText(t.searchPlaceholder), "trip");
+
+    routerMock.latestLocation.pathname = `/notes/${lisbonTrip.id}`;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  test("keeps the text just typed in the search when a new note opens", async () => {
+    vi.spyOn(apiNoteRepository, "createNote").mockResolvedValue({
+      id: lisbonTrip.id,
+      name: t.untitledNote,
+      markdown: "",
+      createdAt: lisbonTrip.createdAt,
+      updatedAt: lisbonTrip.updatedAt,
+    });
+    render(<NotesScreen search={{}} />);
+    await userEvent.type(screen.getByLabelText(t.searchPlaceholder), "trip");
+
+    await userEvent.click(screen.getByRole("button", { name: t.createAction }));
+
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith({
+        to: "/notes/$noteId",
+        params: { noteId: lisbonTrip.id },
+        search: { q: "trip" },
+      }),
+    );
+  });
+
   test("asks for the complete note as soon as its row is tapped", async () => {
-    const id = "2d43dd2f-c399-4013-bb04-ad958ab8cd86";
-    vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([
-      {
-        id,
-        name: "Lisbon trip",
-        excerpt: "# Lisbon trip\n\nBook the **train**",
-        createdAt: "2026-07-21T12:00:00.000Z",
-        updatedAt: "2026-07-21T12:00:00.000Z",
-      },
-    ]);
+    vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([lisbonTrip]);
     const getNote = vi
       .spyOn(apiNoteRepository, "getNote")
       .mockReturnValue(new Promise(() => {}));
@@ -95,6 +130,22 @@ describe("NotesScreen", () => {
     expect(await screen.findByText("Book the train")).toBeInTheDocument();
     await userEvent.click(screen.getByText("Lisbon trip"));
 
-    expect(getNote).toHaveBeenCalledExactlyOnceWith(id);
+    expect(getNote).toHaveBeenCalledExactlyOnceWith(lisbonTrip.id);
+  });
+
+  test("keeps no copy of a note that opens in another tab", async () => {
+    vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([lisbonTrip]);
+    const getNote = vi
+      .spyOn(apiNoteRepository, "getNote")
+      .mockReturnValue(new Promise(() => {}));
+    render(<NotesScreen search={{}} />);
+    const row = await screen.findByText("Lisbon trip");
+
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}");
+    await user.click(row);
+    await user.keyboard("{/Control}");
+
+    expect(getNote).not.toHaveBeenCalled();
   });
 });

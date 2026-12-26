@@ -17,6 +17,7 @@ export interface NoteService {
   closeNote: () => void;
   bootstrapNotes: (search?: string) => Promise<void>;
   createNote: (name: string) => Promise<NoteDTO | undefined>;
+  openNote: (id: string) => Promise<NoteDTO | undefined>;
   loadNote: (id: string) => Promise<NoteDTO | undefined>;
   updateNote: (
     id: string,
@@ -161,6 +162,11 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
       } finally {
         if (requestGeneration === generation) set({ isNoteSubmitting: false });
       }
+    },
+    async openNote(id) {
+      const { closeNote, loadNote } = get();
+      closeNote();
+      return loadNote(id);
     },
     async loadNote(id) {
       if (pendingDetail?.id === id && pendingDetail.request === detailRequest)

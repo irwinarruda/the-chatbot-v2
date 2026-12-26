@@ -2,10 +2,11 @@ import {
   Link,
   Outlet,
   useNavigate,
+  useRouter,
   useRouterState,
 } from "@tanstack/react-router";
 import { FileText, Plus, Search, SearchX, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import type { NotesSearchDTO } from "~/client/modules/notes/app/dtos/NotesSearchDTO";
 import type { NoteErrorCode } from "~/client/modules/notes/app/services/NoteService";
 import { getAvailableNoteName } from "~/client/modules/notes/parsers/NoteName";
@@ -50,6 +51,7 @@ function toNotesSearch(query: string): NotesSearchDTO {
 
 export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -60,7 +62,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   const isNoteBootstrapping = useApp((state) => state.isNoteBootstrapping);
   const isNoteSubmitting = useApp((state) => state.isNoteSubmitting);
   const bootstrapNotes = useApp((state) => state.bootstrapNotes);
-  const loadNote = useApp((state) => state.loadNote);
+  const openNote = useApp((state) => state.openNote);
   const createNote = useApp((state) => state.createNote);
   const clearNoteError = useApp((state) => state.clearNoteError);
   const [queryDraft, setQueryDraft] = useState(search.q ?? "");
@@ -88,8 +90,14 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
     navigate({
       to: "/notes/$noteId",
       params: { noteId: note.id },
-      search,
+      search: toNotesSearch(queryDraft.trim()),
     });
+  }
+
+  function onOpenNote(event: MouseEvent, noteId: string) {
+    const isOpeningElsewhere =
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (!isOpeningElsewhere) void openNote(noteId);
   }
 
   useEffect(() => resetFeature, [resetFeature]);
@@ -108,6 +116,8 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   useEffect(() => {
     if (debouncedQuery === lastWrittenQueryRef.current) return;
     lastWrittenQueryRef.current = debouncedQuery;
+    const isLeavingList = router.latestLocation.pathname !== "/notes";
+    if (isLeavingList) return;
     navigate({
       replace: true,
       search: toNotesSearch(debouncedQuery),
@@ -183,7 +193,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                 <li key={note.id}>
                   <Link
                     className="group flex items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                    onClick={() => void loadNote(note.id)}
+                    onClick={(event) => onOpenNote(event, note.id)}
                     params={{ noteId: note.id }}
                     search={toNotesSearch(queryDraft.trim())}
                     to="/notes/$noteId"
