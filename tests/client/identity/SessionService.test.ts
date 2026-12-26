@@ -118,4 +118,39 @@ describe("sessionSlice", () => {
       cashFlowDashboard: { transactions: [], bankAccountStatuses: [] },
     });
   });
+
+  test("asks for access again on every check until a signed-in screen confirms it", async () => {
+    const hasWebAccess = vi.fn(async () => true);
+    container.register("SessionRepository", {
+      hasWebAccess,
+      getCurrentUser: vi.fn(),
+      logout: vi.fn(async () => {}),
+      cancelPendingRequests: vi.fn(),
+    });
+    const store = create<SessionService>()(createSessionService(vi.fn()));
+    await store.getState().hasWebAccess();
+    await store.getState().hasWebAccess();
+    expect(hasWebAccess).toHaveBeenCalledTimes(2);
+
+    store.getState().confirmWebAccess();
+    expect(await store.getState().hasWebAccess()).toBe(true);
+    expect(hasWebAccess).toHaveBeenCalledTimes(2);
+  });
+
+  test.each(["expireSession", "logout"] as const)(
+    "forgets the confirmed access on %s",
+    async (leave) => {
+      container.register("SessionRepository", {
+        hasWebAccess: async () => false,
+        getCurrentUser: vi.fn(),
+        logout: vi.fn(async () => {}),
+        cancelPendingRequests: vi.fn(),
+      });
+      const store = create<SessionService>()(createSessionService(vi.fn()));
+      store.getState().confirmWebAccess();
+      expect(await store.getState().hasWebAccess()).toBe(true);
+      await store.getState()[leave]();
+      expect(await store.getState().hasWebAccess()).toBe(false);
+    },
+  );
 });

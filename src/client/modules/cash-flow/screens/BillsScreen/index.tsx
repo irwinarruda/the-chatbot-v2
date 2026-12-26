@@ -41,13 +41,13 @@ import { MonthlyExpenseRow } from "./MonthlyExpenseRow";
 
 export function BillsScreen({ search }: { search: BillsSearch }) {
   const navigate = useNavigate();
-  const resetFeature = useApp((state) => state.resetMonthlyExpenses);
   const prefs = usePrefs();
-  const monthlyExpenses = useApp((state) => state.monthlyExpenses);
+  const loadedExpenses = useApp((state) => state.monthlyExpenses);
   const month = useApp((state) => state.monthlyExpenseMonth);
   const isBootstrapping = useApp(
     (state) => state.isMonthlyExpenseBootstrapping,
   );
+  const isStale = useApp((state) => state.isMonthlyExpenseStale);
   const isSubmitting = useApp((state) => state.isMonthlyExpenseSubmitting);
   const error = useApp((state) => state.monthlyExpenseError);
   const bootstrap = useApp((state) => state.bootstrapMonthlyExpenses);
@@ -64,14 +64,18 @@ export function BillsScreen({ search }: { search: BillsSearch }) {
   const [payingExpenseId, setPayingExpenseId] = useState<string>();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<MonthlyExpenseDTO>();
-  const payingExpense = monthlyExpenses.find(
-    (item) => item.id === payingExpenseId,
-  );
   const isDialogOpen = isCreateOpen || editingExpense !== undefined;
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.billsPage;
   const currentMonth = getCurrentBillsMonth();
   const selectedMonth = search.month ?? currentMonth;
+  const isSelectedMonthLoaded = month === selectedMonth;
+  const monthlyExpenses = isSelectedMonthLoaded ? loadedExpenses : [];
+  const isRefreshing = isBootstrapping || !isSelectedMonthLoaded;
+  const isLocked = isSubmitting || isStale || !isSelectedMonthLoaded;
+  const payingExpense = monthlyExpenses.find(
+    (item) => item.id === payingExpenseId,
+  );
   const errorMessages: Record<MonthlyExpenseErrorCode, string> = {
     loading: t.errorLoading,
     saving: t.errorSaving,
@@ -141,8 +145,6 @@ export function BillsScreen({ search }: { search: BillsSearch }) {
       search: toBillsRouteSearch(nextMonth),
     });
   }
-
-  useEffect(() => resetFeature, [resetFeature]);
 
   useEffect(() => {
     void loadAccounts();
@@ -256,7 +258,7 @@ export function BillsScreen({ search }: { search: BillsSearch }) {
           </h2>
           <p className="m-0 text-muted-foreground text-xs">{t.listHint}</p>
         </div>
-        {isBootstrapping ? (
+        {isRefreshing && monthlyExpenses.length === 0 ? (
           <MonthlyExpenseListSkeleton label={t.loading} />
         ) : monthlyExpenses.length > 0 ? (
           <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0">
@@ -274,7 +276,7 @@ export function BillsScreen({ search }: { search: BillsSearch }) {
                   hiddenMonetaryValueLabel={
                     dictionary.common.hiddenMonetaryValue
                   }
-                  isSubmitting={isSubmitting}
+                  isSubmitting={isLocked}
                   locale={prefs.locale}
                   onEdit={() => onOpenEdit(expense)}
                   onPayFromAccount={() => onOpenPayment(expense.id)}

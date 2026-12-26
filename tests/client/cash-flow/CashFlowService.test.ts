@@ -368,4 +368,71 @@ describe("cashFlowSlice", () => {
     );
     expect(store.getState().cashFlowError).toBe("connecting");
   });
+
+  test("fetches the dashboard again when a failed mutation interrupted its refresh", async () => {
+    const interrupted = createDeferred<CashFlowDashboardResponseDTO>();
+    container.register("CashFlowRepository", {
+      ...spreadsheetPort,
+      async create() {
+        throw new Error("Rejected");
+      },
+      async sync() {},
+      async updateTransaction() {},
+      async deleteTransaction() {},
+      async saveTransfer() {},
+      async deleteTransfer() {},
+      load: vi
+        .fn()
+        .mockReturnValueOnce(interrupted.promise)
+        .mockResolvedValueOnce(createDashboard(2)),
+    });
+    const store = create<CashFlowService>()(createCashFlowService);
+    const loading = store.getState().bootstrapCashFlow();
+    await store.getState().createCashFlowTransaction({
+      date: "2026-07-02",
+      value: 10,
+      type: CashFlowTransactionType.Expense,
+      category: "Food",
+      description: "Lunch",
+      bankAccount: "NuConta",
+    });
+    interrupted.resolve(createDashboard(1));
+    await loading;
+    expect(store.getState()).toMatchObject({
+      cashFlowDashboard: createDashboard(2),
+      isCashFlowStale: false,
+      cashFlowError: "saving",
+    });
+  });
+
+  test("does not say a rejected change was saved when the refresh after it fails too", async () => {
+    container.register("CashFlowRepository", {
+      ...spreadsheetPort,
+      async create() {
+        throw new Error("Rejected");
+      },
+      async sync() {},
+      async updateTransaction() {},
+      async deleteTransaction() {},
+      async saveTransfer() {},
+      async deleteTransfer() {},
+      async load() {
+        throw new Error("Offline");
+      },
+    });
+    const store = create<CashFlowService>()(createCashFlowService);
+    await store.getState().bootstrapCashFlow();
+    await store.getState().createCashFlowTransaction({
+      date: "2026-07-02",
+      value: 10,
+      type: CashFlowTransactionType.Expense,
+      category: "Food",
+      description: "Lunch",
+      bankAccount: "NuConta",
+    });
+    expect(store.getState()).toMatchObject({
+      isCashFlowStale: true,
+      cashFlowError: "saving",
+    });
+  });
 });

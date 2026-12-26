@@ -37,7 +37,9 @@ export function ArtifactList() {
   const [copiedId, setCopiedId] = useState<string>();
   const [deletingArtifact, setDeletingArtifact] = useState<ArtifactDTO>();
   const artifacts = useApp((state) => state.artifacts);
-  const isLoading = useApp((state) => state.isArtifactsLoading);
+  const isLoading = useApp(
+    (state) => state.isArtifactsLoading && state.artifacts.length === 0,
+  );
   const isSubmitting = useApp((state) => state.isArtifactSubmitting);
   const artifactError = useApp((state) => state.artifactError);
   const loadArtifacts = useApp((state) => state.loadArtifacts);

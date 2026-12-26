@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import {
   KanbanCardDetailDialog,
   type KanbanCardFormValues,
@@ -17,21 +18,26 @@ export function KanbanCardDetailScreen({
 }) {
   const navigate = useNavigate();
   const prefs = usePrefs();
-  const kanbanBoard = useApp((s) => s.kanbanBoard);
   const kanbanColumns = useApp((s) => s.kanbanColumns);
   const kanbanTags = useApp((s) => s.kanbanTags);
   const kanbanCards = useApp((s) => s.kanbanCards);
   const isKanbanBootstrapping = useApp((s) => s.isKanbanBootstrapping);
+  const isKanbanStale = useApp((s) => s.isKanbanStale);
   const isKanbanSubmitting = useApp((s) => s.isKanbanSubmitting);
+  const bootstrapKanban = useApp((s) => s.bootstrapKanban);
   const createKanbanTag = useApp((s) => s.createKanbanTag);
   const updateKanbanCard = useApp((s) => s.updateKanbanCard);
   const deleteKanbanCard = useApp((s) => s.deleteKanbanCard);
+  const isOnScreenRef = useRef(false);
 
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.kanbanPage;
-  const card = kanbanCards.find((item) => item.id === cardId);
+  const card = isKanbanStale
+    ? undefined
+    : kanbanCards.find((item) => item.id === cardId);
 
   function onCloseDialog() {
+    if (!isOnScreenRef.current) return;
     navigate({ to: "/kanban", search });
   }
 
@@ -46,11 +52,23 @@ export function KanbanCardDetailScreen({
     if (isDeleted) onCloseDialog();
   }
 
+  useEffect(() => {
+    isOnScreenRef.current = true;
+    return () => {
+      isOnScreenRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isKanbanStale && !isKanbanBootstrapping) void bootstrapKanban();
+  }, []);
+
   return (
     <KanbanCardDetailDialog
       card={card}
       columns={kanbanColumns}
-      isLoading={isKanbanBootstrapping && !kanbanBoard}
+      hasLoadError={isKanbanStale}
+      isLoading={isKanbanBootstrapping}
       isSubmitting={isKanbanSubmitting}
       key={cardId}
       mode="edit"

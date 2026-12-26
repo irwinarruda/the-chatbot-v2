@@ -87,6 +87,7 @@ export function KanbanCardDetailDialog({
   card,
   columns,
   defaultColumnId,
+  hasLoadError = false,
   isLoading = false,
   isSubmitting,
   mode = "edit",
@@ -102,6 +103,7 @@ export function KanbanCardDetailDialog({
   card?: KanbanCardResponseDTO;
   columns: KanbanColumnResponseDTO[];
   defaultColumnId?: string;
+  hasLoadError?: boolean;
   isLoading?: boolean;
   isSubmitting: boolean;
   mode?: "create" | "edit";
@@ -457,7 +459,7 @@ export function KanbanCardDetailDialog({
           </div>
         ) : !showForm ? (
           <p className="m-0 py-6 text-center text-muted-foreground text-sm">
-            {t.cardNotFound}
+            {hasLoadError ? t.errorLoading : t.cardNotFound}
           </p>
         ) : (
           <form

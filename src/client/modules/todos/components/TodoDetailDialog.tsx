@@ -34,6 +34,7 @@ import type { Dictionary } from "~/client/shared/i18n/dictionary";
 import type { TodoDTO } from "~/contracts/http/todos/todo";
 
 export function TodoDetailDialog({
+  hasLoadError = false,
   initialName = "",
   isSubmitting,
   mode = "edit",
@@ -44,6 +45,7 @@ export function TodoDetailDialog({
   t,
   todo,
 }: {
+  hasLoadError?: boolean;
   initialName?: string;
   isSubmitting: boolean;
   mode?: "create" | "edit";
@@ -173,7 +175,11 @@ export function TodoDetailDialog({
       open={open}
       title={modalTitle}
     >
-      {!showForm ? (
+      {!showForm && hasLoadError ? (
+        <p className="m-0 py-6 text-center text-muted-foreground text-sm">
+          {t.errorLoading}
+        </p>
+      ) : !showForm ? (
         <div aria-live="polite" className="space-y-3" role="status">
           <span className="sr-only">{t.loading}</span>
           <Skeleton className="h-14 w-full rounded-lg" />

@@ -8,6 +8,7 @@ vi.mock("~/client/shared/hooks/usePrefs", () => ({
   usePrefs: () => ({ locale: "en", theme: "dark", palette: "barro" }),
 }));
 
+const t = getDictionary("en").todoPage;
 const todo: TodoDTO = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   name: "Quarterly tax payment",
@@ -17,14 +18,15 @@ const todo: TodoDTO = {
   updatedAt: "2026-07-10T12:00:00.000Z",
 };
 
-function dialog(value: TodoDTO) {
+function dialog(value?: TodoDTO, hasLoadError = false) {
   return (
     <TodoDetailDialog
+      hasLoadError={hasLoadError}
       isSubmitting={false}
       onClose={() => undefined}
       onSave={() => undefined}
       open
-      t={getDictionary("en").todoPage}
+      t={t}
       todo={value}
     />
   );
@@ -41,4 +43,12 @@ test("keeps the typed text when a failed tick puts the status back", () => {
 
   expect(description).toHaveValue("My typed text");
   expect(status).toHaveTextContent("Pending");
+});
+
+test("says the todo failed to load instead of loading forever", () => {
+  const view = render(dialog());
+  expect(screen.getByText(t.loading)).toBeInTheDocument();
+  view.rerender(dialog(undefined, true));
+  expect(screen.getByText(t.errorLoading)).toBeInTheDocument();
+  expect(screen.queryByText(t.loading)).not.toBeInTheDocument();
 });

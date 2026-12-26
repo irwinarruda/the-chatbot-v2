@@ -3,6 +3,7 @@ import { compute } from "zustand-computed-state";
 import type { TodoFiltersDTO } from "~/client/modules/todos/app/dtos/TodoFiltersDTO";
 import { container } from "~/client/shared/container";
 import { ApiError, clientError } from "~/client/shared/error/ApiError";
+import { keepIfEqual } from "~/client/shared/utils/keepIfEqual";
 import type { TodoDTO, TodoStatusDTO } from "~/contracts/http/todos/todo";
 
 export type TodoErrorCode = "loading" | "saving" | "deleting";
@@ -17,6 +18,7 @@ export interface TodoInput {
 export interface TodoService {
   todos: TodoDTO[];
   selectedTodo?: TodoDTO;
+  hasSelectedTodoError: boolean;
   unsavedTodoStatuses: ReadonlyMap<string, TodoStatusDTO>;
   isTodoBootstrapping: boolean;
   isTodoSubmitting: boolean;
@@ -42,8 +44,10 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
   let generation = 0;
   let view = 0;
   let listRequest = 0;
+  let savedChanges = 0;
   let currentFilters: TodoFiltersDTO | undefined;
   let detailRequest = 0;
+  let isListStale = false;
   let detailTarget: string | undefined;
   const statusSaves = new Map<string, Promise<void>>();
   function withUnsavedStatus(todo: TodoDTO): TodoDTO {
@@ -54,7 +58,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
   }
   async function saveTodoStatus(todo: TodoDTO) {
     const { id } = todo;
-    const { isTodoBootstrapping, unsavedTodoStatuses } = get();
+    const { unsavedTodoStatuses } = get();
     const previousListRequest = listRequest;
     let savedTodo = todo;
     let failure: unknown;
@@ -112,31 +116,48 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
         return item;
       }),
     }));
-    if (!currentFilters) return;
-    if (!isTodoBootstrapping && listRequest === previousListRequest) return;
-    const { bootstrapTodos, todoError } = get();
-    const refresh = bootstrapTodos(currentFilters);
+    const { isTodoBootstrapping, todoError } = get();
+    if (!currentFilters && !isTodoBootstrapping) return;
+    reconcileTodos(previousListRequest);
     set({ todoError });
-    await refresh;
   }
-  async function reconcileTodos(
-    requestGeneration: number,
-    previousListRequest: number,
-  ) {
+  async function refreshTodos() {
+    const request = ++listRequest;
+    isListStale = true;
+    set({
+      isTodoBootstrapping: true,
+      todoError: undefined,
+    });
+    try {
+      let todos: TodoDTO[];
+      let includedChanges: number;
+      do {
+        includedChanges = savedChanges;
+        todos = await container.get("TodoRepository").listTodos(currentFilters);
+        if (request !== listRequest) return;
+      } while (includedChanges !== savedChanges);
+      isListStale = false;
+      const shownTodos = todos.map(withUnsavedStatus);
+      set((state) => ({ todos: keepIfEqual(state.todos, shownTodos) }));
+    } catch (error) {
+      if (request === listRequest)
+        set({ todoError: clientError(error, "loading") });
+    } finally {
+      if (request === listRequest) set({ isTodoBootstrapping: false });
+    }
+  }
+  function reconcileTodos(previousListRequest: number) {
+    savedChanges += 1;
     const { isTodoBootstrapping } = get();
-    if (!isTodoBootstrapping && listRequest === previousListRequest)
-      return false;
-    do {
-      const { bootstrapTodos } = get();
-      await bootstrapTodos(currentFilters);
-      const { isTodoBootstrapping } = get();
-      if (!isTodoBootstrapping) break;
-    } while (requestGeneration === generation);
+    if (isTodoBootstrapping) return true;
+    if (listRequest === previousListRequest) return false;
+    void refreshTodos();
     return true;
   }
   return {
     todos: [],
     selectedTodo: undefined,
+    hasSelectedTodoError: false,
     unsavedTodoStatuses: new Map(),
     isTodoBootstrapping: false,
     isTodoSubmitting: false,
@@ -160,6 +181,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       set({
         todos: [],
         selectedTodo: undefined,
+        hasSelectedTodoError: false,
         isTodoBootstrapping: false,
         isTodoSubmitting: false,
         todoError: undefined,
@@ -170,7 +192,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       view += 1;
       detailRequest += 1;
 
-      set({ selectedTodo: undefined });
+      set({ selectedTodo: undefined, hasSelectedTodoError: false });
     },
     async bootstrapTodos(filters) {
       if (
@@ -178,24 +200,15 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
         currentFilters?.dueDate !== filters?.dueDate ||
         currentFilters?.due !== filters?.due ||
         currentFilters?.status !== filters?.status
-      )
+      ) {
         view += 1;
-      currentFilters = filters;
-      const request = ++listRequest;
-      set({
-        isTodoBootstrapping: true,
-        todoError: undefined,
-      });
-      try {
-        const todos = await container.get("TodoRepository").listTodos(filters);
-        if (request === listRequest)
-          set({ todos: todos.map(withUnsavedStatus) });
-      } catch (error) {
-        if (request === listRequest)
-          set({ todoError: clientError(error, "loading") });
-      } finally {
-        if (request === listRequest) set({ isTodoBootstrapping: false });
+        set({ todos: [] });
       }
+      currentFilters = filters;
+      const { selectedTodo, loadTodo } = get();
+      const refresh = refreshTodos();
+      if (selectedTodo) void loadTodo(selectedTodo.id);
+      await refresh;
     },
     async createTodo(input) {
       const { isTodoSubmitting } = get();
@@ -213,12 +226,8 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
           status: input.status,
         });
         if (requestGeneration !== generation) return undefined;
-        const refreshed = await reconcileTodos(
-          requestGeneration,
-          previousListRequest,
-        );
-        if (requestGeneration !== generation) return undefined;
-        if (!refreshed)
+        const isListFetched = reconcileTodos(previousListRequest);
+        if (!isListFetched || requestView === view)
           set((state) => ({
             todos: [todo, ...state.todos.filter((item) => item.id !== todo.id)],
           }));
@@ -238,11 +247,15 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       const request = ++detailRequest;
       const { todos } = get();
       const existing = todos.find((todo) => todo.id === id);
-      if (existing) {
+      if (existing && !isListStale) {
         set({ selectedTodo: existing });
         return existing;
       }
-      set({ todoError: undefined, selectedTodo: undefined });
+      set({
+        todoError: undefined,
+        selectedTodo: undefined,
+        hasSelectedTodoError: false,
+      });
       try {
         const todo = withUnsavedStatus(
           await container.get("TodoRepository").getTodo(id),
@@ -255,6 +268,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
           set({
             todoError: clientError(error, "loading"),
             selectedTodo: undefined,
+            hasSelectedTodoError: true,
           });
         }
         return undefined;
@@ -276,24 +290,17 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
           status: patch.status,
         });
         if (requestGeneration !== generation) return undefined;
-        const refreshed = await reconcileTodos(
-          requestGeneration,
-          previousListRequest,
-        );
-        if (requestGeneration !== generation) return undefined;
+        reconcileTodos(previousListRequest);
         if (detailTarget === id) detailRequest += 1;
         set((state) => {
           let selectedTodo = state.selectedTodo;
           if (selectedTodo?.id === id || detailTarget === id)
             selectedTodo = todo;
-          let todos = state.todos;
-          if (!refreshed)
-            todos = state.todos.map((item) => {
+          return {
+            todos: state.todos.map((item) => {
               if (item.id === id) return todo;
               return item;
-            });
-          return {
-            todos,
+            }),
             selectedTodo,
           };
         });
@@ -330,20 +337,14 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
         await statusSaves.get(id);
         await container.get("TodoRepository").deleteTodo(id);
         if (requestGeneration !== generation) return false;
-        const refreshed = await reconcileTodos(
-          requestGeneration,
-          previousListRequest,
-        );
-        if (requestGeneration !== generation) return false;
+        reconcileTodos(previousListRequest);
         if (detailTarget === id) detailRequest += 1;
         set((state) => {
           let selectedTodo = state.selectedTodo;
           if (selectedTodo?.id === id || detailTarget === id)
             selectedTodo = undefined;
-          let todos = state.todos;
-          if (!refreshed) todos = state.todos.filter((todo) => todo.id !== id);
           return {
-            todos,
+            todos: state.todos.filter((todo) => todo.id !== id),
             selectedTodo,
           };
         });

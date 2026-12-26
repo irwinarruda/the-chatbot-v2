@@ -9,6 +9,7 @@ import {
 } from "~/client/modules/kanban/parsers/KanbanBoardOrder";
 import { container } from "~/client/shared/container";
 import { ApiError, clientError } from "~/client/shared/error/ApiError";
+import { keepIfEqual } from "~/client/shared/utils/keepIfEqual";
 import type {
   KanbanBoardResponseDTO,
   KanbanCardPlacementDTO,
@@ -45,6 +46,7 @@ export interface KanbanTagInput {
 export interface KanbanService {
   kanbanBoard?: KanbanBoardResponseDTO;
   isKanbanBootstrapping: boolean;
+  isKanbanStale: boolean;
   isKanbanSubmitting: boolean;
   kanbanError?: KanbanErrorCode | ApiError;
   kanbanColumns: KanbanColumnResponseDTO[];
@@ -188,6 +190,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
   return {
     kanbanBoard: undefined,
     isKanbanBootstrapping: false,
+    isKanbanStale: false,
     isKanbanSubmitting: false,
     kanbanError: undefined,
     ...compute("kanban", get, (state) => {
@@ -218,6 +221,7 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
       set({
         kanbanBoard: undefined,
         isKanbanBootstrapping: false,
+        isKanbanStale: false,
         isKanbanSubmitting: false,
         kanbanError: undefined,
       });
@@ -230,12 +234,25 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
       const requestGeneration = generation;
       set({
         isKanbanBootstrapping: true,
+        isKanbanStale: true,
         kanbanError: undefined,
       });
       try {
-        const board = await container.get("KanbanRepository").getBoard();
+        let board: KanbanBoardResponseDTO;
+        let settledQueue: Promise<unknown>;
+        do {
+          do {
+            settledQueue = mutationQueue;
+            await settledQueue;
+            if (requestGeneration !== generation) return;
+          } while (settledQueue !== mutationQueue);
+          board = await container.get("KanbanRepository").getBoard();
+        } while (settledQueue !== mutationQueue);
         if (request === bootstrapRequest && requestGeneration === generation) {
-          commitBoard(board);
+          const { kanbanBoard } = get();
+          hasLostAnswer = false;
+          commitBoard(keepIfEqual(kanbanBoard, board));
+          set({ isKanbanStale: false });
         }
       } catch (error) {
         if (request === bootstrapRequest && requestGeneration === generation) {

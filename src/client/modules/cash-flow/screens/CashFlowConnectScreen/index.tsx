@@ -42,7 +42,10 @@ export function CashFlowConnectScreen({
     if (isConnected) await navigate({ to: "/cash-flow" });
   }
 
-  useEffect(() => resetFeature, [resetFeature]);
+  useEffect(() => {
+    resetFeature();
+    return resetFeature;
+  }, [resetFeature]);
 
   return (
     <AppShell

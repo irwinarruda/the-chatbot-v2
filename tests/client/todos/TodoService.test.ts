@@ -198,6 +198,145 @@ describe("Todo list and write ordering", () => {
     expect(service.listTodos).toHaveBeenLastCalledWith({ q: "Second" });
     expect(store.getState().selectedTodo).toBeUndefined();
   });
+
+  test("keeps the last todos on screen while they are fetched again and after a failure", async () => {
+    const again = createDeferred<TodoDTO[]>();
+    const service = createService();
+    service.listTodos
+      .mockResolvedValueOnce([firstTodo])
+      .mockReturnValueOnce(again.promise)
+      .mockResolvedValueOnce([secondTodo]);
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    await store.getState().bootstrapTodos();
+    const refresh = store.getState().bootstrapTodos();
+    expect(store.getState().todos).toEqual([firstTodo]);
+    again.reject(new Error("Offline"));
+    await refresh;
+    expect(store.getState().todos).toEqual([firstTodo]);
+    expect(store.getState().todoError).toBe("loading");
+    await store.getState().bootstrapTodos();
+    expect(store.getState().todos).toEqual([secondTodo]);
+  });
+
+  test("ticks a second todo while the list is still being fetched again", async () => {
+    const list = createDeferred<TodoDTO[]>();
+    const saved = [
+      { ...firstTodo, status: "Completed" as const },
+      { ...secondTodo, status: "Completed" as const },
+    ];
+    const service = createService();
+    service.listTodos
+      .mockReturnValueOnce(list.promise)
+      .mockResolvedValue(saved);
+    service.updateTodo
+      .mockResolvedValueOnce(saved[0])
+      .mockResolvedValueOnce(saved[1]);
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    store.setState({ todos: [firstTodo, secondTodo] });
+    const refresh = store.getState().bootstrapTodos();
+
+    await store.getState().updateTodo(firstTodo.id, { status: "Completed" });
+    expect(store.getState().todos).toEqual([saved[0], secondTodo]);
+    expect(store.getState().isTodoSubmitting).toBe(false);
+    await store.getState().updateTodo(secondTodo.id, { status: "Completed" });
+    expect(store.getState().todos).toEqual(saved);
+
+    list.resolve([firstTodo, secondTodo]);
+    await refresh;
+    expect(store.getState().todos).toEqual(saved);
+    expect(service.listTodos).toHaveBeenCalledTimes(2);
+  });
+
+  test("drops the last todos as soon as the search changes", async () => {
+    const pending = createDeferred<TodoDTO[]>();
+    const service = createService();
+    service.listTodos
+      .mockResolvedValueOnce([firstTodo])
+      .mockReturnValueOnce(pending.promise);
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    await store.getState().bootstrapTodos({ q: "first" });
+    const refresh = store.getState().bootstrapTodos({ q: "second" });
+    expect(store.getState().todos).toEqual([]);
+    pending.resolve([secondTodo]);
+    await refresh;
+    expect(store.getState().todos).toEqual([secondTodo]);
+  });
+
+  test("never opens the kept copy of a todo for editing while the list is fetched again", async () => {
+    const changed = { ...firstTodo, description: "Changed in WhatsApp" };
+    const service = createService();
+    service.listTodos.mockResolvedValue([firstTodo]);
+    service.getTodo.mockResolvedValue(changed);
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    await store.getState().bootstrapTodos();
+
+    const opened = store.getState().loadTodo(firstTodo.id);
+    const refresh = store.getState().bootstrapTodos();
+    expect(store.getState().selectedTodo).toBeUndefined();
+    await Promise.all([opened, refresh]);
+    await vi.waitFor(() =>
+      expect(store.getState().selectedTodo).toEqual(changed),
+    );
+  });
+
+  test("fetches a todo alone before editing when the last list refresh failed", async () => {
+    const changed = { ...firstTodo, description: "Changed in WhatsApp" };
+    const service = createService();
+    service.listTodos
+      .mockResolvedValueOnce([firstTodo])
+      .mockRejectedValueOnce(new Error("Offline"));
+    service.getTodo.mockResolvedValue(changed);
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    await store.getState().bootstrapTodos();
+    await store.getState().bootstrapTodos();
+
+    await store.getState().loadTodo(firstTodo.id);
+    expect(store.getState().selectedTodo).toEqual(changed);
+  });
+
+  test("does not redraw the todos when fetching them again brings the same data", async () => {
+    const service = createService();
+    service.listTodos.mockImplementation(async () => [{ ...firstTodo }]);
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    await store.getState().bootstrapTodos();
+    const { todos } = store.getState();
+    await store.getState().bootstrapTodos();
+    expect(store.getState().todos).toBe(todos);
+  });
+
+  test("says a todo failed to load until it is opened again or closed", async () => {
+    const service = createService();
+    service.listTodos
+      .mockResolvedValueOnce([firstTodo])
+      .mockRejectedValueOnce(new Error("Offline"));
+    service.getTodo
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValueOnce(firstTodo)
+      .mockRejectedValueOnce(new Error("Offline"));
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    await store.getState().bootstrapTodos();
+    await store.getState().bootstrapTodos();
+    expect(store.getState().hasSelectedTodoError).toBe(false);
+
+    await store.getState().loadTodo(firstTodo.id);
+    expect(store.getState().hasSelectedTodoError).toBe(true);
+    const retry = store.getState().loadTodo(firstTodo.id);
+    expect(store.getState().hasSelectedTodoError).toBe(false);
+    await retry;
+    expect(store.getState().selectedTodo).toEqual(firstTodo);
+
+    await store.getState().loadTodo(firstTodo.id);
+    expect(store.getState().hasSelectedTodoError).toBe(true);
+    store.getState().closeTodo();
+    expect(store.getState().hasSelectedTodoError).toBe(false);
+  });
 });
 
 describe("Ticking todos", () => {
@@ -450,4 +589,55 @@ describe("Ticking todos", () => {
       expect(store.getState().todos).toEqual(isDelete ? [] : [firstTodo]);
     },
   );
+
+  test.each(["list-first", "tick-first"] as const)(
+    "never hides a tick made on the kept list while it is fetched again: %s",
+    async (order) => {
+      const again = createDeferred<TodoDTO[]>();
+      const tick = createDeferred<TodoDTO>();
+      const service = createService();
+      service.listTodos
+        .mockResolvedValueOnce([firstTodo, secondTodo])
+        .mockReturnValueOnce(again.promise)
+        .mockResolvedValue([tickedFirst, secondTodo]);
+      service.updateTodo.mockReturnValueOnce(tick.promise);
+      const store = createTickStore(service);
+      await store.getState().bootstrapTodos({ status: "all" });
+      const refresh = store.getState().bootstrapTodos({ status: "all" });
+      const statuses: Array<string | undefined> = [];
+      const saving = store.getState().setTodoStatus("first", "Completed");
+      store.subscribe((state) => statuses.push(state.todos[0]?.status));
+      if (order === "tick-first") {
+        tick.resolve(tickedFirst);
+        await saving;
+      }
+      again.resolve([firstTodo, secondTodo]);
+      await refresh;
+      tick.resolve(tickedFirst);
+      await saving;
+      expect(new Set(statuses)).toEqual(new Set(["Completed"]));
+      expect(store.getState().todos).toEqual([tickedFirst, secondTodo]);
+      expect(service.listTodos).toHaveBeenCalledTimes(
+        order === "tick-first" ? 3 : 2,
+      );
+    },
+  );
+
+  test("does not reload the open todo when a saved tick refreshes the list", async () => {
+    const tick = createDeferred<TodoDTO>();
+    const service = createService();
+    service.listTodos.mockResolvedValue([firstTodo, secondTodo]);
+    service.updateTodo.mockReturnValueOnce(tick.promise);
+    const store = createTickStore(service);
+    await store.getState().bootstrapTodos({ status: "all" });
+    const saving = store.getState().setTodoStatus("first", "Completed");
+    await store.getState().bootstrapTodos({ status: "all" });
+    await store.getState().loadTodo("second");
+    const { selectedTodo } = store.getState();
+    tick.resolve(tickedFirst);
+    await saving;
+    expect(service.listTodos).toHaveBeenCalledTimes(3);
+    expect(store.getState().selectedTodo).toBe(selectedTodo);
+    expect(service.getTodo).not.toHaveBeenCalled();
+  });
 });
