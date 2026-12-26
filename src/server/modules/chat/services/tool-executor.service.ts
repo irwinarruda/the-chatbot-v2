@@ -140,6 +140,10 @@ export class ToolExecutor {
     }
   }
 
+  isMutating(name: string): boolean {
+    return this.findTool(name)?.mutating === true;
+  }
+
   private findTool(name: string): RegisteredTool | undefined {
     return this.tools.find((candidate) => candidate.name === name);
   }

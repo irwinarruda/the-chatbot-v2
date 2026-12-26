@@ -8,6 +8,7 @@ export const MessageTemplate = {
   ProcessingAudio: "ProcessingAudio",
   ToolRoundsExceeded: "ToolRoundsExceeded",
   UnexpectedError: "UnexpectedError",
+  ReplyFailedAfterWrite: "ReplyFailedAfterWrite",
   EffortStatus: "EffortStatus",
   EffortInvalid: "EffortInvalid",
   EffortUpdated: "EffortUpdated",
@@ -48,6 +49,8 @@ export class MessageLoader {
         return "tool-rounds-exceeded-message";
       case MessageTemplate.UnexpectedError:
         return "unexpected-error-message";
+      case MessageTemplate.ReplyFailedAfterWrite:
+        return "reply-failed-after-write-message";
       case MessageTemplate.EffortStatus:
         return "effort-status-message";
       case MessageTemplate.EffortInvalid:
