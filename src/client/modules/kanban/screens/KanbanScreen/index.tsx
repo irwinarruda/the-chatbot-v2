@@ -1,6 +1,6 @@
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { AlertCircle, Columns3, Plus, SearchX, Tag, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import type { KanbanErrorCode } from "~/client/modules/kanban/app/services/KanbanService";
 import {
   KanbanCardDetailDialog,
@@ -70,7 +70,9 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
   const [isCreateCardOpen, setIsCreateCardOpen] = useState(false);
   const [isTagManagerOpen, setIsTagManagerOpen] = useState(false);
   const [isAddColumnOpen, setIsAddColumnOpen] = useState(false);
+  const queryDraftRef = useRef(queryDraft);
   const lastWrittenQueryRef = useRef(search.q ?? "");
+  const appliedQuery = useDeferredValue(queryDraft);
   const debouncedQuery = useDebouncedValue(queryDraft, 250);
 
   const dictionary = getDictionary(prefs.locale);
@@ -91,14 +93,14 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
   const visibleCards = filterKanbanCards(
     kanbanCards,
     {
-      q: queryDraft,
+      q: appliedQuery,
       tagIds: selectedTagIds,
       due: dueFilter,
     },
     now,
   );
   const hasActiveFilters =
-    queryDraft.trim() !== "" ||
+    appliedQuery.trim() !== "" ||
     selectedTagIds.length > 0 ||
     dueFilter === KanbanDueFilter.Urgent;
   let overdueCount = 0;
@@ -151,11 +153,11 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
 
   function onOpenCard(cardId: string) {
     setIsCreateCardOpen(false);
-    lastWrittenQueryRef.current = queryDraft;
+    lastWrittenQueryRef.current = queryDraftRef.current;
     navigate({
       params: { cardId },
       search: toKanbanRouteSearch({
-        q: queryDraft,
+        q: queryDraftRef.current,
         tags: selectedTagIds,
         due: dueFilter,
       }),
@@ -197,6 +199,10 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
   useEffect(() => {
     void bootstrapKanban();
   }, []);
+
+  useEffect(() => {
+    queryDraftRef.current = queryDraft;
+  }, [queryDraft]);
 
   useEffect(() => {
     const urlQuery = search.q ?? "";

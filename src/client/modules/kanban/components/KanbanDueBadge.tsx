@@ -7,6 +7,16 @@ import { Badge } from "~/client/shared/components/ui/badge";
 import { cn } from "~/client/shared/components/ui/lib/utils";
 import type { Dictionary, Locale } from "~/client/shared/i18n/dictionary";
 
+const dueDateFormatOptions: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+};
+const dueDateFormatters = {
+  "pt-BR": new Intl.DateTimeFormat("pt-BR", dueDateFormatOptions),
+  "en-US": new Intl.DateTimeFormat("en-US", dueDateFormatOptions),
+};
+
 const urgencyAccentClasses: Record<KanbanDueUrgency, string> = {
   [KanbanDueUrgency.Overdue]: "border-l-2 border-l-destructive",
   [KanbanDueUrgency.Today]: "border-l-2 border-l-warning",
@@ -38,11 +48,7 @@ export function KanbanDueBadge({
   const referenceNow = now ?? new Date();
   const { urgency, daysUntil } = getKanbanDueStatus(dueDate, referenceNow);
   const dateLocale = locale === "pt-BR" ? "pt-BR" : "en-US";
-  const formattedDate = new Intl.DateTimeFormat(dateLocale, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(dueDate));
+  const formattedDate = dueDateFormatters[dateLocale].format(new Date(dueDate));
   const label = getDueLabel(urgency, daysUntil, formattedDate, t);
   const variant = getDueVariant(urgency);
 

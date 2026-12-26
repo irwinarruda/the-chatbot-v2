@@ -191,7 +191,10 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
         ) : todos.length > 0 ? (
           <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0">
             {[...todos].sort(compareTodosByUrgency).map((todo) => (
-              <li key={todo.id}>
+              <li
+                className="[contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
+                key={todo.id}
+              >
                 <TodoRow
                   isUnsaved={unsavedTodoStatuses.has(todo.id)}
                   locale={prefs.locale}

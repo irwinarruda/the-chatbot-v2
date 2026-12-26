@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -232,6 +239,39 @@ describe("KanbanScreen", () => {
     await user.type(searchInput, "oice");
     rerender(<KanbanScreen search={{ q: "inv" }} />);
     expect(searchInput).toHaveValue("invoice");
+  });
+
+  test("shows typed search text before the cards are filtered and carries it into a card opened meanwhile", async () => {
+    const board = makeBoard();
+    useApp.setState({
+      kanbanBoard: board,
+      bootstrapKanban: vi.fn().mockResolvedValue(undefined),
+      resetKanban: vi.fn(),
+    });
+
+    render(<KanbanScreen search={{}} />);
+    const searchInput = screen.getByPlaceholderText(t.searchPlaceholder);
+    act(() => {
+      fireEvent.change(searchInput, { target: { value: "wire" } });
+      expect(searchInput).toHaveValue("wire");
+      const unmatchedCard = screen.getByRole("button", {
+        name: "Book dentist appointment",
+      });
+      fireEvent.click(unmatchedCard);
+    });
+    expect(
+      screen.queryByText("Book dentist appointment"),
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    expect(navigateMock).toHaveBeenCalledWith({
+      params: { cardId: board.cards[1].id },
+      search: { q: "wire", tags: undefined, due: undefined },
+      to: "/kanban/$cardId",
+    });
   });
 
   test("supports creating cards inline inside a column and adding new columns", async () => {
