@@ -154,6 +154,7 @@ export function KanbanColumnView({
       type: "column",
       column,
     },
+    disabled: { draggable: isStale },
     transition: prefersReducedMotion ? null : COLUMN_TRANSITION,
     animateLayoutChanges: prefersReducedMotion
       ? () => false
@@ -338,7 +339,7 @@ export function KanbanColumnView({
       <div className="flex shrink-0 items-center gap-1.5 border-border border-b px-2.5 py-1.5">
         <button
           aria-label={t.dragColumnLabel.replace("{name}", column.name)}
-          className="inline-flex size-11 pointer-fine:size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          className="inline-flex size-11 pointer-fine:size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing aria-disabled:cursor-not-allowed"
           type="button"
           {...attributes}
           {...listeners}
@@ -392,13 +393,13 @@ export function KanbanColumnView({
               {t.renameColumn}
             </DropdownMenuItem>
             {canMoveLeft && (
-              <DropdownMenuItem onClick={onMoveColumnLeft}>
+              <DropdownMenuItem disabled={isStale} onClick={onMoveColumnLeft}>
                 <ArrowLeft />
                 {t.moveColumnLeft}
               </DropdownMenuItem>
             )}
             {canMoveRight && (
-              <DropdownMenuItem onClick={onMoveColumnRight}>
+              <DropdownMenuItem disabled={isStale} onClick={onMoveColumnRight}>
                 <ArrowRight />
                 {t.moveColumnRight}
               </DropdownMenuItem>
@@ -455,7 +456,8 @@ export function KanbanColumnView({
         cancelLabel={t.cancelAction}
         confirmLabel={t.deleteColumn}
         description={deleteDescription}
-        isDisabled={isSubmitting || isStale}
+        isConfirmDisabled={isStale}
+        isDisabled={isSubmitting}
         onConfirm={() => void onConfirmDelete()}
         onOpenChange={setIsDeleteConfirmOpen}
         open={isDeleteConfirmOpen}

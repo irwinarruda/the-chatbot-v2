@@ -244,7 +244,7 @@ export function AppShell({
 
   useEffect(() => {
     if (showLogout) confirmWebAccess();
-  }, [showLogout, confirmWebAccess]);
+  }, [showLogout]);
 
   const privacyControl = (
     <MonetaryPrivacyControl

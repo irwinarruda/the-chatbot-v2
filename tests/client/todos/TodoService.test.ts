@@ -308,4 +308,32 @@ describe("Todo list and write ordering", () => {
     await store.getState().bootstrapTodos();
     expect(store.getState().todos).toBe(todos);
   });
+
+  test("says a todo failed to load until it is opened again or closed", async () => {
+    const service = createService();
+    service.listTodos
+      .mockResolvedValueOnce([firstTodo])
+      .mockRejectedValueOnce(new Error("Offline"));
+    service.getTodo
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValueOnce(firstTodo)
+      .mockRejectedValueOnce(new Error("Offline"));
+    container.register("TodoRepository", service);
+    const store = create<TodoService>()(computed(createTodoService));
+    await store.getState().bootstrapTodos();
+    await store.getState().bootstrapTodos();
+    expect(store.getState().hasSelectedTodoError).toBe(false);
+
+    await store.getState().loadTodo(firstTodo.id);
+    expect(store.getState().hasSelectedTodoError).toBe(true);
+    const retry = store.getState().loadTodo(firstTodo.id);
+    expect(store.getState().hasSelectedTodoError).toBe(false);
+    await retry;
+    expect(store.getState().selectedTodo).toEqual(firstTodo);
+
+    await store.getState().loadTodo(firstTodo.id);
+    expect(store.getState().hasSelectedTodoError).toBe(true);
+    store.getState().closeTodo();
+    expect(store.getState().hasSelectedTodoError).toBe(false);
+  });
 });

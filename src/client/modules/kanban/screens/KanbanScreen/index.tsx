@@ -373,6 +373,7 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
         tags={kanbanTags}
       />
       <KanbanTagManagerDialog
+        isStale={isKanbanStale}
         isSubmitting={isKanbanSubmitting}
         onClose={() => setIsTagManagerOpen(false)}
         onCreateTag={createKanbanTag}

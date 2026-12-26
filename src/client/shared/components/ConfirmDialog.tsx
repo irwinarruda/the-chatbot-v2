@@ -18,6 +18,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   description,
+  isConfirmDisabled = false,
   isDestructive = true,
   isDisabled = false,
   onConfirm,
@@ -30,6 +31,7 @@ export function ConfirmDialog({
   children?: ReactNode;
   confirmLabel: string;
   description: ReactNode;
+  isConfirmDisabled?: boolean;
   isDestructive?: boolean;
   isDisabled?: boolean;
   onConfirm: () => void;
@@ -61,7 +63,7 @@ export function ConfirmDialog({
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
-            disabled={isDisabled}
+            disabled={isDisabled || isConfirmDisabled}
             onClick={onConfirm}
             variant={isDestructive ? "destructive" : "default"}
           >

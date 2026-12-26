@@ -17,6 +17,7 @@ export function TodoDetailScreen({
   const navigate = useNavigate();
   const prefs = usePrefs();
   const selectedTodo = useApp((s) => s.selectedTodo);
+  const hasLoadError = useApp((s) => s.hasSelectedTodoError);
   const isTodoSubmitting = useApp((s) => s.isTodoSubmitting);
   const closeTodo = useApp((state) => state.closeTodo);
   const loadTodo = useApp((s) => s.loadTodo);
@@ -53,6 +54,7 @@ export function TodoDetailScreen({
 
   return (
     <TodoDetailDialog
+      hasLoadError={hasLoadError}
       isSubmitting={isTodoSubmitting}
       mode="edit"
       onClose={onCloseDialog}

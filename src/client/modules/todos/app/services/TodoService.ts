@@ -18,6 +18,7 @@ export interface TodoInput {
 export interface TodoService {
   todos: TodoDTO[];
   selectedTodo?: TodoDTO;
+  hasSelectedTodoError: boolean;
   isTodoBootstrapping: boolean;
   isTodoSubmitting: boolean;
   todoError?: TodoErrorCode | ApiError;
@@ -81,6 +82,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
   return {
     todos: [],
     selectedTodo: undefined,
+    hasSelectedTodoError: false,
     isTodoBootstrapping: false,
     isTodoSubmitting: false,
     todoError: undefined,
@@ -102,6 +104,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       set({
         todos: [],
         selectedTodo: undefined,
+        hasSelectedTodoError: false,
         isTodoBootstrapping: false,
         isTodoSubmitting: false,
         todoError: undefined,
@@ -112,7 +115,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       view += 1;
       detailRequest += 1;
 
-      set({ selectedTodo: undefined });
+      set({ selectedTodo: undefined, hasSelectedTodoError: false });
     },
     async bootstrapTodos(filters) {
       if (
@@ -171,7 +174,11 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
         set({ selectedTodo: existing });
         return existing;
       }
-      set({ todoError: undefined, selectedTodo: undefined });
+      set({
+        todoError: undefined,
+        selectedTodo: undefined,
+        hasSelectedTodoError: false,
+      });
       try {
         const todo = await container.get("TodoRepository").getTodo(id);
         if (request !== detailRequest) return undefined;
@@ -182,6 +189,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
           set({
             todoError: clientError(error, "loading"),
             selectedTodo: undefined,
+            hasSelectedTodoError: true,
           });
         }
         return undefined;

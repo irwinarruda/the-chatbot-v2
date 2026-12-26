@@ -185,9 +185,11 @@ export const createKanbanService: StateCreator<KanbanService> = (set, get) => {
         let board: KanbanBoardResponseDTO;
         let settledQueue: Promise<unknown>;
         do {
-          await mutationQueue;
-          if (requestGeneration !== generation) return;
-          settledQueue = mutationQueue;
+          do {
+            settledQueue = mutationQueue;
+            await settledQueue;
+            if (requestGeneration !== generation) return;
+          } while (settledQueue !== mutationQueue);
           board = await container.get("KanbanRepository").getBoard();
         } while (settledQueue !== mutationQueue);
         if (request === bootstrapRequest && requestGeneration === generation) {

@@ -18,6 +18,7 @@ import {
 import { KanbanTagChip, KanbanTagColorPicker } from "./KanbanTagChip";
 
 export function KanbanTagManagerDialog({
+  isStale,
   isSubmitting,
   onClose,
   onCreateTag,
@@ -27,6 +28,7 @@ export function KanbanTagManagerDialog({
   t,
   tags,
 }: {
+  isStale: boolean;
   isSubmitting: boolean;
   onClose: () => void;
   onCreateTag: (input: {
@@ -180,7 +182,7 @@ export function KanbanTagManagerDialog({
                       <div className="flex shrink-0 items-center gap-1">
                         <Button
                           aria-label={`${t.tagEditAction}: ${tag.name}`}
-                          disabled={isSubmitting}
+                          disabled={isSubmitting || isStale}
                           onClick={() => onStartEdit(tag)}
                           size="icon-sm"
                           type="button"

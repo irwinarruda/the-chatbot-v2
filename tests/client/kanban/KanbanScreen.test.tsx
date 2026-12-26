@@ -382,8 +382,39 @@ describe("KanbanScreen", () => {
     );
     const confirm = await screen.findByRole("button", { name: t.deleteColumn });
     expect(confirm).toBeDisabled();
+    expect(screen.getByRole("button", { name: t.cancelAction })).toBeEnabled();
     act(() => useApp.setState({ isKanbanStale: false }));
     expect(confirm).toBeEnabled();
+  });
+
+  test("waits for the fresh board before a column can be moved or a tag edited", async () => {
+    const user = userEvent.setup();
+    useApp.setState({
+      kanbanBoard: makeBoard(),
+      isKanbanStale: true,
+      bootstrapKanban: vi.fn().mockResolvedValue(undefined),
+    });
+    render(<KanbanScreen search={{}} />);
+    const dragHandle = screen.getByRole("button", {
+      name: t.dragColumnLabel.replace("{name}", "To Do"),
+    });
+    expect(dragHandle).toHaveAttribute("aria-disabled", "true");
+    await user.click(
+      screen.getByRole("button", { name: `${t.columnActions}: To Do` }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: t.moveColumnRight }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: t.manageTagsAction }));
+    const editTag = await screen.findByRole("button", {
+      name: `${t.tagEditAction}: Work`,
+    });
+    expect(editTag).toBeDisabled();
+    act(() => useApp.setState({ isKanbanStale: false }));
+    expect(editTag).toBeEnabled();
+    expect(dragHandle).toHaveAttribute("aria-disabled", "false");
   });
 
   test("keeps columns visible with a clear banner when filters match zero cards and explains multi-tag AND matching", async () => {

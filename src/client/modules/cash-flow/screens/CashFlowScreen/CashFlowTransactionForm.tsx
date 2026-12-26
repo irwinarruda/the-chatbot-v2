@@ -143,7 +143,7 @@ export function CashFlowTransactionForm({
     setDescription("");
     setBankAccount(bankAccounts[0] ?? "");
     setCategory(expenseCategories[0] ?? "");
-  }, [open, bankAccounts, expenseCategories, transaction]);
+  }, [open, transaction]);
 
   return (
     <form

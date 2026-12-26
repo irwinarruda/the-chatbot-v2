@@ -256,4 +256,32 @@ describe("CashFlowScreen", () => {
     });
     expect(within(dialog).getByText(t.errorUpdating)).toBeInTheDocument();
   });
+
+  test("shows the kept rows at once but waits for fresh data before they can be changed", () => {
+    useApp.setState({
+      bootstrapCashFlow: async () => {},
+      isCashFlowBootstrapping: true,
+      isCashFlowStale: true,
+      cashFlowDashboard: {
+        transactions: createTransactions(1),
+        bankAccounts: ["NuConta"],
+        expenseCategories: ["Food"],
+        earningCategories: [],
+        bankAccountStatuses: [],
+      },
+    });
+    render(<CashFlowScreen search={{}} />);
+    const row = within(screen.getByRole("article"));
+    const deleteButton = row.getByRole("button", {
+      name: t.deleteTransactionAction,
+    });
+    expect(deleteButton).toBeDisabled();
+    act(() =>
+      useApp.setState({
+        isCashFlowBootstrapping: false,
+        isCashFlowStale: false,
+      }),
+    );
+    expect(deleteButton).toBeEnabled();
+  });
 });

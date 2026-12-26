@@ -295,4 +295,49 @@ describe("KanbanService", () => {
     await store.getState().bootstrapKanban();
     expect(store.getState().kanbanBoard).toBe(kanbanBoard);
   });
+
+  test("keeps a second edit queued while the first one is still being saved during a refresh", async () => {
+    const firstSaved = createDeferred<undefined>();
+    const secondSaved = createDeferred<undefined>();
+    const boardArrives = createDeferred<undefined>();
+    let serverCards = [cardOne, cardTwo];
+    const repo = createFakeRepository();
+    container.register("KanbanRepository", repo);
+    const store = create<KanbanService>()(computed(createKanbanService));
+    await store.getState().bootstrapKanban();
+    repo.getBoard.mockImplementation(async () => {
+      const board = { ...baseBoard, cards: serverCards };
+      await boardArrives.promise;
+      return board;
+    });
+    repo.updateCard.mockImplementation(async (cardId, patch) => {
+      await (cardId === cardOne.id ? firstSaved : secondSaved).promise;
+      serverCards = serverCards.map((card) =>
+        card.id === cardId ? { ...card, title: patch.title ?? "" } : card,
+      );
+      const card = serverCards.find((item) => item.id === cardId) ?? cardOne;
+      return { card, cards: serverCards };
+    });
+
+    const first = store
+      .getState()
+      .updateKanbanCard(cardOne.id, { title: "First edit" });
+    const refresh = store.getState().bootstrapKanban();
+    const second = store
+      .getState()
+      .updateKanbanCard(cardTwo.id, { title: "Second edit" });
+    firstSaved.resolve(undefined);
+    await first;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    secondSaved.resolve(undefined);
+    await second;
+    boardArrives.resolve(undefined);
+    await refresh;
+
+    expect(store.getState().kanbanCards.map((card) => card.title)).toEqual([
+      "First edit",
+      "Second edit",
+    ]);
+    expect(store.getState().isKanbanStale).toBe(false);
+  });
 });
