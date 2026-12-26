@@ -145,7 +145,7 @@ export class MessagingService {
     const { channelMessageId } = receiveMessage;
     if (await this.chats.hasChannelMessage(channelMessageId)) return;
     if (!(await this.isAllowedSender(receiveMessage))) return;
-    let chat = await this.getChatByChannelAddress(
+    let chat = await this.chats.findUncompactedByChannelAddress(
       receiveMessage.fromAddress,
       receiveMessage.channel,
     );
