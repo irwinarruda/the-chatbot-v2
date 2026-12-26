@@ -37,7 +37,7 @@ export class AiAgentService {
     private tools: ToolExecutor,
   ) {}
 
-  mayHaveWritten(chat: Chat, turnId: string): boolean {
+  hasPossibleWrite(chat: Chat, turnId: string): boolean {
     return chat.messages.some((message) => {
       const { content } = message;
       if (

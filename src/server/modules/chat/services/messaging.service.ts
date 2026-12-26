@@ -282,7 +282,7 @@ export class MessagingService {
           ...toExceptionAttributes(ex),
         },
       });
-      const template = this.agent.mayHaveWritten(chat, message.turnId)
+      const template = this.agent.hasPossibleWrite(chat, message.turnId)
         ? MessageTemplate.ReplyFailedAfterWrite
         : MessageTemplate.UnexpectedError;
       let text =
