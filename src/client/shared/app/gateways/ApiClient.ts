@@ -12,7 +12,7 @@ export class ApiClient {
   async request(url: string, options?: RequestInit): Promise<Response> {
     const { signal } = this.controller;
     const requestSignal = options?.signal
-      ? AbortSignal.any([signal, options.signal])
+      ? combineSignals([signal, options.signal])
       : signal;
     const response = await fetch(url, { ...options, signal: requestSignal });
     signal.throwIfAborted();
@@ -25,3 +25,14 @@ export class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
+function combineSignals(signals: AbortSignal[]) {
+  const controller = new AbortController();
+  for (const signal of signals) {
+    if (signal.aborted) controller.abort(signal.reason);
+    signal.addEventListener("abort", () => controller.abort(signal.reason), {
+      signal: controller.signal,
+    });
+  }
+  return controller.signal;
+}

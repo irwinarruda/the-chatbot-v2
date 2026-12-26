@@ -87,19 +87,21 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
       unsavedTodoStatuses.delete(id);
       return { unsavedTodoStatuses };
     });
-    if (!currentFilters || isCancelled(failure)) return;
+    if (isCancelled(failure)) return;
     if (failure) {
       const { status } = savedTodo;
       set((state) => {
         let selectedTodo = state.selectedTodo;
         if (selectedTodo?.id === id) selectedTodo = { ...selectedTodo, status };
+        let todoError = state.todoError;
+        if (currentFilters) todoError = clientError(failure, "saving");
         return {
           todos: state.todos.map((item) => {
             if (item.id === id) return { ...item, status };
             return item;
           }),
           selectedTodo,
-          todoError: clientError(failure, "saving"),
+          todoError,
         };
       });
       return;
@@ -110,6 +112,7 @@ export const createTodoService: StateCreator<TodoService> = (set, get) => {
         return item;
       }),
     }));
+    if (!currentFilters) return;
     if (!isTodoBootstrapping && listRequest === previousListRequest) return;
     const { bootstrapTodos, todoError } = get();
     const refresh = bootstrapTodos(currentFilters);

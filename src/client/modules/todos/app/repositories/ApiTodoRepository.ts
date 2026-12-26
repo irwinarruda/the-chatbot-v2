@@ -30,10 +30,12 @@ export const apiTodoRepository: TodoRepository = {
   },
 
   async getTodo(id: string): Promise<TodoResponseDTO> {
-    const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
-      signal: AbortSignal.timeout(requestTimeoutMs),
+    return withTimeLimit(async (signal) => {
+      const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
+        signal,
+      });
+      return TodoItemResponseDTO.parse(await response.json()).todo;
     });
-    return TodoItemResponseDTO.parse(await response.json()).todo;
   },
 
   async createTodo(dto: CreateTodoRequestDTO): Promise<TodoResponseDTO> {
@@ -50,14 +52,17 @@ export const apiTodoRepository: TodoRepository = {
     dto: SaveTodoRequestDTO,
   ): Promise<TodoResponseDTO> {
     const isShort = !dto.description;
-    const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
-      method: "PATCH",
-      keepalive: isShort,
-      signal: isShort ? AbortSignal.timeout(requestTimeoutMs) : undefined,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dto),
-    });
-    return TodoItemResponseDTO.parse(await response.json()).todo;
+    async function save(signal?: AbortSignal) {
+      const response = await apiClient.request(`/api/v1/web/todos/${id}`, {
+        method: "PATCH",
+        keepalive: isShort,
+        signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dto),
+      });
+      return TodoItemResponseDTO.parse(await response.json()).todo;
+    }
+    return isShort ? withTimeLimit(save) : save();
   },
 
   async deleteTodo(id: string): Promise<void> {
@@ -66,3 +71,13 @@ export const apiTodoRepository: TodoRepository = {
     });
   },
 };
+
+async function withTimeLimit<T>(send: (limit: AbortSignal) => Promise<T>) {
+  const limit = AbortSignal.timeout(requestTimeoutMs);
+  try {
+    return await send(limit);
+  } catch (error) {
+    limit.throwIfAborted();
+    throw error;
+  }
+}

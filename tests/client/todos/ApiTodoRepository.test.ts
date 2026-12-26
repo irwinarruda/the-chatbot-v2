@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { apiTodoRepository } from "~/client/modules/todos/app/repositories/ApiTodoRepository";
 import { toTodoDueDateRequestValue } from "~/client/modules/todos/parsers/TodoDueDate";
+import { apiClient } from "~/client/shared/app/gateways/ApiClient";
 
 const todoId = "d8749e8c-57a9-4b9c-b6f7-392238f63312";
 const todoResponse = {
@@ -72,6 +73,41 @@ describe("apiTodoRepository", () => {
       apiTodoRepository.updateTodo(todoId, { description: "Long text" }),
     ).resolves.toMatchObject({ id: todoId });
   });
+
+  test.each(["answer", "answer's body"])(
+    "tells a missing %s from signing out in browsers that report both as cancelled",
+    async (missing) => {
+      const limits: AbortController[] = [];
+      vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+        const limit = new AbortController();
+        limits.push(limit);
+        return limit.signal;
+      });
+      const requested = vi.fn();
+      vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+        const cancelled = new Promise<never>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Fetch is aborted", "AbortError")),
+          );
+        });
+        requested();
+        if (missing === "answer") return cancelled;
+        return Promise.resolve({ ok: true, json: () => cancelled });
+      });
+
+      const late = apiTodoRepository.updateTodo(todoId, {
+        status: "Completed",
+      });
+      const signedOut = apiTodoRepository.getTodo(todoId);
+      const outcomes = Promise.allSettled([late, signedOut]);
+      await vi.waitFor(() => expect(requested).toHaveBeenCalledTimes(2));
+      limits[0]?.abort(new DOMException("No answer", "TimeoutError"));
+      await expect(late).rejects.toMatchObject({ name: "TimeoutError" });
+      apiClient.cancelPendingRequests();
+      await expect(signedOut).rejects.toMatchObject({ name: "AbortError" });
+      await outcomes;
+    },
+  );
 
   test("maps an empty date input to an explicit clear value", () => {
     expect(toTodoDueDateRequestValue("")).toBeNull();

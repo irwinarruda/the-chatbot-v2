@@ -393,6 +393,24 @@ describe("Ticking todos", () => {
     expect(service.listTodos).toHaveBeenCalledTimes(2);
   });
 
+  test("undoes a refused tick in the home list without announcing it there", async () => {
+    const tick = createDeferred<TodoDTO>();
+    const service = createService();
+    service.listTodos.mockResolvedValue([firstTodo]);
+    service.updateTodo.mockReturnValueOnce(tick.promise);
+    const store = createTickStore(service);
+    await store.getState().bootstrapTodos({ status: "Pending" });
+    const refused = store.getState().setTodoStatus("first", "Completed");
+    store.getState().resetTodos();
+    await store.getState().bootstrapTodos();
+    expect(store.getState().pendingTodoCount).toBe(0);
+    tick.reject(new ApiError("Todo not found", 404));
+    await refused;
+    expect(store.getState().pendingTodoCount).toBe(1);
+    expect(store.getState().todoError).toBeUndefined();
+    expect(service.listTodos).toHaveBeenCalledTimes(2);
+  });
+
   test("sends nothing more once signing out cancelled the pending tick", async () => {
     const tick = createDeferred<TodoDTO>();
     const service = createService();

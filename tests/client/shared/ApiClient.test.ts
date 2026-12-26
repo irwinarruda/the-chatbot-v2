@@ -3,7 +3,10 @@ import { ApiClient } from "~/client/shared/app/gateways/ApiClient";
 import { ApiError, parseApiError } from "~/client/shared/error/ApiError";
 import { createDeferred } from "~/tests/support/create-deferred";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("ApiClient", () => {
   test("preserves server explanations and details with the real HTTP status", async () => {
@@ -67,6 +70,18 @@ describe("ApiClient", () => {
     const request = client.request("/api/v1/web/todos", { signal });
     client.cancelPendingRequests();
     await expect(request).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  test("sends a request with its own time limit in browsers that cannot combine signals", async () => {
+    vi.spyOn(AbortSignal, "any").mockImplementation(() => {
+      throw new TypeError("AbortSignal.any is not a function");
+    });
+    const client = new ApiClient();
+    const fetchMock = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", fetchMock);
+    const { signal } = new AbortController();
+    await client.request("/api/v1/web/todos", { signal });
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   test("a cancelled session's late 401 cannot expire its replacement", async () => {
