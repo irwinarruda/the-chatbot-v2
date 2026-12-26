@@ -20,7 +20,7 @@ vi.mock("~/client/shared/components/terminal/AppShell", () => ({
 const initialState = useApp.getState();
 const skipsUnseenRows = "[content-visibility:auto]";
 
-function makeTodo(index: number, patch: Partial<TodoDTO> = {}): TodoDTO {
+function makeTodo(index: number): TodoDTO {
   return {
     id: `todo-${index}`,
     name: `Todo ${index}`,
@@ -28,7 +28,6 @@ function makeTodo(index: number, patch: Partial<TodoDTO> = {}): TodoDTO {
     status: "Pending",
     createdAt: "2026-07-10T12:00:00.000Z",
     updatedAt: "2026-07-10T12:00:00.000Z",
-    ...patch,
   };
 }
 
@@ -52,22 +51,24 @@ describe("TodoScreen", () => {
     expect(getRow("Todo 0")).not.toHaveClass(skipsUnseenRows);
   });
 
-  test("skips unseen rows of a very long list and reserves a height that fits each one", () => {
-    renderTodos([
-      ...Array.from({ length: 200 }, (_, index) => makeTodo(index)),
-      makeTodo(200, { dueDate: "2026-07-21T12:00:00.000Z" }),
-      makeTodo(201, { description: "Review the estimate" }),
-    ]);
+  test("skips unseen rows of a very long list", () => {
+    renderTodos(Array.from({ length: 201 }, (_, index) => makeTodo(index)));
 
-    expect(getRow("Todo 0")).toHaveClass(
-      skipsUnseenRows,
-      "[contain-intrinsic-size:auto_2.8rem]",
+    expect(getRow("Todo 0")).toHaveClass(skipsUnseenRows);
+  });
+
+  test("reserves the height each row had when the page was left, so going back lands on the same row", () => {
+    const todos = Array.from({ length: 201 }, (_, index) => makeTodo(index));
+    const { unmount } = renderTodos(todos);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 300, 62.5),
     );
-    expect(getRow("Todo 200")).toHaveClass(
-      "[contain-intrinsic-size:auto_4rem]",
-    );
-    expect(getRow("Todo 201")).toHaveClass(
-      "[contain-intrinsic-size:auto_6rem]",
-    );
+    unmount();
+    vi.restoreAllMocks();
+
+    renderTodos([...todos, makeTodo(201)]);
+
+    expect(getRow("Todo 0")?.style.containIntrinsicSize).toBe("auto 62.5px");
+    expect(getRow("Todo 201")?.style.containIntrinsicSize).toBeFalsy();
   });
 });
