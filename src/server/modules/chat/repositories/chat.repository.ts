@@ -52,6 +52,34 @@ export class ChatRepository {
     return rows.map(restoreMessage);
   }
 
+  async findUncompactedByChannelAddress(
+    channelAddress: string,
+    channel: ChatChannel,
+  ): Promise<Chat | undefined> {
+    const { sql } = this.database;
+    const address =
+      channel === ChatChannel.WhatsApp
+        ? sql`c.whatsapp_address`
+        : sql`c.web_address`;
+    const dbChats = await sql<DbUncompactedChat[]>`
+      SELECT c.*, ARRAY(
+        SELECT DISTINCT m.turn_id FROM messages m
+        WHERE m.id_chat = c.id
+        AND m.sequence
+          > (c.conversation_summary->>'compactedThroughSequence')::bigint
+      ) AS uncompacted_turn_ids
+      FROM chats c
+      WHERE ${address} = ${channelAddress}
+      AND c.is_deleted = false
+      ORDER BY c.created_at DESC
+      LIMIT 1
+    `;
+    const dbChat = dbChats[0];
+    if (!dbChat) return undefined;
+    if (!dbChat.conversation_summary) return this.hydrate(dbChat);
+    return this.hydrate(dbChat, dbChat.uncompacted_turn_ids);
+  }
+
   async create(
     chat: Chat,
     sql: DatabaseGatewaySql = this.database.sql,
@@ -352,16 +380,22 @@ export class ChatRepository {
     return this.hydrate(dbChat);
   }
 
-  private async hydrate(dbChat: DbChat): Promise<Chat> {
+  private async hydrate(dbChat: DbChat, turnIds?: string[]): Promise<Chat> {
+    const { sql } = this.database;
+    const inTurns = turnIds
+      ? sql`AND turn_id = ANY(${turnIds}::uuid[])`
+      : sql``;
     const dbMessages = await this.database.sql<DbMessage[]>`
       SELECT * FROM messages
       WHERE id_chat = ${dbChat.id}
+      ${inTurns}
       ORDER BY sequence ASC
     `;
     const messages = dbMessages.map(restoreMessage);
     const dbGenerations = await this.database.sql<DbAiGeneration[]>`
       SELECT * FROM ai_generations
       WHERE id_chat = ${dbChat.id}
+      ${inTurns}
       ORDER BY sequence ASC
     `;
     const generations = dbGenerations.map((dbGeneration) => {
@@ -476,4 +510,8 @@ interface DbAiGeneration {
   usage: unknown;
   diagnostics: unknown;
   created_at: Date;
+}
+
+interface DbUncompactedChat extends DbChat {
+  uncompacted_turn_ids: string[];
 }
