@@ -24,6 +24,7 @@ export type ChatResponseProgressListener = (
 ) => void;
 
 const maximumToolRounds = 8;
+const turnTimeoutMs = 220_000;
 
 export class AiAgentService {
   constructor(
@@ -45,6 +46,7 @@ export class AiAgentService {
     if (!chat.idUser) {
       throw new UnauthorizedException("Authenticated user is required");
     }
+    const signal = AbortSignal.timeout(turnTimeoutMs);
     const runtimeModel = await this.aiModelService.getForUser(chat.idUser);
     for (const message of chat.messages) {
       if (
@@ -73,6 +75,7 @@ export class AiAgentService {
         tools,
         sourceMessage.turnId,
         runtimeModel,
+        signal,
       );
       const response = await this.aiChatGateway.complete(
         {
@@ -101,6 +104,7 @@ export class AiAgentService {
             arguments: progress.call.arguments,
           });
         },
+        signal,
       );
       const toolCalls = response.items.filter(
         (item) => item.type === MessageContentType.ToolCall,

@@ -15,6 +15,8 @@ import {
   LogSeverity,
 } from "~/server/shared/gateways/logger";
 
+const classificationTimeoutMs = 60_000;
+
 export class TransactionClassifierService {
   constructor(
     private aiChatGateway: AiChatGateway,
@@ -97,6 +99,7 @@ export class TransactionClassifierService {
     idUser: string,
     model: AiModelSelectionDTO,
   ): Promise<T> {
+    const signal = AbortSignal.timeout(classificationTimeoutMs);
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const response = await this.aiChatGateway.generateText(
@@ -104,6 +107,7 @@ export class TransactionClassifierService {
           model,
           prompt,
           payload,
+          signal,
         );
         const json = response
           .replace(/^\s*```(?:json)?\s*/i, "")

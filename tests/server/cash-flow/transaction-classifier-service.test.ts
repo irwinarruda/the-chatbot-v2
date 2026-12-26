@@ -1,20 +1,28 @@
+import { vi } from "vitest";
 import { ValidationException } from "~/domain/shared/domain-errors";
 import { TransactionClassifierService } from "~/server/modules/cash-flow/services/transaction-classifier.service";
+import type { AiModelSelectionDTO } from "~/server/modules/chat/gateways/ai-chat";
 import { TestAiChatGateway } from "~/server/modules/chat/gateways/test.ai-chat";
 import { LogSeverity } from "~/server/shared/gateways/logger";
 import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
 
 class AnsweringAiChatGateway extends TestAiChatGateway {
-  constructor(private answer: () => Promise<string>) {
+  constructor(private answer: (signal?: AbortSignal) => Promise<string>) {
     super();
   }
 
-  override generateText(): Promise<string> {
-    return this.answer();
+  override generateText(
+    _idUser: string,
+    _model: AiModelSelectionDTO,
+    _systemPrompt: string,
+    _userText: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    return this.answer(signal);
   }
 }
 
-function classify(answer: () => Promise<string>) {
+function classify(answer: (signal?: AbortSignal) => Promise<string>) {
   const logger = new TestLoggerGateway();
   const classifier = new TransactionClassifierService(
     new AnsweringAiChatGateway(answer),
@@ -71,5 +79,28 @@ describe("TransactionClassifierService", () => {
         attributes: { "exception.type": "SyntaxError" },
       },
     ]);
+  });
+
+  test("gives up on a provider that never answers", async () => {
+    const deadline = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(deadline.signal);
+    try {
+      const { classification } = classify(
+        (signal) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener("abort", () =>
+              reject(new ValidationException("The provider did not answer")),
+            );
+          }),
+      );
+      deadline.abort();
+      await expect(classification).rejects.toThrow(
+        "Could not determine classification or bank account.",
+      );
+    } finally {
+      timeout.mockRestore();
+    }
   });
 });

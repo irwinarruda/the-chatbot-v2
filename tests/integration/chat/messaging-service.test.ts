@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
+import { vi } from "vitest";
 import { createAiContextCompactionPolicy } from "~/domain/chat/ai-context-compaction-policy";
 import { Chat } from "~/domain/chat/chat";
 import { ChatChannel } from "~/domain/chat/chat-channel";
@@ -12,7 +13,10 @@ import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
 import { ToolResultStatus } from "~/domain/chat/tool-result-status";
 import { User } from "~/domain/identity/user";
 import { ValidationException } from "~/domain/shared/domain-errors";
-import type { AiChatContextMessageDTO } from "~/server/modules/chat/gateways/ai-chat";
+import type {
+  AiChatContextMessageDTO,
+  AiChatGateway,
+} from "~/server/modules/chat/gateways/ai-chat";
 import { TestWhatsAppMessagingGateway } from "~/server/modules/chat/gateways/test.whatsapp-messaging";
 import {
   MessageLoader,
@@ -1287,6 +1291,39 @@ describe("MessagingService", () => {
 
     expect(chat?.getChannelMessages()).toHaveLength(2);
     expect(chat?.toJSON().messages).toHaveLength(2);
+  });
+
+  test("a provider that never answers ends the turn with an error message", async () => {
+    await orquestrator.clearDatabase();
+    const user = await orquestrator.createUser({
+      phoneNumber: "5511912345678",
+    });
+    const webAddress = user.email ?? "";
+    const deadline = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(deadline.signal);
+    const aiGateway: AiChatGateway = orquestrator.aiGateway;
+    const complete = vi.spyOn(aiGateway, "complete").mockImplementation(
+      (_request, _onProgress, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () =>
+            reject(new ValidationException("The provider did not answer")),
+          );
+          deadline.abort();
+        }),
+    );
+    try {
+      const chat = await orquestrator.messagingService.receiveWebMessage(
+        webAddress,
+        { text: "hello" },
+      );
+      expect(chat?.messages).toHaveLength(2);
+      expect(chat?.messages.at(-1)?.text).toContain("Algo deu errado");
+    } finally {
+      timeout.mockRestore();
+      complete.mockRestore();
+    }
   });
 
   test("web responses publish reasoning and persisted tool lifecycle progress", async () => {

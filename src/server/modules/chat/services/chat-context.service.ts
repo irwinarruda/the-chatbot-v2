@@ -35,6 +35,7 @@ export class ChatContextService {
     tools: AiToolDefinitionDTO[],
     reasoningTurnId: string,
     model: AiModelSelectionDTO,
+    signal?: AbortSignal,
   ): Promise<AiChatContextMessageDTO[]> {
     if (!chat.idUser) {
       throw new UnauthorizedException("Authenticated user is required");
@@ -81,7 +82,7 @@ export class ChatContextService {
           channelAddress,
           Math.floor(policy.hardInputTokens * summaryInputRatio),
         );
-        await this.compactChat(chat, turns, model);
+        await this.compactChat(chat, turns, model, signal);
       } catch (error) {
         if (requestTokens > policy.hardInputTokens) throw error;
         this.logger.emit({
@@ -254,6 +255,7 @@ export class ChatContextService {
     chat: Chat,
     turns: Message[][],
     model: AiModelSelectionDTO,
+    signal?: AbortSignal,
   ): Promise<void> {
     if (!chat.idUser) {
       throw new UnauthorizedException("Authenticated user is required");
@@ -273,6 +275,7 @@ export class ChatContextService {
       model,
       this.toAiContextMessages(chat, messages),
       previousSummary,
+      signal,
     );
     chat.setSummary(
       new ConversationSummary({

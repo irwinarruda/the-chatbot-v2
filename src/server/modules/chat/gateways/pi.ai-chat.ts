@@ -43,6 +43,13 @@ const summaryCandidateSchema = z.object({
   durableFacts: z.array(z.string()),
 });
 
+const requestPolicy = {
+  maxRetries: 2,
+  maxRetryDelayMs: 15_000,
+  timeoutMs: 45_000,
+} satisfies SimpleStreamOptions;
+const reasoningTimeoutMs = 120_000;
+
 export interface AiCredentialStoreFactory {
   create(idUser: string): AiCredentialStore;
 }
@@ -113,6 +120,7 @@ export class PiAiChatGateway implements AiChatGateway {
   async complete(
     request: AiCompletionRequestDTO,
     onProgress?: (progress: AiCompletionProgressDTO) => void,
+    signal?: AbortSignal,
   ): Promise<AiCompletionResponseDTO> {
     const models = this.createModels(
       this.credentialStores?.create(request.idUser),
@@ -122,12 +130,13 @@ export class PiAiChatGateway implements AiChatGateway {
       request.channelAddress,
       request.memory,
     );
-    const options: SimpleStreamOptions = {};
+    const options: SimpleStreamOptions = { ...requestPolicy, signal };
     if (request.model.provider === "openai-codex") {
       options.transport = "sse";
     }
     if (request.reasoningEffort !== ReasoningEffort.Off) {
       options.reasoning = request.reasoningEffort;
+      options.timeoutMs = reasoningTimeoutMs;
     }
     const context = {
       systemPrompt,
@@ -195,11 +204,12 @@ export class PiAiChatGateway implements AiChatGateway {
     selection: AiModelSelectionDTO,
     systemPrompt: string,
     userText: string,
+    signal?: AbortSignal,
   ): Promise<string> {
     const models = this.createModels(this.credentialStores?.create(idUser));
     const model = this.getModel(selection, models);
     try {
-      const options: SimpleStreamOptions = {};
+      const options: SimpleStreamOptions = { ...requestPolicy, signal };
       if (selection.provider === "openai-codex") {
         options.transport = "sse";
       }
@@ -234,6 +244,7 @@ export class PiAiChatGateway implements AiChatGateway {
     model: AiModelSelectionDTO,
     messages: AiChatContextMessageDTO[],
     existingSummary?: ConversationSummary,
+    signal?: AbortSignal,
   ): Promise<AiSummaryCandidateDTO> {
     const existingSummaryText = existingSummary
       ? JSON.stringify({
@@ -250,6 +261,7 @@ export class PiAiChatGateway implements AiChatGateway {
       model,
       systemPrompt,
       JSON.stringify(messages),
+      signal,
     );
     const jsonText = raw
       .replace(/^\s*```(?:json)?\s*/i, "")

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { MessageContentType } from "~/domain/chat/message-content-type";
 import { MessageRole } from "~/domain/chat/message-role";
 import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
@@ -16,6 +16,160 @@ function createGateway() {
     model: "glm-5.2",
   });
 }
+
+const encoder = new TextEncoder();
+const replyChunk = `data: ${JSON.stringify({
+  id: "test-completion",
+  object: "chat.completion.chunk",
+  created: 1,
+  model: "glm-5.2",
+  choices: [{ index: 0, delta: { content: "Done" }, finish_reason: "stop" }],
+})}\n\n`;
+
+function streamOf(start: (stream: ReadableStreamDefaultController) => void) {
+  return new Response(new ReadableStream({ start }), {
+    headers: { "Content-Type": "text/event-stream" },
+  });
+}
+
+async function reply() {
+  return streamOf((stream) => {
+    stream.enqueue(encoder.encode(`${replyChunk}data: [DONE]\n\n`));
+    stream.close();
+  });
+}
+
+function answerAfter(ms: number): typeof fetch {
+  return (_url, init) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve(reply()), ms);
+      init?.signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(init.signal?.reason);
+      });
+    });
+}
+
+function complete(
+  signal?: AbortSignal,
+  reasoningEffort: ReasoningEffort = ReasoningEffort.Off,
+) {
+  const gateway = createGateway();
+  return gateway.complete(
+    {
+      idUser: "test-user",
+      model: gateway.getDefaultModel(),
+      channelAddress: "user@example.com",
+      messages: [
+        {
+          role: MessageRole.User,
+          content: { type: MessageContentType.Text, text: "hello" },
+          timestamp: 1,
+        },
+      ],
+      tools: [],
+      reasoningEffort,
+    },
+    undefined,
+    signal,
+  );
+}
+
+describe("PiAiChatGateway when the provider fails", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test.each([
+    ["a rate limit", async () => new Response("{}", { status: 429 })],
+    ["an outage", async () => new Response("{}", { status: 503 })],
+    ["a dropped connection", () => Promise.reject(new TypeError("dropped"))],
+  ])("asks again after %s", async (_failure, fail) => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementationOnce(fail)
+      .mockImplementationOnce(fail)
+      .mockImplementation(reply);
+    const completion = complete();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(completion).resolves.toMatchObject({
+      items: [{ text: "Done" }],
+    });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  test("does not ask again when the credential is refused", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("{}", { status: 401 }));
+    await expect(complete()).rejects.toThrow(ValidationException);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("asks again when the provider never starts answering", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementationOnce(answerAfter(600_000))
+      .mockImplementation(reply);
+    const completion = complete();
+    await vi.advanceTimersByTimeAsync(50_000);
+    await expect(completion).resolves.toMatchObject({
+      items: [{ text: "Done" }],
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("lets a reasoning model start late", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(answerAfter(110_000));
+    const completion = complete(undefined, ReasoningEffort.High);
+    await vi.advanceTimersByTimeAsync(111_000);
+    await expect(completion).resolves.toMatchObject({
+      items: [{ text: "Done" }],
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("stops asking once the request is aborted", async () => {
+    const abort = new AbortController();
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      setTimeout(() => abort.abort(), 10);
+      return new Response("{}", { status: 503 });
+    });
+    await expect(complete(abort.signal)).rejects.toThrow(ValidationException);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("does not replay an answer that broke midway", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      streamOf((stream) => {
+        stream.enqueue(encoder.encode(replyChunk));
+        stream.error(new TypeError("terminated"));
+      }),
+    );
+    await expect(complete()).rejects.toThrow(ValidationException);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("ends an answer that stalls midway when the request is aborted", async () => {
+    const abort = new AbortController();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) =>
+      streamOf((stream) => {
+        stream.enqueue(encoder.encode(replyChunk));
+        init?.signal?.addEventListener("abort", () =>
+          stream.error(init.signal?.reason),
+        );
+        setTimeout(() => abort.abort(), 10);
+      }),
+    );
+    await expect(complete(abort.signal)).rejects.toThrow(ValidationException);
+  });
+});
 
 describe("PiAiChatGateway", () => {
   test("starts with GLM-5.2 on the China Coding Plan", async () => {

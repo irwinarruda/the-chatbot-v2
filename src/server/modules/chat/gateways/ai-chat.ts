@@ -35,6 +35,7 @@ export interface AiChatGateway {
   complete(
     request: AiCompletionRequestDTO,
     onProgress?: (progress: AiCompletionProgressDTO) => void,
+    signal?: AbortSignal,
   ): Promise<AiCompletionResponseDTO>;
   estimateInputTokens(request: AiInputEstimateRequestDTO): number;
   generateText(
@@ -42,11 +43,13 @@ export interface AiChatGateway {
     model: AiModelSelectionDTO,
     systemPrompt: string,
     userText: string,
+    signal?: AbortSignal,
   ): Promise<string>;
   generateSummary(
     idUser: string,
     model: AiModelSelectionDTO,
     messages: AiChatContextMessageDTO[],
     existingSummary?: ConversationSummary,
+    signal?: AbortSignal,
   ): Promise<AiSummaryCandidateDTO>;
 }
