@@ -529,16 +529,17 @@ export class GoogleCashFlowSpreadsheetGateway
     const ranges = (spreadsheet.data.sheets ?? []).flatMap(({ properties }) => {
       const title = properties?.title ?? "";
       const grid = properties?.gridProperties;
+      const lastRow = Math.min(grid?.rowCount ?? 0, flowLastRow);
       if (
         !this.isFlowTitle(title) ||
-        (grid?.rowCount ?? 0) < flowLastRow ||
+        lastRow <= flowBalancesRow ||
         (grid?.columnCount ?? 0) < columnCount
       )
         return [];
       const quotedTitle = this.quoteSheetName(title);
       return [
         `${quotedTitle}!B${flowYearRow + 1}`,
-        `${quotedTitle}!B${flowBalancesRow + 1}:${balanceColumn}${flowLastRow}`,
+        `${quotedTitle}!B${flowBalancesRow + 1}:${balanceColumn}${lastRow}`,
       ];
     });
     if (ranges.length === 0) {
@@ -672,6 +673,8 @@ export class GoogleCashFlowSpreadsheetGateway
     if (this.isRateLimitError(ex)) {
       return new TooManyRequestsException(
         "Google is busy right now, try again in a minute",
+        undefined,
+        ex instanceof Error ? ex : undefined,
       );
     }
     if (this.isMissingAccessError(ex)) {

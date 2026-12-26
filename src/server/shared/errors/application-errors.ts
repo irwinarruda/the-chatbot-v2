@@ -115,13 +115,14 @@ export class PayloadTooLargeException extends AppError {
 }
 
 export class TooManyRequestsException extends AppError {
-  constructor(message?: string, action?: string) {
+  constructor(message?: string, action?: string, cause?: Error) {
     super(
       message ?? "Too many requests were made.",
       action ?? "Wait a minute and try again.",
       "TooManyRequestsException",
       429,
     );
+    if (cause) this.cause = cause;
   }
 }
 

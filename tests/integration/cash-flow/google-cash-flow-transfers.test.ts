@@ -395,7 +395,10 @@ describe("Google Sheets limits and failures", () => {
       const { gateway, get, batchUpdate } = setup([row("NuConta", "-20", "")]);
       get.mockRejectedValue(quotaError);
       await expect(run(gateway)).rejects.toThrow(TooManyRequestsException);
-      await expect(run(gateway)).rejects.toThrow("try again in a minute");
+      await expect(run(gateway)).rejects.toMatchObject({
+        message: expect.stringContaining("try again in a minute"),
+        cause: quotaError,
+      });
       expect(batchUpdate).not.toHaveBeenCalled();
     },
   );
@@ -529,4 +532,32 @@ describe("Google Sheets dashboard", () => {
     expect(ranges.join()).not.toContain("2020");
     expect(ranges.join()).not.toContain("antigo");
   });
+
+  test.each([
+    [120, "S120"],
+    [130, "S130"],
+    [135, "S135"],
+    [136, "S135"],
+  ])(
+    "reads the balances of a yearly sheet with %i rows without going past its end",
+    async (rowCount, lastCell) => {
+      const { gateway, get } = setup();
+      get.mockResolvedValueOnce({
+        data: { sheets: [properties("Fluxo de Caixa", rowCount)] },
+      });
+      get.mockResolvedValueOnce({
+        data: { sheets: [flow("Fluxo de Caixa", 2026, 512.345)] },
+      });
+      await expect(
+        gateway.getBankAccountsStatus(
+          transfer,
+          new Date("2026-09-04T12:00:00Z"),
+        ),
+      ).resolves.toEqual([{ bankAccount: "NuConta", balance: 512.345 }]);
+      expect(get.mock.calls[1][0].ranges).toEqual([
+        "'Fluxo de Caixa'!B4",
+        `'Fluxo de Caixa'!B120:${lastCell}`,
+      ]);
+    },
+  );
 });
