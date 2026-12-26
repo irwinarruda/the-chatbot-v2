@@ -37,8 +37,56 @@ async function startSharedChat(text: string, channelMessageId: string) {
   `;
 }
 
-async function sendTurns(count: number, label = "Message") {
-  for (let i = 0; i < count; i++) await sendWeb(`${label} ${i}`);
+async function seedTurns(count: number, label = "Message") {
+  await sendWeb(`${label} 0`);
+  await orquestrator.database.sql`
+    WITH first_turn AS (
+      SELECT * FROM messages
+      WHERE turn_id = (
+        SELECT turn_id FROM messages ORDER BY sequence DESC LIMIT 1
+      )
+    ),
+    new_turns AS MATERIALIZED (
+      SELECT
+        number,
+        gen_random_uuid() AS turn_id,
+        gen_random_uuid() AS generation_id
+      FROM generate_series(1, ${count - 1}::int) AS number
+    ),
+    new_generations AS (
+      INSERT INTO ai_generations (
+        id, id_chat, turn_id, provider, model, api,
+        reasoning_effort, finish_reason, usage
+      )
+      SELECT
+        t.generation_id, g.id_chat, t.turn_id, g.provider, g.model, g.api,
+        g.reasoning_effort, g.finish_reason, g.usage
+      FROM ai_generations g
+      CROSS JOIN new_turns t
+      WHERE g.id IN (SELECT generation_id FROM first_turn)
+      ORDER BY t.number
+    )
+    INSERT INTO messages (
+      id_chat, turn_id, role, audience, content, generation_id
+    )
+    SELECT
+      m.id_chat, t.turn_id, m.role, m.audience,
+      jsonb_set(
+        m.content,
+        '{text}',
+        to_jsonb(
+          replace(
+            m.content->>'text',
+            ${`${label} 0`}::text,
+            ${`${label} `}::text || t.number
+          )
+        )
+      ),
+      CASE WHEN m.generation_id IS NOT NULL THEN t.generation_id END
+    FROM first_turn m
+    CROSS JOIN new_turns t
+    ORDER BY t.number, m.sequence
+  `;
 }
 
 async function readFullChat(): Promise<Chat> {
@@ -110,7 +158,7 @@ describe("history loaded for a turn", () => {
 
   test("only the turns after the summary cursor are loaded, on both channels", async () => {
     await startSharedChat("Message from WhatsApp", "wa-first");
-    await sendTurns(turnsBeforeCompaction);
+    await seedTurns(turnsBeforeCompaction);
     await sendWeb("/compact");
     const full = await readFullChat();
     const cursor = full.summary?.compactedThroughSequence ?? 0;
@@ -134,7 +182,7 @@ describe("history loaded for a turn", () => {
 
   test("a WhatsApp turn does not read what the summary already covers", async () => {
     await startSharedChat("Message from WhatsApp", "wa-first");
-    await sendTurns(turnsBeforeCompaction);
+    await seedTurns(turnsBeforeCompaction);
     await sendWeb("/compact");
     const restore = vi.spyOn(Chat, "restore");
 
@@ -149,7 +197,7 @@ describe("history loaded for a turn", () => {
   });
 
   test("a chat without a summary is loaded whole and an unknown address is not found", async () => {
-    await sendTurns(3);
+    await seedTurns(3);
 
     await expect(readTurnChat(webAddress, ChatChannel.Web)).resolves.toEqual(
       await readFullChat(),
@@ -170,7 +218,7 @@ describe("history loaded for a turn", () => {
   });
 
   test("a chat compacted up to its last message still answers the next one", async () => {
-    await sendTurns(2);
+    await seedTurns(2);
     const before = await readFullChat();
     await moveSummaryCursorTo(before.messages.at(-1)?.sequence);
 
@@ -185,7 +233,7 @@ describe("history loaded for a turn", () => {
   });
 
   test("messages added on top of a partial history continue the saved sequence", async () => {
-    await sendTurns(turnsBeforeCompaction);
+    await seedTurns(turnsBeforeCompaction);
     await sendWeb("/compact");
     const before = await readFullChat();
     orquestrator.aiGateway.scriptedResponses = [
@@ -229,10 +277,10 @@ describe("history loaded for a turn", () => {
   });
 
   test("a compacted chat can be compacted again", async () => {
-    await sendTurns(turnsBeforeCompaction);
+    await seedTurns(turnsBeforeCompaction);
     await sendWeb("/compact");
     const first = await readFullChat();
-    await sendTurns(3, "Later");
+    await seedTurns(3, "Later");
     await sendWeb("/compact");
 
     const second = await readFullChat();
@@ -261,9 +309,9 @@ describe("history loaded for a turn", () => {
   });
 
   test("an unconfirmed tool call from before the cursor is closed as unknown and never run again", async () => {
-    await sendTurns(1);
+    await sendWeb("Message 0");
     const { chat, chats, turnId } = await startUnconfirmedTurn("call-lost");
-    await sendTurns(1, "Overlapping");
+    await sendWeb("Overlapping 0");
     await orquestrator.database.sql`
       DELETE FROM messages WHERE content->>'type' = 'toolResult'
     `;
@@ -293,9 +341,9 @@ describe("history loaded for a turn", () => {
   });
 
   test("a confirmed tool call from before the cursor keeps its only result", async () => {
-    await sendTurns(1);
+    await sendWeb("Message 0");
     const { chat, chats, turnId } = await startUnconfirmedTurn("call-done");
-    await sendTurns(1, "Overlapping");
+    await sendWeb("Overlapping 0");
     await orquestrator.database.sql`
       DELETE FROM messages WHERE content->>'type' = 'toolResult'
     `;
@@ -322,7 +370,7 @@ describe("history loaded for a turn", () => {
 
   test("a webhook delivered again after compaction is answered once", async () => {
     await startSharedChat("Old message", "wa-old");
-    await sendTurns(turnsBeforeCompaction);
+    await seedTurns(turnsBeforeCompaction);
     await sendWeb("/compact");
     const before = await readFullChat();
     const requests = orquestrator.aiGateway.requests.length;
@@ -344,7 +392,7 @@ describe("history loaded for a turn", () => {
   });
 
   test("the snapshot after a send still shows the compacted messages", async () => {
-    await sendTurns(turnsBeforeCompaction);
+    await seedTurns(turnsBeforeCompaction);
     await sendWeb("/compact");
     const before = await readFullChat();
 
