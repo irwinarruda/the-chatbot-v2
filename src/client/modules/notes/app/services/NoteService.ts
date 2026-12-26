@@ -1,13 +1,16 @@
 import type { StateCreator } from "zustand";
 import { container } from "~/client/shared/container";
 import { type ApiError, clientError } from "~/client/shared/error/ApiError";
-import type { NoteDTO, NoteSummaryDTO } from "~/contracts/http/notes/note";
+import type {
+  NoteDTO,
+  NoteSummaryResponseDTO,
+} from "~/contracts/http/notes/note";
 import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
 
 export type NoteErrorCode = "loading" | "saving" | "deleting" | "refining";
 
 export interface NoteService {
-  notes: NoteSummaryDTO[];
+  notes: NoteSummaryResponseDTO[];
   selectedNote?: NoteDTO;
   isNoteBootstrapping: boolean;
   isNoteSubmitting: boolean;
@@ -16,7 +19,7 @@ export interface NoteService {
   resetNotes: () => void;
   closeNote: () => void;
   bootstrapNotes: (search?: string) => Promise<void>;
-  createNote: (name: string) => Promise<NoteDTO | undefined>;
+  createNote: (name: string, search?: string) => Promise<NoteDTO | undefined>;
   openNote: (id: string) => Promise<NoteDTO | undefined>;
   loadNote: (id: string) => Promise<NoteDTO | undefined>;
   updateNote: (
@@ -36,7 +39,9 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
   let view = 0;
   let listRequest = 0;
   let currentSearch: string | undefined;
+  let listError: NoteService["noteError"];
   let detailRequest = 0;
+  let detailError: NoteService["noteError"];
   let detailTarget: string | undefined;
   let pendingDetail:
     | { id: string; request: number; note: Promise<NoteDTO | undefined> }
@@ -65,10 +70,8 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
       return note;
     } catch (error) {
       if (request === detailRequest) {
-        set({
-          noteError: clientError(error, "loading"),
-          selectedNote: undefined,
-        });
+        detailError = clientError(error, "loading");
+        set({ noteError: detailError, selectedNote: undefined });
       }
       return undefined;
     } finally {
@@ -103,27 +106,33 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
       view += 1;
       detailRequest += 1;
       refineRequest += 1;
-      set({ selectedNote: undefined, isNoteRefining: false });
+      let { noteError } = get();
+      if (noteError && noteError === detailError) noteError = listError;
+      set({ selectedNote: undefined, isNoteRefining: false, noteError });
     },
     async bootstrapNotes(search) {
       if (currentSearch !== search) view += 1;
       currentSearch = search;
       const request = ++listRequest;
+      listError = undefined;
       set({ isNoteBootstrapping: true, noteError: undefined });
       try {
         const notes = await container.get("NoteRepository").listNotes(search);
         if (request === listRequest) set({ notes });
       } catch (error) {
-        if (request === listRequest)
-          set({ noteError: clientError(error, "loading") });
+        if (request === listRequest) {
+          listError = clientError(error, "loading");
+          set({ noteError: listError });
+        }
       } finally {
         if (request === listRequest) set({ isNoteBootstrapping: false });
       }
     },
-    async createNote(name) {
+    async createNote(name, search) {
       const { isNoteSubmitting } = get();
       const normalizedName = name.trim();
       if (!normalizedName || isNoteSubmitting) return undefined;
+      currentSearch = search;
       const requestGeneration = generation;
       const previousListRequest = listRequest;
       const requestView = view;
@@ -291,6 +300,6 @@ export const createNoteService: StateCreator<NoteService> = (set, get) => {
   };
 };
 
-function toNoteSummary({ markdown, ...note }: NoteDTO): NoteSummaryDTO {
+function toNoteSummary({ markdown, ...note }: NoteDTO): NoteSummaryResponseDTO {
   return { ...note, excerpt: markdown.slice(0, NOTE_EXCERPT_LENGTH) };
 }

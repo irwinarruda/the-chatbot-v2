@@ -14,7 +14,7 @@ export type NoteDTO = NoteResponseDTO;
 export const NoteSummaryResponseDTO = NoteResponseDTO.omit({
   markdown: true,
 }).extend({ excerpt: z.string() });
-export type NoteSummaryDTO = z.infer<typeof NoteSummaryResponseDTO>;
+export type NoteSummaryResponseDTO = z.infer<typeof NoteSummaryResponseDTO>;
 
 export const NotesResponseDTO = z.object({
   notes: z.array(NoteSummaryResponseDTO),

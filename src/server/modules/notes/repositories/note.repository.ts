@@ -1,14 +1,14 @@
 import {
   NOTE_EXCERPT_LENGTH,
   Note,
-  type NoteSummary,
+  type NoteSummaryDTO,
 } from "~/domain/notes/note";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 
 export class NoteRepository {
   constructor(private readonly database: DatabaseGateway) {}
 
-  async list(idUser: string, search?: string): Promise<NoteSummary[]> {
+  async list(idUser: string, search?: string): Promise<NoteSummaryDTO[]> {
     const rows = await this.database.sql<DbNoteSummary[]>`
       SELECT
         id,

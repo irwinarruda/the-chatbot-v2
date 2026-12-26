@@ -85,6 +85,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
         t.untitledNote,
         notes.map((item) => item.name),
       ),
+      queryDraft.trim() || undefined,
     );
     if (!note) return;
     navigate({

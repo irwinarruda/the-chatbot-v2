@@ -1,4 +1,4 @@
-import { Note, type NoteSummary } from "~/domain/notes/note";
+import { Note, type NoteSummaryDTO } from "~/domain/notes/note";
 import type {
   CreateNoteDTO,
   ListNotesDTO,
@@ -25,7 +25,7 @@ export class NoteService {
   async listNotes(
     idUser: string,
     filters: ListNotesDTO = {},
-  ): Promise<NoteSummary[]> {
+  ): Promise<NoteSummaryDTO[]> {
     return this.notes.list(idUser, filters.search?.trim());
   }
 

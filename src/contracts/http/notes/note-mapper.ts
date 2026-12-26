@@ -1,15 +1,13 @@
-import type { Note, NoteSummary } from "~/domain/notes/note";
-import {
-  NoteResponseDTO,
-  type NoteSummaryDTO,
-  NoteSummaryResponseDTO,
-} from "./note";
+import type { Note, NoteSummaryDTO } from "~/domain/notes/note";
+import { NoteResponseDTO, NoteSummaryResponseDTO } from "./note";
 
 export function toNoteResponse(note: Note): NoteResponseDTO {
   return NoteResponseDTO.parse(note.toJSON());
 }
 
-export function toNoteSummaryResponse(note: NoteSummary): NoteSummaryDTO {
+export function toNoteSummaryResponse(
+  note: NoteSummaryDTO,
+): NoteSummaryResponseDTO {
   return NoteSummaryResponseDTO.parse({
     ...note,
     createdAt: note.createdAt.toISOString(),

@@ -22,7 +22,7 @@ export interface RestoredArtifactConfig extends ArtifactConfig {
   updatedAt: Date;
 }
 
-export type ArtifactSummary = Pick<
+export type ArtifactSummaryDTO = Pick<
   Artifact,
   "id" | "title" | "visibility" | "version" | "createdAt" | "updatedAt"
 >;

@@ -49,6 +49,7 @@ export function NoteDetailScreen({
   const deleteNote = useApp((state) => state.deleteNote);
   const refineNote = useApp((state) => state.refineNote);
   const editorRef = useRef<MarkdownNoteEditorMethods>(null);
+  const shownMarkdownRef = useRef<string>(undefined);
   const [nameDraft, setNameDraft] = useState<string>();
   const [markdownDraft, setMarkdownDraft] = useState<string>();
   const [isAiOpen, setIsAiOpen] = useState(false);
@@ -95,6 +96,13 @@ export function NoteDetailScreen({
     void loadNote(noteId);
     return closeNote;
   }, [noteId, loadNote, closeNote]);
+
+  useEffect(() => {
+    if (!note || markdownDraft !== undefined) return;
+    const isReplaced = shownMarkdownRef.current !== undefined;
+    shownMarkdownRef.current = note.markdown;
+    if (isReplaced) editorRef.current?.setMarkdown(note.markdown);
+  }, [note?.markdown]);
 
   useEffect(() => {
     loadMarkdownNoteEditor().catch(() => undefined);

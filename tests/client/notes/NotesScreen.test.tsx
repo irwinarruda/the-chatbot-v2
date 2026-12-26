@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { apiNoteRepository } from "~/client/modules/notes/app/repositories/ApiNoteRepository";
 import { NotesScreen } from "~/client/modules/notes/screens/NotesScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
+import type { NoteDTO } from "~/contracts/http/notes/note";
+import { createDeferred } from "~/tests/support/create-deferred";
 
 const navigateMock = vi.fn();
 const routerMock = vi.hoisted(() => ({
@@ -119,6 +121,44 @@ describe("NotesScreen", () => {
       }),
     );
   });
+
+  test.each([
+    { before: undefined, typed: "trip" },
+    { before: "trip", typed: undefined },
+  ])(
+    "opens a new note when the search changed from $before to $typed lands during the create",
+    async ({ before, typed }) => {
+      const created = createDeferred<NoteDTO>();
+      vi.spyOn(apiNoteRepository, "createNote").mockReturnValue(
+        created.promise,
+      );
+      const { rerender } = render(<NotesScreen search={{ q: before }} />);
+      const box = screen.getByLabelText(t.searchPlaceholder);
+      await userEvent.clear(box);
+      if (typed) await userEvent.type(box, typed);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: t.createAction }),
+      );
+      await waitFor(() => expect(navigateMock).toHaveBeenCalledTimes(1));
+      rerender(<NotesScreen search={{ q: typed }} />);
+      created.resolve({
+        id: lisbonTrip.id,
+        name: t.untitledNote,
+        markdown: "",
+        createdAt: lisbonTrip.createdAt,
+        updatedAt: lisbonTrip.updatedAt,
+      });
+
+      await waitFor(() =>
+        expect(navigateMock).toHaveBeenLastCalledWith({
+          to: "/notes/$noteId",
+          params: { noteId: lisbonTrip.id },
+          search: typed ? { q: typed } : {},
+        }),
+      );
+    },
+  );
 
   test("asks for the complete note as soon as its row is tapped", async () => {
     vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([lisbonTrip]);

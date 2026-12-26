@@ -23,7 +23,7 @@ export interface RestoredNoteConfig {
 
 export const NOTE_EXCERPT_LENGTH = 400;
 
-export interface NoteSummary {
+export interface NoteSummaryDTO {
   id: string;
   name: string;
   excerpt: string;

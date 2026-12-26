@@ -4,7 +4,7 @@ import { ListArtifactsToolDTO } from "~/contracts/tools/artifacts/list-artifacts
 import { PublishArtifactToolDTO } from "~/contracts/tools/artifacts/publish-artifact";
 import { ReplaceArtifactToolDTO } from "~/contracts/tools/artifacts/replace-artifact";
 import { SetArtifactVisibilityToolDTO } from "~/contracts/tools/artifacts/set-artifact-visibility";
-import type { ArtifactSummary } from "~/domain/artifacts/artifact";
+import type { ArtifactSummaryDTO } from "~/domain/artifacts/artifact";
 import { ToolRisk, ToolTopic } from "~/domain/chat/tool-exposure";
 import type { ArtifactService } from "~/server/modules/artifacts/services/artifact.service";
 import {
@@ -142,7 +142,7 @@ export function createArtifactTools(
 }
 
 function toArtifactToolResult(
-  artifact: ArtifactSummary,
+  artifact: ArtifactSummaryDTO,
   context: AiToolContext,
 ) {
   const url = context.publicOrigin

@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { forwardRef, useImperativeHandle, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { NoteDetailScreen } from "~/client/modules/notes/screens/NoteDetailScreen";
-import type { NoteDTO, NoteSummaryDTO } from "~/contracts/http/notes/note";
+import type {
+  NoteDTO,
+  NoteSummaryResponseDTO,
+} from "~/contracts/http/notes/note";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const { appState, note, useBlocker } = vi.hoisted(() => {
@@ -18,7 +21,7 @@ const { appState, note, useBlocker } = vi.hoisted(() => {
     useBlocker: vi.fn<(options: { shouldBlockFn: () => boolean }) => void>(),
     note,
     appState: {
-      notes: [] as NoteSummaryDTO[],
+      notes: [] as NoteSummaryResponseDTO[],
       selectedNote: note as NoteDTO | undefined,
       isNoteSubmitting: false,
       isNoteRefining: false,
@@ -180,5 +183,23 @@ describe("NoteDetailScreen", () => {
     ).toHaveValue("Saved text");
     expect(name).not.toHaveAttribute("readonly");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+  test("shows the stored text when an earlier save finishes after the note is reopened", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <NoteDetailScreen noteId={note.id} search={{}} />,
+    );
+    const editor = await screen.findByRole("textbox", {
+      name: "Markdown note editor",
+    });
+    expect(editor).toHaveValue("Saved text");
+
+    appState.selectedNote = { ...note, markdown: "Text from the late save" };
+    rerender(<NoteDetailScreen noteId={note.id} search={{}} />);
+
+    expect(editor).toHaveValue("Text from the late save");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.type(editor, "!");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 });

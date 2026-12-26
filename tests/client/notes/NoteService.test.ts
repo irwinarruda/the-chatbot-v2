@@ -6,7 +6,10 @@ import {
   type NoteService,
 } from "~/client/modules/notes/app/services/NoteService";
 import { container } from "~/client/shared/container";
-import type { NoteDTO, NoteSummaryDTO } from "~/contracts/http/notes/note";
+import type {
+  NoteDTO,
+  NoteSummaryResponseDTO,
+} from "~/contracts/http/notes/note";
 import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
 import { createDeferred } from "~/tests/support/create-deferred";
 
@@ -21,7 +24,7 @@ const secondNote: NoteDTO = { ...firstNote, id: "second", name: "Second" };
 const firstSummary = toSummary(firstNote);
 const secondSummary = toSummary(secondNote);
 
-function toSummary({ markdown, ...note }: NoteDTO): NoteSummaryDTO {
+function toSummary({ markdown, ...note }: NoteDTO): NoteSummaryResponseDTO {
   return { ...note, excerpt: markdown };
 }
 
@@ -44,7 +47,7 @@ function createService() {
 
 describe("noteSlice", () => {
   test("keeps the newest search and ignores an older failed request", async () => {
-    const pending = createDeferred<NoteSummaryDTO[]>();
+    const pending = createDeferred<NoteSummaryResponseDTO[]>();
     const service = createService();
     service.listNotes
       .mockReturnValueOnce(pending.promise)
@@ -61,8 +64,8 @@ describe("noteSlice", () => {
   });
 
   test("does not finish loading when an older search resolves first", async () => {
-    const first = createDeferred<NoteSummaryDTO[]>();
-    const second = createDeferred<NoteSummaryDTO[]>();
+    const first = createDeferred<NoteSummaryResponseDTO[]>();
+    const second = createDeferred<NoteSummaryResponseDTO[]>();
     const service = createService();
     service.listNotes
       .mockReturnValueOnce(first.promise)
@@ -162,6 +165,34 @@ describe("noteSlice", () => {
     expect(store.getState().selectedNote).toEqual(firstNote);
   });
 
+  test("forgets a failed note load when the note closes", async () => {
+    const service = createService();
+    service.getNote.mockRejectedValue(new Error("Offline"));
+    container.register("NoteRepository", service);
+    const store = create<NoteService>()(createNoteService);
+    await store.getState().bootstrapNotes();
+    await store.getState().loadNote(firstNote.id);
+    expect(store.getState().noteError).toBe("loading");
+    store.getState().closeNote();
+    expect(store.getState().noteError).toBeUndefined();
+  });
+
+  test.each(["list-first", "detail-first"] as const)(
+    "keeps a failed list load visible when the note closes: %s",
+    async (order) => {
+      const service = createService();
+      service.listNotes.mockRejectedValue(new Error("Offline"));
+      service.getNote.mockRejectedValue(new Error("Offline"));
+      container.register("NoteRepository", service);
+      const store = create<NoteService>()(createNoteService);
+      if (order === "list-first") await store.getState().bootstrapNotes();
+      await store.getState().loadNote(firstNote.id);
+      if (order === "detail-first") await store.getState().bootstrapNotes();
+      store.getState().closeNote();
+      expect(store.getState().noteError).toBe("loading");
+    },
+  );
+
   test("opens a note just created without asking for it again", async () => {
     const service = createService();
     container.register("NoteRepository", service);
@@ -193,8 +224,8 @@ describe("noteSlice", () => {
     expect(store.getState().selectedNote).toEqual(secondNote);
   });
   test("a list begun before or during a create cannot hide the created note", async () => {
-    const oldList = createDeferred<NoteSummaryDTO[]>();
-    const duringList = createDeferred<NoteSummaryDTO[]>();
+    const oldList = createDeferred<NoteSummaryResponseDTO[]>();
+    const duringList = createDeferred<NoteSummaryResponseDTO[]>();
     const mutation = createDeferred<NoteDTO>();
     const service = createService();
     service.listNotes
@@ -261,7 +292,7 @@ describe("Note list and write ordering", () => {
   test.each(["list-first", "write-first", "write-failed"] as const)(
     "retains existing records when the initial load overlaps a create: %s",
     async (order) => {
-      const list = createDeferred<NoteSummaryDTO[]>();
+      const list = createDeferred<NoteSummaryResponseDTO[]>();
       const write = createDeferred<NoteDTO>();
       const service = createService();
       service.listNotes

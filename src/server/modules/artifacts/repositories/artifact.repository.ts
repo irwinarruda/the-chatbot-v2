@@ -1,4 +1,4 @@
-import { Artifact, type ArtifactSummary } from "~/domain/artifacts/artifact";
+import { Artifact, type ArtifactSummaryDTO } from "~/domain/artifacts/artifact";
 import type { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 
@@ -10,7 +10,7 @@ export interface ArtifactSnapshot {
 export class ArtifactRepository {
   constructor(private readonly database: DatabaseGateway) {}
 
-  async list(idUser: string): Promise<ArtifactSummary[]> {
+  async list(idUser: string): Promise<ArtifactSummaryDTO[]> {
     const rows = await this.database.sql<DbArtifactSummary[]>`
       SELECT id, title, visibility, version, created_at, updated_at
       FROM artifacts
@@ -99,7 +99,7 @@ export class ArtifactRepository {
     idUser: string,
     artifactId: string,
     visibility: ArtifactVisibility,
-  ): Promise<ArtifactSummary | undefined> {
+  ): Promise<ArtifactSummaryDTO | undefined> {
     const rows = await this.database.sql<DbArtifactSummary[]>`
       UPDATE artifacts SET
         visibility = ${visibility},
@@ -121,7 +121,7 @@ export class ArtifactRepository {
   }
 }
 
-function toArtifactSummary(row: DbArtifactSummary): ArtifactSummary {
+function toArtifactSummary(row: DbArtifactSummary): ArtifactSummaryDTO {
   return {
     id: row.id,
     title: row.title,
