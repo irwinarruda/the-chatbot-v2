@@ -21,6 +21,16 @@ export interface RestoredNoteConfig {
   updatedAt: Date;
 }
 
+export const NOTE_EXCERPT_LENGTH = 400;
+
+export interface NoteSummaryDTO {
+  id: string;
+  name: string;
+  excerpt: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export class Note {
   id: string;
   idUser: string;

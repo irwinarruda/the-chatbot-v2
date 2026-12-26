@@ -9,10 +9,8 @@ export const Route = createFileRoute("/notes/$noteId")({
 });
 
 function NoteDetailRoute() {
+  const { noteId } = Route.useParams();
   return (
-    <NoteDetailScreen
-      noteId={Route.useParams().noteId}
-      search={Route.useSearch()}
-    />
+    <NoteDetailScreen key={noteId} noteId={noteId} search={Route.useSearch()} />
   );
 }

@@ -62,7 +62,7 @@ export function createNoteTools(
           notes: notes.map((note) => ({
             id: note.id,
             name: note.name,
-            preview: note.markdown.replace(/\s+/g, " ").trim().slice(0, 180),
+            preview: note.excerpt.replace(/\s+/g, " ").trim().slice(0, 180),
             updatedAt: note.updatedAt.toISOString(),
           })),
         };

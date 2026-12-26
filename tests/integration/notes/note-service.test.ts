@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
 import { ValidationException } from "~/domain/shared/domain-errors";
 import { NotFoundException } from "~/server/shared/errors/application-errors";
 import { orquestrator } from "~/tests/support/orchestrator";
@@ -44,6 +45,30 @@ describe("NoteService", () => {
     expect(appended.markdown).toBe(
       `${replacement}\n\n### Follow-up\n\nShip the first pass`,
     );
+  });
+
+  test("lists an excerpt and still searches the complete Markdown", async () => {
+    const user = await orquestrator.createUser();
+    const markdown = `${"intro ".repeat(200)}needle`;
+    const created = await orquestrator.noteService.createNote({
+      idUser: user.id,
+      name: "Long read",
+      markdown,
+    });
+
+    const listed = await orquestrator.noteService.listNotes(user.id, {
+      search: "needle",
+    });
+
+    expect(listed).toEqual([
+      {
+        id: created.id,
+        name: "Long read",
+        excerpt: markdown.slice(0, NOTE_EXCERPT_LENGTH),
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+      },
+    ]);
   });
 
   test("keeps names unique per user and scopes reads and deletes by owner", async () => {

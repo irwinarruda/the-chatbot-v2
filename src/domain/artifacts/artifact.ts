@@ -22,6 +22,11 @@ export interface RestoredArtifactConfig extends ArtifactConfig {
   updatedAt: Date;
 }
 
+export type ArtifactSummaryDTO = Pick<
+  Artifact,
+  "id" | "title" | "visibility" | "version" | "createdAt" | "updatedAt"
+>;
+
 export class Artifact {
   id: string;
   idUser: string;
@@ -81,11 +86,6 @@ export class Artifact {
     this.renderedHtml = config.renderedHtml;
     this.rendererVersion = config.rendererVersion;
     this.version += 1;
-    this.updatedAt = new Date();
-  }
-
-  changeVisibility(visibility: ArtifactVisibility): void {
-    this.visibility = visibility;
     this.updatedAt = new Date();
   }
 }
