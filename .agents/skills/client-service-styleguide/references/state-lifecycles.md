@@ -4,6 +4,10 @@
 
 A list load can be superseded by a newer one. Keep a request counter in the creator closure, bump it per call, and ignore results and errors from older calls. Loading flags clear only for the newest request.
 
+## Paged histories
+
+A history that only grows is read newest page first and older pages by cursor (`ChatService`). Every read of the newest page, whether a refresh, a send result or a reconnect poll, merges into the pages already loaded by id and by the server's `sequence`, never by arrival order or date. Before merging, read the pages between the newest one and what is loaded; when one cannot be read, show the newest page alone, because a hole looks like lost messages. Ignore an older page whose cursor is no longer the current one.
+
 ## Mutation consistency
 
 Choose one path per mutation: accept the authoritative entity the server returns, refresh because the backend owns ordering or generated fields, or acknowledge an optimistic item and reconcile it through a stream event by its correlation id. Never update from the response and then refetch by habit.

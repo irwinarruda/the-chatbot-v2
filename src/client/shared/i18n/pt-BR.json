@@ -167,6 +167,9 @@
     "cancelRecording": "Descartar",
     "sendRecording": "Enviar áudio",
     "scrollToLatest": "Ir para a mensagem mais recente",
+    "messagesLabel": "Mensagens",
+    "loadOlderMessages": "Carregar mensagens anteriores",
+    "loadingOlderMessages": "Carregando mensagens anteriores...",
     "syncedHint": "A mesma conversa do seu WhatsApp",
     "copyAction": "Copiar resposta",
     "copiedAction": "Copiado"

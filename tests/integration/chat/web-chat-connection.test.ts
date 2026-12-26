@@ -36,16 +36,20 @@ async function serveWebChat(webAddress: string): Promise<WebChatServer> {
     server: createServer(async (request, response) => {
       response.on("error", () => {});
       if (request.method === "GET") {
-        const chat = await messaging.getChatByChannelAddress(
+        const before = new URL(
+          request.url ?? "",
+          "http://127.0.0.1",
+        ).searchParams.get("before");
+        const page = await messaging.getWebChatPage(
           webAddress,
-          ChatChannel.Web,
+          before ? Number(before) : undefined,
         );
         response.setHeader("Content-Type", "application/json");
         response.end(
           JSON.stringify(
             toChatMessagesResponse(
-              chat,
-              await messaging.getModelConfiguration(chat?.idUser),
+              page,
+              await messaging.getModelConfiguration(page?.chat.idUser),
             ),
           ),
         );

@@ -44,7 +44,7 @@ export function streamWebChatResponse(
       heartbeat = setInterval(() => write(""), heartbeatMs);
       void (async () => {
         try {
-          const chat = await messagingService.receiveWebMessage(
+          const page = await messagingService.receiveWebMessage(
             webAddress,
             body,
             enqueue,
@@ -53,8 +53,8 @@ export function streamWebChatResponse(
           enqueue({
             type: "snapshot",
             chat: toChatMessagesResponse(
-              chat,
-              await messagingService.getModelConfiguration(chat?.idUser),
+              page,
+              await messagingService.getModelConfiguration(page?.chat.idUser),
             ),
           });
         } catch (error) {

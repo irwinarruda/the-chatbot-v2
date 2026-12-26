@@ -4,6 +4,7 @@ import {
   parseChatMessages,
 } from "~/client/modules/chat/app/repositories/ApiChatRepository";
 import {
+  ChatOlderCursorDTO,
   SendWebMessageRequestDTO,
   WebChatResponseEventDTO,
 } from "~/contracts/http/chat/chat";
@@ -97,7 +98,7 @@ describe("Chat contracts", () => {
     const message = chat.addAssistantTextMessage("done");
     message.sequence = 7;
     const response = toChatMessagesResponse(
-      chat,
+      { chat },
       createModelConfiguration([ReasoningEffort.Off, ReasoningEffort.High]),
     );
     const wireResponse = JSON.parse(JSON.stringify(response));
@@ -118,6 +119,24 @@ describe("Chat contracts", () => {
     expect(messages).toEqual([
       expect.objectContaining({ id: message.id, text: "done" }),
     ]);
+  });
+
+  test("a page carries its cursor and the order each message was saved in", () => {
+    const chat = new Chat();
+    chat.addUserTextMessage("hello", crypto.randomUUID()).sequence = 41;
+
+    const response = toChatMessagesResponse(
+      { chat, olderCursor: 41 },
+      createModelConfiguration([ReasoningEffort.Off]),
+    );
+
+    expect(response).toMatchObject({
+      messages: [{ text: "hello", sequence: 41 }],
+      olderCursor: 41,
+    });
+    expect(ChatOlderCursorDTO.parse("41")).toBe(41);
+    expect(ChatOlderCursorDTO.safeParse("latest").success).toBe(false);
+    expect(ChatOlderCursorDTO.safeParse("0").success).toBe(false);
   });
 
   test("web snapshots mark a user message answered once the assistant replies in its turn", () => {
@@ -147,7 +166,7 @@ describe("Chat contracts", () => {
     });
 
     const response = toChatMessagesResponse(
-      chat,
+      { chat },
       createModelConfiguration([ReasoningEffort.Off]),
     );
 
@@ -211,7 +230,7 @@ describe("Chat contracts", () => {
     generation.sequence = 1;
 
     const response = toChatMessagesResponse(
-      chat,
+      { chat },
       createModelConfiguration([ReasoningEffort.Off, ReasoningEffort.High]),
     );
     const parsed = parseChatMessages(JSON.parse(JSON.stringify(response)));
@@ -277,7 +296,7 @@ describe("Chat contracts", () => {
     generation.sequence = 1;
 
     const response = toChatMessagesResponse(
-      chat,
+      { chat },
       createModelConfiguration([ReasoningEffort.High]),
     );
     const parsed = parseChatMessages(JSON.parse(JSON.stringify(response)));

@@ -1,6 +1,7 @@
 import { AiGeneration } from "~/domain/chat/ai-generation";
 import { Chat } from "~/domain/chat/chat";
 import { ChatChannel } from "~/domain/chat/chat-channel";
+import type { ChatPageDTO } from "~/domain/chat/chat-page";
 import {
   StoredAiGenerationMetadataDTO,
   StoredChatChannelDTO,
@@ -38,6 +39,40 @@ export class ChatRepository {
       throw new ValidationException("Unsupported chat channel");
     }
     return this.findByAnyAddress(channelAddress);
+  }
+
+  async findPageByWebAddress(
+    webAddress: string,
+    turnLimit: number,
+    before: number = Number.MAX_SAFE_INTEGER,
+  ): Promise<ChatPageDTO | undefined> {
+    const dbChat = await this.selectByWebAddress(webAddress);
+    if (!dbChat) return undefined;
+    const turns = await this.database.sql<DbTurn[]>`
+      SELECT m.turn_id, m.sequence FROM messages m
+      WHERE m.id_chat = ${dbChat.id}
+      AND m.sequence < ${before}
+      AND NOT EXISTS (
+        SELECT 1 FROM messages earlier
+        WHERE earlier.id_chat = m.id_chat
+        AND earlier.turn_id = m.turn_id
+        AND earlier.sequence < m.sequence
+      )
+      ORDER BY m.sequence DESC
+      LIMIT ${turnLimit + 1}
+    `;
+    const pageTurns = turns.slice(0, turnLimit);
+    let olderCursor: number | undefined;
+    if (turns.length > turnLimit) {
+      olderCursor = Number(pageTurns.at(-1)?.sequence);
+    }
+    return {
+      chat: await this.hydrate(
+        dbChat,
+        pageTurns.map((turn) => turn.turn_id),
+      ),
+      olderCursor,
+    };
   }
 
   async getMessagesByIds(idUser: string, ids: string[]): Promise<Message[]> {
@@ -368,6 +403,14 @@ export class ChatRepository {
   private async findByWebAddress(
     webAddress: string,
   ): Promise<Chat | undefined> {
+    const dbChat = await this.selectByWebAddress(webAddress);
+    if (!dbChat) return undefined;
+    return this.hydrate(dbChat);
+  }
+
+  private async selectByWebAddress(
+    webAddress: string,
+  ): Promise<DbChat | undefined> {
     const dbChats = await this.database.sql<DbChat[]>`
       SELECT * FROM chats
       WHERE web_address = ${webAddress}
@@ -375,9 +418,7 @@ export class ChatRepository {
       ORDER BY created_at DESC
       LIMIT 1
     `;
-    const dbChat = dbChats[0];
-    if (!dbChat) return undefined;
-    return this.hydrate(dbChat);
+    return dbChats[0];
   }
 
   private async hydrate(dbChat: DbChat, turnIds?: string[]): Promise<Chat> {
@@ -479,6 +520,11 @@ interface DbChat {
   is_deleted: boolean;
   created_at: Date;
   updated_at: Date;
+}
+
+interface DbTurn {
+  turn_id: string;
+  sequence: string;
 }
 
 interface DbMessage {
