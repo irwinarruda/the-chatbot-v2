@@ -217,6 +217,14 @@ describe("ChatScreen", () => {
     expect(document.body).not.toHaveFocus();
   });
 
+  test("shows the day of the first message while older ones are not loaded", () => {
+    chatState.hasOlderChatMessages = true;
+
+    render(<ChatScreen />);
+
+    expect(screen.getByText("Friday, July 31")).toBeInTheDocument();
+  });
+
   test.each([
     { move: "up near the top", from: 900, to: 700, error: undefined, loads: 1 },
     {

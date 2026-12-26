@@ -480,14 +480,11 @@ export function ChatScreen() {
               }
               const message = chatMessages[virtualItem.index];
               const previousMessage = chatMessages[virtualItem.index - 1];
-              let dayLabel: string | undefined;
-              if (previousMessage || !hasOlderChatMessages) {
-                dayLabel = getChatDayLabel(
-                  message.createdAt,
-                  previousMessage?.createdAt,
-                  prefs.locale,
-                );
-              }
+              const dayLabel = getChatDayLabel(
+                message.createdAt,
+                previousMessage?.createdAt,
+                prefs.locale,
+              );
               return (
                 <div
                   key={message.id}
