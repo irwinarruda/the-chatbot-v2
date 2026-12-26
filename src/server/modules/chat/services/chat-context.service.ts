@@ -1,10 +1,13 @@
 import {
+  type AiContextCompactionPolicy,
   createAiContextCompactionPolicy,
   selectCompactableTurns,
 } from "~/domain/chat/ai-context-compaction-policy";
 import type { Chat } from "~/domain/chat/chat";
 import { ConversationSummary } from "~/domain/chat/conversation-summary";
-import type { Message } from "~/domain/chat/message";
+import type { Message, MessageContent } from "~/domain/chat/message";
+import { MessageContentType } from "~/domain/chat/message-content-type";
+import { ToolResultStatus } from "~/domain/chat/tool-result-status";
 import { ValidationException } from "~/domain/shared/domain-errors";
 import type {
   AiChatContextMessageDTO,
@@ -20,7 +23,8 @@ import {
   LogSeverity,
 } from "~/server/shared/gateways/logger";
 
-const summaryInputRatio = 0.75;
+const fillableInputRatio = 0.75;
+const charactersPerToken = 3;
 
 export class ChatContextService {
   constructor(
@@ -44,18 +48,21 @@ export class ChatContextService {
       this.aiChatGateway.getContextWindowTokens(model),
       this.aiChatGateway.getMaxOutputTokens(model),
     );
+    const estimate = (candidates: AiChatContextMessageDTO[]) =>
+      this.estimateModelContext(
+        idUser,
+        model,
+        channelAddress,
+        candidates,
+        tools,
+        chat.summary,
+      );
     let messages = this.toAiContextMessages(
       chat,
       chat.getModelMessages(reasoningTurnId),
+      policy,
     );
-    let requestTokens = this.estimateModelContext(
-      idUser,
-      model,
-      channelAddress,
-      messages,
-      tools,
-      chat.summary,
-    );
+    let requestTokens = estimate(messages);
     while (requestTokens > policy.triggerTokens) {
       const compactableTurns = selectCompactableTurns(
         chat.getUncompactedTurns(),
@@ -71,7 +78,7 @@ export class ChatContextService {
           model,
           channelAddress,
           tools,
-          policy.targetTokens,
+          policy,
         );
         const turns = this.limitSummaryBatch(
           chat,
@@ -79,9 +86,9 @@ export class ChatContextService {
           idUser,
           model,
           channelAddress,
-          Math.floor(policy.hardInputTokens * summaryInputRatio),
+          policy,
         );
-        await this.compactChat(chat, turns, model);
+        await this.compactChat(chat, turns, model, policy);
       } catch (error) {
         if (requestTokens > policy.hardInputTokens) throw error;
         this.logger.emit({
@@ -90,25 +97,27 @@ export class ChatContextService {
           message: "Chat compaction failed and the full history was sent",
           attributes: toExceptionAttributes(error),
         });
-        return messages;
+        break;
       }
       messages = this.toAiContextMessages(
         chat,
         chat.getModelMessages(reasoningTurnId),
+        policy,
       );
-      requestTokens = this.estimateModelContext(
-        idUser,
-        model,
-        channelAddress,
-        messages,
-        tools,
-        chat.summary,
+      requestTokens = estimate(messages);
+    }
+    if (requestTokens > policy.hardInputTokens) {
+      throw new ValidationException(
+        "The protected recent turns exceed the model context budget",
+        "Choose a model with a larger context window.",
       );
     }
-    if (requestTokens <= policy.hardInputTokens) return messages;
-    throw new ValidationException(
-      "The protected recent turns exceed the model context budget",
-      "Choose a model with a larger context window.",
+    return this.expandCurrentToolResults(
+      chat,
+      messages,
+      reasoningTurnId,
+      policy,
+      estimate,
     );
   }
 
@@ -135,12 +144,48 @@ export class ChatContextService {
         idUser,
         model,
         channelAddress,
-        Math.floor(policy.hardInputTokens * summaryInputRatio),
+        policy,
       );
-      await this.compactChat(chat, turns, model);
+      await this.compactChat(chat, turns, model, policy);
       isCompacted = true;
     }
     return isCompacted;
+  }
+
+  private expandCurrentToolResults(
+    chat: Chat,
+    limitedMessages: AiChatContextMessageDTO[],
+    currentTurnId: string,
+    policy: AiContextCompactionPolicy,
+    estimate: (messages: AiChatContextMessageDTO[]) => number,
+  ): AiChatContextMessageDTO[] {
+    const modelMessages = chat.getModelMessages(currentTurnId);
+    const longestResult = Math.max(
+      0,
+      ...modelMessages
+        .filter((message) => message.turnId === currentTurnId)
+        .map((message) => serializeToolData(message.content)?.length ?? 0),
+    );
+    const step = policy.pastToolResultTokens * charactersPerToken;
+    let expanded = limitedMessages;
+    let fitting = step;
+    let candidate = longestResult;
+    let exceeding = longestResult;
+    while (candidate > fitting) {
+      const messages = this.toAiContextMessages(chat, modelMessages, policy, {
+        id: currentTurnId,
+        maximumCharacters: candidate,
+      });
+      if (estimate(messages) <= policy.hardInputTokens * fillableInputRatio) {
+        expanded = messages;
+        fitting = candidate;
+      } else {
+        exceeding = candidate;
+      }
+      if (exceeding - fitting <= step) break;
+      candidate = Math.floor((fitting + exceeding) / 2);
+    }
+    return expanded;
   }
 
   private selectTurnsForCompaction(
@@ -151,7 +196,7 @@ export class ChatContextService {
     model: AiModelSelectionDTO,
     channelAddress: string,
     tools: AiToolDefinitionDTO[],
-    targetTokens: number,
+    policy: AiContextCompactionPolicy,
   ): Message[][] {
     const modelMessages = chat.getModelMessages(reasoningTurnId);
     let first = 0;
@@ -172,6 +217,7 @@ export class ChatContextService {
           (message) =>
             message.sequence === undefined || message.sequence > cursor,
         ),
+        policy,
       );
       const estimate = this.estimateModelContext(
         idUser,
@@ -181,7 +227,7 @@ export class ChatContextService {
         tools,
         chat.summary,
       );
-      if (estimate <= targetTokens) {
+      if (estimate <= policy.targetTokens) {
         selectedCount = middle + 1;
         last = middle - 1;
       } else {
@@ -197,8 +243,11 @@ export class ChatContextService {
     idUser: string,
     model: AiModelSelectionDTO,
     channelAddress: string,
-    summaryInputTokens: number,
+    policy: AiContextCompactionPolicy,
   ): Message[][] {
+    const summaryInputTokens = Math.floor(
+      policy.hardInputTokens * fillableInputRatio,
+    );
     let first = 0;
     let last = turns.length - 1;
     let selectedCount = 0;
@@ -207,6 +256,7 @@ export class ChatContextService {
       const messages = this.toAiContextMessages(
         chat,
         turns.slice(0, middle + 1).flat(),
+        policy,
       );
       const estimate = this.estimateModelContext(
         idUser,
@@ -254,6 +304,7 @@ export class ChatContextService {
     chat: Chat,
     turns: Message[][],
     model: AiModelSelectionDTO,
+    policy: AiContextCompactionPolicy,
   ): Promise<void> {
     if (!chat.idUser) {
       throw new UnauthorizedException("Authenticated user is required");
@@ -271,7 +322,7 @@ export class ChatContextService {
     const candidate = await this.aiChatGateway.generateSummary(
       idUser,
       model,
-      this.toAiContextMessages(chat, messages),
+      this.toAiContextMessages(chat, messages, policy),
       previousSummary,
     );
     chat.setSummary(
@@ -293,14 +344,21 @@ export class ChatContextService {
   private toAiContextMessages(
     chat: Chat,
     messages: Message[],
+    policy: AiContextCompactionPolicy,
+    currentTurn?: { id: string; maximumCharacters: number },
   ): AiChatContextMessageDTO[] {
+    const pastCharacters = policy.pastToolResultTokens * charactersPerToken;
     const generationsById = new Map(
       chat.generations.map((generation) => [generation.id, generation]),
     );
     return messages.map((message) => {
+      let maximumCharacters = pastCharacters;
+      if (message.turnId === currentTurn?.id) {
+        maximumCharacters = currentTurn.maximumCharacters;
+      }
       const contextMessage: AiChatContextMessageDTO = {
         role: message.role,
-        content: message.content,
+        content: limitToolResult(message.content, maximumCharacters),
         timestamp: message.createdAt.getTime(),
       };
       if (!message.generationId) return contextMessage;
@@ -325,4 +383,40 @@ export class ChatContextService {
       return contextMessage;
     });
   }
+}
+
+function serializeToolData(content: MessageContent): string | undefined {
+  if (
+    content.type !== MessageContentType.ToolResult ||
+    content.outcome.status !== ToolResultStatus.Succeeded
+  ) {
+    return undefined;
+  }
+  return JSON.stringify(content.outcome.data);
+}
+
+function limitToolResult(
+  content: MessageContent,
+  maximumCharacters: number,
+): MessageContent {
+  const json = serializeToolData(content);
+  if (
+    json === undefined ||
+    json.length <= maximumCharacters ||
+    content.type !== MessageContentType.ToolResult
+  ) {
+    return content;
+  }
+  const half = Math.floor(maximumCharacters / 2);
+  return {
+    ...content,
+    outcome: {
+      status: ToolResultStatus.Succeeded,
+      data: {
+        incomplete: `This result was cut to save space: only the first and last ${half} of its ${json.length} characters are below, and the middle is missing. Do not count, sum or list from it as if it were complete. When the rest is needed, read it again with a read tool, with a smaller limit or a narrower filter if the tool has one. Never repeat a call that creates or changes something.`,
+        start: json.slice(0, half),
+        end: json.slice(-half),
+      },
+    },
+  };
 }
