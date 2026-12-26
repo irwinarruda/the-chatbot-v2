@@ -15,7 +15,7 @@ import { CashFlowSpreadsheet } from "~/domain/cash-flow/cash-flow-spreadsheet";
 import { CashFlowSpreadsheetType } from "~/domain/cash-flow/cash-flow-spreadsheet-type";
 import type {
   BankAccountStatusDTO,
-  SheetConfigDTO,
+  CashFlowListsDTO,
   TransactionDTO,
 } from "~/domain/cash-flow/cash-flow-transaction";
 import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
@@ -96,26 +96,7 @@ export class CashFlowService {
       sheetId: sheet.idSheet,
       sheetAccessToken: credential.accessToken,
     };
-    const [
-      transactions,
-      bankAccounts,
-      expenseCategories,
-      earningCategories,
-      bankAccountStatuses,
-    ] = await Promise.all([
-      this.spreadsheetResource.getAllTransactions(sheetConfig),
-      this.spreadsheetResource.getBankAccount(sheetConfig),
-      this.spreadsheetResource.getExpenseCategories(sheetConfig),
-      this.spreadsheetResource.getEarningCategories(sheetConfig),
-      this.spreadsheetResource.getBankAccountsStatus(sheetConfig, date),
-    ]);
-    return {
-      transactions,
-      bankAccounts,
-      expenseCategories,
-      earningCategories,
-      bankAccountStatuses,
-    };
+    return await this.spreadsheetResource.getDashboard(sheetConfig, date);
   }
 
   async getLatestTransactions(
@@ -153,18 +134,20 @@ export class CashFlowService {
       sheetAccessToken: credential.accessToken,
     };
     await this.spreadsheets.withLock(config.sheetId, async () => {
-      const transactions =
-        await this.spreadsheetResource.getAllTransactions(config);
-      if (transactions.length === 0) {
-        throw new ValidationException(
-          "There are no items to be deleted",
-          "Verify if deleting is the correct operation",
-        );
-      }
-      await this.removeTransaction(
+      await this.spreadsheetResource.deleteTransactions(
         config,
-        transactions,
-        transactions.length - 1,
+        (transactions) => {
+          if (transactions.length === 0) {
+            throw new ValidationException(
+              "There are no items to be deleted",
+              "Verify if deleting is the correct operation",
+            );
+          }
+          return this.getPositionsToRemove(
+            transactions,
+            transactions.length - 1,
+          );
+        },
       );
     });
   }
@@ -180,14 +163,13 @@ export class CashFlowService {
       sheetAccessToken: credential.accessToken,
     };
     await this.spreadsheets.withLock(config.sheetId, async () => {
-      const transactions =
-        await this.spreadsheetResource.getAllTransactions(config);
-      this.getUnchangedTransaction(
-        transactions,
-        transaction.position,
-        transaction,
+      await this.spreadsheetResource.deleteTransactions(
+        config,
+        (transactions) => {
+          this.ensureUnchanged(transactions[transaction.position], transaction);
+          return this.getPositionsToRemove(transactions, transaction.position);
+        },
       );
-      await this.removeTransaction(config, transactions, transaction.position);
     });
   }
 
@@ -202,38 +184,35 @@ export class CashFlowService {
       sheetAccessToken: credential.accessToken,
     };
     await this.spreadsheets.withLock(config.sheetId, async () => {
-      const transactions =
-        await this.spreadsheetResource.getAllTransactions(config);
-      const current = this.getUnchangedTransaction(
-        transactions,
-        dto.position,
-        dto.current,
-      );
-      if (current.transferId) {
-        throw new ValidationException(
-          "Transfers are edited as a linked pair",
-          "Edit the transfer instead of one of its entries",
-        );
-      }
-      if (
-        current.paymentId &&
-        dto.next.type !== CashFlowTransactionType.Expense
-      ) {
-        throw new ValidationException("A bill payment must stay an expense");
-      }
-      let value = Math.abs(dto.next.value);
-      if (dto.next.type === CashFlowTransactionType.Expense) value = -value;
       await this.spreadsheetResource.updateTransaction(
         config,
         dto.position,
-        current,
-        {
-          sheetId: config.sheetId,
-          date: dto.next.date,
-          value,
-          category: dto.next.category,
-          description: dto.next.description,
-          bankAccount: dto.next.bankAccount,
+        (current) => {
+          this.ensureUnchanged(current, dto.current);
+          if (current.transferId) {
+            throw new ValidationException(
+              "Transfers are edited as a linked pair",
+              "Edit the transfer instead of one of its entries",
+            );
+          }
+          if (
+            current.paymentId &&
+            dto.next.type !== CashFlowTransactionType.Expense
+          ) {
+            throw new ValidationException(
+              "A bill payment must stay an expense",
+            );
+          }
+          let value = Math.abs(dto.next.value);
+          if (dto.next.type === CashFlowTransactionType.Expense) value = -value;
+          return {
+            sheetId: config.sheetId,
+            date: dto.next.date,
+            value,
+            category: dto.next.category,
+            description: dto.next.description,
+            bankAccount: dto.next.bankAccount,
+          };
         },
       );
     });
@@ -294,10 +273,14 @@ export class CashFlowService {
       sheetId: sheet.idSheet,
       sheetAccessToken: credential.accessToken,
     };
-    const [bankAccounts, category] = await Promise.all([
-      this.spreadsheetResource.getBankAccount(sheetConfig),
-      this.spreadsheetResource.getTransferCategory(sheetConfig),
-    ]);
+    const { bankAccounts, transferCategory: category } =
+      await this.spreadsheetResource.getLists(sheetConfig);
+    if (!category.trim()) {
+      throw new ValidationException(
+        "Transfer category is not configured in the spreadsheet",
+        "Set the transfer category in 'DADOS Gerais + Plano de Contas' cell B17.",
+      );
+    }
     this.validateBankAccountExists(transfer.from, bankAccounts, "Source");
     this.validateBankAccountExists(transfer.to, bankAccounts, "Destination");
     if (transfer.from === transfer.to) {
@@ -334,11 +317,15 @@ export class CashFlowService {
       sheetAccessToken: credential.accessToken,
     };
     await this.spreadsheets.withLock(config.sheetId, async () => {
-      const transactions =
-        await this.spreadsheetResource.getAllTransactions(config);
-      const position = transactions.findIndex((item) => item.transferId === id);
-      if (position < 0) return;
-      await this.removeTransaction(config, transactions, position);
+      await this.spreadsheetResource.deleteTransactions(
+        config,
+        (transactions) => {
+          const isDeleted = transactions.every(
+            (item) => item.transferId !== id,
+          );
+          return isDeleted ? [] : this.getTransferPositions(transactions, id);
+        },
+      );
     });
   }
 
@@ -354,12 +341,14 @@ export class CashFlowService {
       sheetId: sheet.idSheet,
       sheetAccessToken: credential.accessToken,
     };
-    const [accounts, categories] = await Promise.all([
-      this.spreadsheetResource.getBankAccount(config),
-      this.spreadsheetResource.getExpenseCategories(config),
-    ]);
-    this.validateBankAccountExists(expense.bankAccount, accounts, "Payment");
-    if (!categories.includes(expense.category))
+    const { bankAccounts, expenseCategories } =
+      await this.spreadsheetResource.getLists(config);
+    this.validateBankAccountExists(
+      expense.bankAccount,
+      bankAccounts,
+      "Payment",
+    );
+    if (!expenseCategories.includes(expense.category))
       throw new ValidationException("Expense category not found");
     return this.spreadsheets.withLock(sheet.idSheet, () =>
       this.spreadsheetResource.addBillPayment({
@@ -370,28 +359,24 @@ export class CashFlowService {
     );
   }
 
-  async getExpenseCategories(phoneNumber: string): Promise<string[]> {
+  async getLists(phoneNumber: string): Promise<CashFlowListsDTO> {
     const { sheet, credential } = await this.getUserAndSheet(phoneNumber);
-    return await this.spreadsheetResource.getExpenseCategories({
+    return await this.spreadsheetResource.getLists({
       sheetId: sheet.idSheet,
       sheetAccessToken: credential.accessToken,
     });
+  }
+
+  async getExpenseCategories(phoneNumber: string): Promise<string[]> {
+    return (await this.getLists(phoneNumber)).expenseCategories;
   }
 
   async getEarningCategories(phoneNumber: string): Promise<string[]> {
-    const { sheet, credential } = await this.getUserAndSheet(phoneNumber);
-    return await this.spreadsheetResource.getEarningCategories({
-      sheetId: sheet.idSheet,
-      sheetAccessToken: credential.accessToken,
-    });
+    return (await this.getLists(phoneNumber)).earningCategories;
   }
 
   async getBankAccount(phoneNumber: string): Promise<string[]> {
-    const { sheet, credential } = await this.getUserAndSheet(phoneNumber);
-    return await this.spreadsheetResource.getBankAccount({
-      sheetId: sheet.idSheet,
-      sheetAccessToken: credential.accessToken,
-    });
+    return (await this.getLists(phoneNumber)).bankAccounts;
   }
 
   async getBankAccountsStatus(
@@ -447,29 +432,18 @@ export class CashFlowService {
   async getCategoriesAndBankAccounts(
     phoneNumber: string,
   ): Promise<{ categories: string[]; bankAccounts: string[] }> {
-    const { sheet, credential } = await this.getUserAndSheet(phoneNumber);
-    const cfg: SheetConfigDTO = {
-      sheetId: sheet.idSheet,
-      sheetAccessToken: credential.accessToken,
-    };
-    const [expenseCategories, earningCategories, bankAccounts] =
-      await Promise.all([
-        this.spreadsheetResource.getExpenseCategories(cfg),
-        this.spreadsheetResource.getEarningCategories(cfg),
-        this.spreadsheetResource.getBankAccount(cfg),
-      ]);
+    const { expenseCategories, earningCategories, bankAccounts } =
+      await this.getLists(phoneNumber);
     const categories = [
       ...new Set([...expenseCategories, ...earningCategories]),
     ];
     return { categories, bankAccounts };
   }
 
-  private getUnchangedTransaction(
-    transactions: TransactionDTO[],
-    position: number,
+  private ensureUnchanged(
+    current: TransactionDTO | undefined,
     expected: CashFlowUpdateTransactionDTO["current"],
-  ): TransactionDTO {
-    const current = transactions[position];
+  ): void {
     if (
       !current ||
       formatCashFlowDate(current.date) !== formatCashFlowDate(expected.date) ||
@@ -483,24 +457,20 @@ export class CashFlowService {
         "Reload the cash flow and try again",
       );
     }
-    return current;
   }
 
-  private async removeTransaction(
-    config: SheetConfigDTO,
+  private getPositionsToRemove(
     transactions: TransactionDTO[],
     position: number,
-  ): Promise<void> {
+  ): number[] {
     const { transferId, paymentId } = transactions[position];
     if (paymentId) {
       throw new ValidationException(
         "This transaction is linked to a bill payment",
       );
     }
-    const positions = transferId
-      ? this.getTransferPositions(transactions, transferId)
-      : [position];
-    await this.spreadsheetResource.deleteTransactions(config, positions);
+    if (!transferId) return [position];
+    return this.getTransferPositions(transactions, transferId);
   }
 
   private getTransferPositions(

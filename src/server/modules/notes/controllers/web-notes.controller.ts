@@ -4,7 +4,10 @@ import {
   NoteItemResponseDTO,
   NotesResponseDTO,
 } from "~/contracts/http/notes/note";
-import { toNoteResponse } from "~/contracts/http/notes/note-mapper";
+import {
+  toNoteResponse,
+  toNoteSummaryResponse,
+} from "~/contracts/http/notes/note-mapper";
 import { getServer } from "~/server/production";
 import { Http } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
@@ -19,7 +22,7 @@ export const Route = createFileRoute("/api/v1/web/notes")({
           search,
         });
         return Http.json(
-          NotesResponseDTO.parse({ notes: notes.map(toNoteResponse) }),
+          NotesResponseDTO.parse({ notes: notes.map(toNoteSummaryResponse) }),
         );
       },
       async POST({ request, context }) {

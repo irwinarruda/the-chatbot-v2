@@ -9,6 +9,7 @@ import {
   type RegisteredTool,
   ToolExecutor,
 } from "~/server/modules/chat/services/tool-executor.service";
+import { TooManyRequestsException } from "~/server/shared/errors/application-errors";
 import { LogSeverity } from "~/server/shared/gateways/logger";
 import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
 
@@ -70,6 +71,19 @@ describe("ToolExecutor", () => {
     },
   );
 
+  test("reports a write another service refused for its rate limit as not done", async () => {
+    const result = await executeFailingTool(
+      new TooManyRequestsException("Google is busy"),
+      true,
+    );
+
+    expect(result.outcome).toEqual({
+      status: ToolResultStatus.Failed,
+      code: "TooManyRequestsException",
+      message: "Google is busy",
+    });
+  });
+
   test("preserves an unknown outcome for unexpected mutation failures", async () => {
     const result = await executeFailingTool(new Error("Connection lost"), true);
 
@@ -92,6 +106,32 @@ describe("ToolExecutor", () => {
           "tool.name": "test_tool",
           "exception.type": "Error",
           "exception.message": "Connection lost",
+        }),
+      }),
+    ]);
+  });
+
+  test("logs why another service refused a call", async () => {
+    const logger = new TestLoggerGateway();
+
+    await executeFailingTool(
+      new TooManyRequestsException(
+        "Google is busy",
+        undefined,
+        new Error("Quota exceeded for read requests"),
+      ),
+      true,
+      logger,
+    );
+
+    expect(logger.events).toEqual([
+      expect.objectContaining({
+        name: "tool.refused",
+        severity: LogSeverity.Warn,
+        attributes: expect.objectContaining({
+          "tool.name": "test_tool",
+          "exception.type": "TooManyRequestsException",
+          "exception.cause": "Quota exceeded for read requests",
         }),
       }),
     ]);
@@ -227,6 +267,36 @@ describe("ToolExecutor rounds", () => {
     );
 
     expect(log.writes).toEqual(["60", "5", "30"]);
+  });
+
+  test("loads what the records of a round share once, and again in the next round", async () => {
+    const load = vi.fn(async () => "lists");
+    const executor = createExecutor([
+      {
+        ...createRoundTool(
+          "record",
+          { mutating: true, isParallelSafe: true },
+          createLog(),
+        ),
+        async run(_args: unknown, context: AiToolContext) {
+          return { shared: await context.oncePerRound?.("lists", load) };
+        },
+      },
+    ]);
+    const calls = ["a", "b", "c", "d", "e"].map((id) =>
+      roundCall(id, "record"),
+    );
+
+    const results = await executor.executeRound(calls, roundContext());
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(results.map((result) => result.outcome)).toEqual(
+      calls.map(() => ({
+        status: ToolResultStatus.Succeeded,
+        data: { shared: "lists" },
+      })),
+    );
+    await executor.executeRound(calls, roundContext());
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   test("runs a read after a record in order, so the read sees the record", async () => {

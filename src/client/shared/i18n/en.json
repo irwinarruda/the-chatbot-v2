@@ -479,6 +479,7 @@
     "positiveAmountError": "Enter an amount greater than zero.",
     "invalidBalanceError": "Enter a valid balance. Negative balances are allowed.",
     "errorLoading": "Failed to load cash flow. Please try again.",
+    "errorRefreshing": "Your change was saved, but the list could not be updated. Reload in a minute to see it.",
     "errorUpdating": "Failed to update the transaction. Please try again.",
     "errorSaving": "Failed to add the transaction. Please try again.",
     "errorSyncing": "Failed to sync the bank balance. Please try again.",

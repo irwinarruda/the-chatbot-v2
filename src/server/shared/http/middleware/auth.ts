@@ -1,5 +1,6 @@
 import { createMiddleware } from "@tanstack/react-start";
 import type { WebAuthTokenPayloadDTO } from "~/contracts/http/identity/identity";
+import type { User } from "~/domain/identity/user";
 import { getServer } from "~/server/production";
 import { getWebAuthToken } from "~/server/shared/http/utils/web-auth-cookie";
 
@@ -11,6 +12,7 @@ const PUBLIC_WEB_API_PATHS = new Set([
 
 export interface WebAuthContext {
   webAuth: WebAuthTokenPayloadDTO;
+  webUser: User;
 }
 
 export const authMiddleware = createMiddleware({
@@ -19,16 +21,16 @@ export const authMiddleware = createMiddleware({
   if (!requiresWebAuthentication(pathname)) {
     return next({ context: {} as WebAuthContext });
   }
-  const user = await getServer().services.auth.authenticateWebUser(
+  const webUser = await getServer().services.auth.authenticateWebUser(
     getWebAuthToken(request) ?? "",
   );
   const webAuth: WebAuthTokenPayloadDTO = {
-    userId: user.id,
-    email: user.email ?? "",
-    phoneNumber: user.phoneNumber,
+    userId: webUser.id,
+    email: webUser.email ?? "",
+    phoneNumber: webUser.phoneNumber,
     purpose: "web-auth",
   };
-  return next({ context: { webAuth } });
+  return next({ context: { webAuth, webUser } });
 });
 
 export function requiresWebAuthentication(pathname: string): boolean {

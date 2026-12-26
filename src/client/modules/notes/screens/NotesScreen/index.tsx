@@ -2,10 +2,11 @@ import {
   Link,
   Outlet,
   useNavigate,
+  useRouter,
   useRouterState,
 } from "@tanstack/react-router";
 import { FileText, Plus, Search, SearchX, X } from "lucide-react";
-import { useEffect } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import type { NotesSearchDTO } from "~/client/modules/notes/app/dtos/NotesSearchDTO";
 import type { NoteErrorCode } from "~/client/modules/notes/app/services/NoteService";
 import { getAvailableNoteName } from "~/client/modules/notes/parsers/NoteName";
@@ -21,6 +22,7 @@ import { Button } from "~/client/shared/components/ui/button";
 import { Input } from "~/client/shared/components/ui/input";
 import { Skeleton } from "~/client/shared/components/ui/skeleton";
 import { clientErrorMessage } from "~/client/shared/error/ApiError";
+import { useDebouncedValue } from "~/client/shared/hooks/useDebouncedValue";
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
@@ -42,8 +44,14 @@ function getNoteExcerpt(markdown: string, name: string, emptyLabel: string) {
   return excerpt;
 }
 
+function toNotesSearch(query: string): NotesSearchDTO {
+  if (!query) return {};
+  return { q: query };
+}
+
 export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -54,8 +62,12 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   const isNoteBootstrapping = useApp((state) => state.isNoteBootstrapping);
   const isNoteSubmitting = useApp((state) => state.isNoteSubmitting);
   const bootstrapNotes = useApp((state) => state.bootstrapNotes);
+  const openNote = useApp((state) => state.openNote);
   const createNote = useApp((state) => state.createNote);
   const clearNoteError = useApp((state) => state.clearNoteError);
+  const [queryDraft, setQueryDraft] = useState(search.q ?? "");
+  const lastWrittenQueryRef = useRef(search.q ?? "");
+  const debouncedQuery = useDebouncedValue(queryDraft.trim(), 250);
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.notesPage;
   const hasSelectedNote = pathname.startsWith("/notes/");
@@ -67,23 +79,26 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   };
   const errorMessage = clientErrorMessage(noteError, errorMessages);
 
-  function onSearchChange(value: string) {
-    navigate({ to: "/notes", search: value.trim() ? { q: value } : {} });
-  }
-
   async function onCreateNote() {
     const note = await createNote(
       getAvailableNoteName(
         t.untitledNote,
         notes.map((item) => item.name),
       ),
+      queryDraft.trim() || undefined,
     );
     if (!note) return;
     navigate({
       to: "/notes/$noteId",
       params: { noteId: note.id },
-      search,
+      search: toNotesSearch(queryDraft.trim()),
     });
+  }
+
+  function onOpenNote(event: MouseEvent, noteId: string) {
+    const isOpeningElsewhere =
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (!isOpeningElsewhere) void openNote(noteId);
   }
 
   useEffect(() => resetFeature, [resetFeature]);
@@ -91,6 +106,25 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   useEffect(() => {
     void bootstrapNotes(search.q);
   }, [search.q]);
+
+  useEffect(() => {
+    const urlQuery = search.q ?? "";
+    if (urlQuery === lastWrittenQueryRef.current) return;
+    lastWrittenQueryRef.current = urlQuery;
+    setQueryDraft(urlQuery);
+  }, [search.q]);
+
+  useEffect(() => {
+    if (debouncedQuery === lastWrittenQueryRef.current) return;
+    lastWrittenQueryRef.current = debouncedQuery;
+    const isLeavingList = router.latestLocation.pathname !== "/notes";
+    if (isLeavingList) return;
+    navigate({
+      replace: true,
+      search: toNotesSearch(debouncedQuery),
+      to: "/notes",
+    });
+  }, [debouncedQuery]);
 
   return (
     <AppShell
@@ -140,10 +174,10 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
               <Input
                 aria-label={t.searchPlaceholder}
                 className="min-h-11 pl-8 text-base md:min-h-9 md:text-sm"
-                onChange={(event) => onSearchChange(event.target.value)}
+                onChange={(event) => setQueryDraft(event.target.value)}
                 placeholder={t.searchPlaceholder}
                 type="search"
-                value={search.q ?? ""}
+                value={queryDraft}
               />
             </div>
           </div>
@@ -160,8 +194,9 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                 <li key={note.id}>
                   <Link
                     className="group flex items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    onClick={(event) => onOpenNote(event, note.id)}
                     params={{ noteId: note.id }}
-                    search={search}
+                    search={toNotesSearch(queryDraft.trim())}
                     to="/notes/$noteId"
                   >
                     <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-brand-text" />
@@ -181,7 +216,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                         </time>
                       </span>
                       <span className="mt-0.5 line-clamp-2 block text-muted-foreground text-sm leading-relaxed">
-                        {getNoteExcerpt(note.markdown, note.name, t.emptyNote)}
+                        {getNoteExcerpt(note.excerpt, note.name, t.emptyNote)}
                       </span>
                     </span>
                   </Link>
@@ -197,7 +232,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => onSearchChange("")}
+                    onClick={() => setQueryDraft("")}
                   >
                     <X />
                     {t.clearSearch}

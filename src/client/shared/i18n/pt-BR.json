@@ -479,6 +479,7 @@
     "positiveAmountError": "Informe um valor maior que zero.",
     "invalidBalanceError": "Informe um saldo válido. Saldos negativos são permitidos.",
     "errorLoading": "Falha ao carregar o fluxo de caixa. Tente novamente.",
+    "errorRefreshing": "Sua alteração foi salva, mas a lista não pôde ser atualizada. Recarregue em um minuto para vê-la.",
     "errorUpdating": "Falha ao atualizar a transação. Tente novamente.",
     "errorSaving": "Falha ao adicionar a transação. Tente novamente.",
     "errorSyncing": "Falha ao sincronizar o saldo bancário. Tente novamente.",

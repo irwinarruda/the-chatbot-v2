@@ -1920,10 +1920,14 @@ describe("MessagingService", () => {
       webAddress,
       ChatChannel.Web,
     );
-    const notes = await orquestrator.noteService.listNotes(user.id);
-    expect(notes).toHaveLength(1);
-    expect(notes[0]?.markdown).toContain("Markdown-first");
-    expect(notes[0]?.idSourceMessage).toBe(chat?.messages[0]?.id);
+    const summaries = await orquestrator.noteService.listNotes(user.id);
+    expect(summaries).toHaveLength(1);
+    const note = await orquestrator.noteService.getNoteById(
+      user.id,
+      summaries[0]?.id ?? "",
+    );
+    expect(note.markdown).toContain("Markdown-first");
+    expect(note.idSourceMessage).toBe(chat?.messages[0]?.id);
     const turnId = chat?.messages[0]?.turnId ?? "";
     expect(chat?.getToolResult(turnId, "call-note")?.content).toMatchObject({
       type: MessageContentType.ToolResult,

@@ -1,21 +1,21 @@
-import { google } from "googleapis";
+import { auth, oauth2 } from "@googleapis/oauth2";
 import type { GoogleConfig } from "~/server/shared/config/config";
 import type { AuthGateway, GoogleTokensDTO, GoogleUserInfoDTO } from "./auth";
 import { buildScopes } from "./google.auth-scopes";
 
 export class GoogleAuthGateway implements AuthGateway {
   private loginUri: string;
-  private oauth2Client: InstanceType<typeof google.auth.OAuth2>;
-  private webOAuth2Client: InstanceType<typeof google.auth.OAuth2>;
+  private oauth2Client: InstanceType<typeof auth.OAuth2>;
+  private webOAuth2Client: InstanceType<typeof auth.OAuth2>;
 
   constructor(config: GoogleConfig) {
     this.loginUri = config.loginUri;
-    this.oauth2Client = new google.auth.OAuth2(
+    this.oauth2Client = new auth.OAuth2(
       config.clientId,
       config.secretClientKey,
       config.redirectUri,
     );
-    this.webOAuth2Client = new google.auth.OAuth2(
+    this.webOAuth2Client = new auth.OAuth2(
       config.clientId,
       config.secretClientKey,
       config.webRedirectUri || config.redirectUri,
@@ -59,8 +59,8 @@ export class GoogleAuthGateway implements AuthGateway {
 
   async getUserInfo(accessToken: string): Promise<GoogleUserInfoDTO> {
     this.oauth2Client.setCredentials({ access_token: accessToken });
-    const oauth2 = google.oauth2({ version: "v2", auth: this.oauth2Client });
-    const { data } = await oauth2.userinfo.get();
+    const userInfoClient = oauth2({ version: "v2", auth: this.oauth2Client });
+    const { data } = await userInfoClient.userinfo.get();
     if (!data.name || !data.email) {
       throw new Error("Failed to obtain user info from Google");
     }
@@ -81,7 +81,7 @@ export class GoogleAuthGateway implements AuthGateway {
     }
     return {
       accessToken: credentials.access_token,
-      refreshToken: credentials.refresh_token ?? refreshToken,
+      refreshToken,
       expiresInSeconds: credentials.expiry_date
         ? Math.floor((credentials.expiry_date - Date.now()) / 1000)
         : 3600,

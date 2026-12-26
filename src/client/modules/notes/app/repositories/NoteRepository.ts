@@ -1,12 +1,13 @@
 import type {
   CreateNoteRequestDTO,
   NoteResponseDTO,
+  NoteSummaryResponseDTO,
   RefineNoteRequestDTO,
   SaveNoteRequestDTO,
 } from "~/contracts/http/notes/note";
 
 export interface NoteRepository {
-  listNotes(search?: string): Promise<NoteResponseDTO[]>;
+  listNotes(search?: string): Promise<NoteSummaryResponseDTO[]>;
   getNote(id: string): Promise<NoteResponseDTO>;
   createNote(dto: CreateNoteRequestDTO): Promise<NoteResponseDTO>;
   updateNote(id: string, dto: SaveNoteRequestDTO): Promise<NoteResponseDTO>;

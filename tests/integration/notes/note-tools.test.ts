@@ -37,7 +37,11 @@ describe("note AI tools", () => {
       data: { note: { name: "Editor Markdown" } },
     });
 
-    const [note] = await orquestrator.noteService.listNotes(user.id);
+    const [summary] = await orquestrator.noteService.listNotes(user.id);
+    const note = await orquestrator.noteService.getNoteById(
+      user.id,
+      summary.id,
+    );
     expect(note.idSourceMessage).toBe(sourceMessage.id);
     const listed = await orquestrator.aiToolService.execute(
       {
@@ -50,7 +54,17 @@ describe("note AI tools", () => {
     );
     expect(listed.outcome).toMatchObject({
       status: ToolResultStatus.Succeeded,
-      data: { count: 1, notes: [{ id: note.id }] },
+      data: {
+        count: 1,
+        notes: [
+          {
+            id: note.id,
+            name: note.name,
+            preview: note.markdown.replace(/\s+/g, " ").trim().slice(0, 180),
+            updatedAt: note.updatedAt.toISOString(),
+          },
+        ],
+      },
     });
 
     const appended = await orquestrator.aiToolService.execute(

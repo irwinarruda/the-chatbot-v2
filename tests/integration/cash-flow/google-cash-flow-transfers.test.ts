@@ -1,9 +1,16 @@
-import { google, type sheets_v4 } from "googleapis";
+import { sheets, type sheets_v4 } from "@googleapis/sheets";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { SaveSpreadsheetTransferDTO } from "~/contracts/http/cash-flow/cash-flow-transfer";
 import { ValidationException } from "~/domain/shared/domain-errors";
+import type { TransactionDTO } from "~/server/modules/cash-flow/gateways/cash-flow-spreadsheet";
 import { GoogleCashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/google.cash-flow-spreadsheet";
+import {
+  ServiceException,
+  TooManyRequestsException,
+} from "~/server/shared/errors/application-errors";
 import { orquestrator } from "~/tests/support/orchestrator";
+
+vi.mock("@googleapis/sheets", { spy: true });
 
 const transfer: SaveSpreadsheetTransferDTO = {
   sheetId: "local-protocol-fixture",
@@ -31,16 +38,20 @@ function row(account: string, value: string, note: string) {
 }
 
 function setup(rows: sheets_v4.Schema$RowData[] = [], rowCount = 1000) {
-  const get = vi.fn(async () => ({
-    data: {
-      sheets: [
-        {
-          properties: { sheetId: 42, gridProperties: { rowCount } },
-          data: [{ rowData: [{}, {}, ...rows] }],
-        },
-      ],
-    },
-  }));
+  const get = vi.fn(
+    async (
+      _request: sheets_v4.Params$Resource$Spreadsheets$Get,
+    ): Promise<{ data: sheets_v4.Schema$Spreadsheet }> => ({
+      data: {
+        sheets: [
+          {
+            properties: { sheetId: 42, gridProperties: { rowCount } },
+            data: [{ rowData: [{}, {}, ...rows] }],
+          },
+        ],
+      },
+    }),
+  );
   const batchUpdate = vi.fn(
     async (request: sheets_v4.Params$Resource$Spreadsheets$Batchupdate) => {
       let nextRowCount = rowCount;
@@ -61,7 +72,7 @@ function setup(rows: sheets_v4.Schema$RowData[] = [], rowCount = 1000) {
       return { data: {} };
     },
   );
-  vi.spyOn(google, "sheets").mockReturnValue({
+  vi.mocked(sheets).mockReturnValue({
     spreadsheets: { get, batchUpdate },
   } as unknown as sheets_v4.Sheets);
   const gateway = new GoogleCashFlowSpreadsheetGateway(
@@ -117,15 +128,14 @@ describe("Google Sheets linked writes", () => {
       [row("NuConta", "-20", "User note"), row("NuConta", "-30", "")],
       6,
     );
-    const [expected] = await gateway.getAllTransactions(transfer);
-    await gateway.updateTransaction(transfer, 0, expected, {
+    await gateway.updateTransaction(transfer, 0, () => ({
       sheetId: transfer.sheetId,
       date: new Date("2026-09-10T12:00:00Z"),
       value: 45.5,
       category: "Salário",
       description: "Bonus",
       bankAccount: "Caju",
-    });
+    }));
     expect(batchUpdate).toHaveBeenCalledOnce();
     const requests = batchUpdate.mock.calls[0][0].requestBody?.requests ?? [];
     expect(requests.map((item) => item.updateCells?.start)).toEqual([
@@ -143,29 +153,23 @@ describe("Google Sheets linked writes", () => {
       ),
     ).toEqual([45.5, "Salário", "Bonus", "Caju"]);
     await expect(
-      gateway.updateTransaction(transfer, 5, expected, {
-        sheetId: transfer.sheetId,
-        date: transfer.date,
-        value: 1,
-        category: "Salário",
-        description: "Missing",
-        bankAccount: "Caju",
-      }),
+      gateway.updateTransaction(transfer, 5, (current) => current),
     ).rejects.toThrow(ValidationException);
   });
 
-  test("does not edit a row that changed after it was checked", async () => {
-    const { gateway, batchUpdate } = setup(
+  test("checks an edit against the same read that finds the row, and writes nothing when the check fails", async () => {
+    const { gateway, get, batchUpdate } = setup(
       [row("NuConta", "-20", ""), row("NuConta", "-30", "")],
       6,
     );
-    const [, expected] = await gateway.getAllTransactions(transfer);
+    const change = vi.fn((_current: TransactionDTO): TransactionDTO => {
+      throw new ValidationException("This transaction changed");
+    });
     await expect(
-      gateway.updateTransaction(transfer, 0, expected, {
-        ...expected,
-        description: "Edited",
-      }),
-    ).rejects.toThrow("This transaction changed in the spreadsheet");
+      gateway.updateTransaction(transfer, 1, change),
+    ).rejects.toThrow("This transaction changed");
+    expect(change.mock.calls[0][0]).toMatchObject({ value: -30 });
+    expect(get).toHaveBeenCalledOnce();
     expect(batchUpdate).not.toHaveBeenCalled();
   });
 
@@ -174,15 +178,14 @@ describe("Google Sheets linked writes", () => {
       [row("NuConta", "-120,25", "the-chatbot:bill:bill-id:2026-09")],
       6,
     );
-    const [expected] = await gateway.getAllTransactions(transfer);
-    await gateway.updateTransaction(transfer, 0, expected, {
+    await gateway.updateTransaction(transfer, 0, () => ({
       sheetId: transfer.sheetId,
       date: transfer.date,
       value: -130,
       category: "Internet",
       description: "Home internet",
       bankAccount: "NuConta",
-    });
+    }));
     const requests = batchUpdate.mock.calls[0][0].requestBody?.requests ?? [];
     expect(requests[0].updateCells?.rows?.[0].values?.[0].note).toBe(
       "the-chatbot:bill:bill-id:2026-09",
@@ -263,7 +266,7 @@ describe("Google Sheets linked writes", () => {
         (request) => request.updateCells?.start?.rowIndex,
       ),
     ).toEqual([2, 2, 5, 5]);
-    await gateway.deleteTransactions(transfer, [0, 2]);
+    await gateway.deleteTransactions(transfer, () => [0, 2]);
     expect(
       batchUpdate.mock.calls[1][0].requestBody?.requests?.map((request) => [
         request.copyPaste?.source?.startRowIndex ??
@@ -281,12 +284,15 @@ describe("Google Sheets linked writes", () => {
   });
 
   test("closes the gap of a deleted transaction by moving the rows below it up, around the formula column", async () => {
-    const { gateway, batchUpdate } = setup([
+    const { gateway, get, batchUpdate } = setup([
       row("NuConta", "-10", ""),
       row("NuConta", "-20", ""),
       row("Caju", "30", "the-chatbot:bill:bill-id:2026-09"),
     ]);
-    await gateway.deleteTransactions(transfer, [0]);
+    await gateway.deleteTransactions(transfer, (transactions) => [
+      transactions.findIndex((item) => item.value === -10),
+    ]);
+    expect(get).toHaveBeenCalledOnce();
     const journal = (startRowIndex: number, endRowIndex: number) => [
       {
         sheetId: 42,
@@ -320,9 +326,9 @@ describe("Google Sheets linked writes", () => {
 
   test("refuses to delete a transaction the journal no longer has", async () => {
     const { gateway, batchUpdate } = setup([row("NuConta", "-10", "")]);
-    await expect(gateway.deleteTransactions(transfer, [1])).rejects.toThrow(
-      ValidationException,
-    );
+    await expect(
+      gateway.deleteTransactions(transfer, () => [1]),
+    ).rejects.toThrow(ValidationException);
     expect(batchUpdate).not.toHaveBeenCalled();
   });
 
@@ -354,4 +360,206 @@ describe("Google Sheets linked writes", () => {
     );
     expect(batchUpdate).not.toHaveBeenCalled();
   });
+});
+
+describe("Google Sheets limits and failures", () => {
+  const quotaError = Object.assign(
+    new Error("Quota exceeded for quota metric 'Read requests'"),
+    { status: 429 },
+  );
+  const operations: [
+    string,
+    (gateway: GoogleCashFlowSpreadsheetGateway) => Promise<unknown>,
+  ][] = [
+    ["the journal", (gateway) => gateway.getAllTransactions(transfer)],
+    ["the dashboard", (gateway) => gateway.getDashboard(transfer)],
+    ["the lists", (gateway) => gateway.getLists(transfer)],
+    [
+      "an edit",
+      (gateway) => gateway.updateTransaction(transfer, 0, (it) => it),
+    ],
+    ["a delete", (gateway) => gateway.deleteTransactions(transfer, () => [0])],
+    ["a transfer", (gateway) => gateway.saveTransfer(transfer, false)],
+    [
+      "a bill payment",
+      (gateway) =>
+        gateway.addBillPayment({
+          ...transfer,
+          bankAccount: "NuConta",
+          paymentId: "bill-id:2026-09",
+        }),
+    ],
+  ];
+
+  test.each(operations)(
+    "answers at once that Google is busy when it refuses to read for %s",
+    async (_name, run) => {
+      const { gateway, get, batchUpdate } = setup([row("NuConta", "-20", "")]);
+      get.mockRejectedValue(quotaError);
+      await expect(run(gateway)).rejects.toThrow(TooManyRequestsException);
+      await expect(run(gateway)).rejects.toMatchObject({
+        message: expect.stringContaining("try again in a minute"),
+        cause: quotaError,
+      });
+      expect(batchUpdate).not.toHaveBeenCalled();
+    },
+  );
+
+  test("never sends a write again after Google refuses it or its answer is lost", async () => {
+    const { gateway, batchUpdate } = setup([row("NuConta", "-20", "")]);
+    batchUpdate.mockRejectedValueOnce(quotaError);
+    await expect(gateway.saveTransfer(transfer, false)).rejects.toThrow(
+      TooManyRequestsException,
+    );
+    expect(batchUpdate).toHaveBeenCalledTimes(1);
+    batchUpdate.mockRejectedValueOnce(new Error("socket hang up"));
+    await expect(gateway.saveTransfer(transfer, false)).rejects.toThrow(
+      ServiceException,
+    );
+    expect(batchUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  test("explains a journal the app has no access to", async () => {
+    const { gateway, get } = setup();
+    get.mockRejectedValue(Object.assign(new Error("Denied"), { status: 403 }));
+    await expect(gateway.getAllTransactions(transfer)).rejects.toThrow(
+      "does not have access to your spreadsheet",
+    );
+  });
+});
+
+describe("Google Sheets dashboard", () => {
+  function column(startColumn: number, startRow: number, items: string[]) {
+    return {
+      startColumn,
+      startRow,
+      rowData: items.map((formattedValue) => ({
+        values: [{ formattedValue }],
+      })),
+    };
+  }
+
+  function flow(title: string, year: number, september: number) {
+    const balance = Array.from({ length: 18 }, () => ({}));
+    balance[17] = {
+      formattedValue: "rounded",
+      effectiveValue: { numberValue: september },
+    };
+    return {
+      properties: { title },
+      data: [
+        {
+          startRow: 3,
+          startColumn: 1,
+          rowData: [{ values: [{ effectiveValue: { numberValue: year } }] }],
+        },
+        {
+          startRow: 119,
+          startColumn: 1,
+          rowData: [
+            {},
+            { values: [{ formattedValue: "Caju" }] },
+            { values: [{ formattedValue: "NuConta" }, ...balance.slice(1)] },
+          ],
+        },
+      ],
+    };
+  }
+
+  const properties = (title: string, rowCount = 200, columnCount = 26) => ({
+    properties: { title, gridProperties: { rowCount, columnCount } },
+  });
+
+  test("reads the journal, lists and balances of the right year in one request", async () => {
+    const { gateway, get } = setup();
+    get.mockResolvedValueOnce({
+      data: {
+        sheets: [
+          properties("Diário"),
+          properties("Fluxo de Caixa"),
+          properties("Fluxo de Caixa 2025"),
+          properties("Fluxo de Caixa 2020", 90),
+          properties("Fluxo de Caixa antigo"),
+        ],
+      },
+    });
+    get.mockResolvedValueOnce({
+      data: {
+        sheets: [
+          flow("Fluxo de Caixa 2025", 2025, 1),
+          flow("Fluxo de Caixa", 2026, 512.345),
+          {
+            properties: { title: "DADOS Gerais + Plano de Contas" },
+            data: [
+              column(3, 8, ["Delivery", ""]),
+              column(3, 14, ["Internet"]),
+              column(1, 8, ["Salário"]),
+              column(1, 16, ["Transferência"]),
+              column(5, 8, ["NuConta", "Caju"]),
+            ],
+          },
+          {
+            properties: {
+              sheetId: 42,
+              title: "Diário",
+              gridProperties: { rowCount: 1000 },
+            },
+            data: [{ rowData: [{}, {}, row("NuConta", "-20", "")] }],
+          },
+        ],
+      },
+    });
+
+    const dashboard = await gateway.getDashboard(
+      transfer,
+      new Date("2026-09-04T12:00:00Z"),
+    );
+
+    expect(dashboard).toMatchObject({
+      transactions: [{ bankAccount: "NuConta", value: -20 }],
+      expenseCategories: ["Delivery", "Internet"],
+      earningCategories: ["Salário", "Transferência"],
+      bankAccounts: ["NuConta", "Caju"],
+      bankAccountStatuses: [{ bankAccount: "NuConta", balance: 512.345 }],
+    });
+    expect(get).toHaveBeenCalledTimes(2);
+    const ranges = [get.mock.calls[1][0].ranges ?? []].flat();
+    expect(ranges).toEqual(
+      expect.arrayContaining([
+        "Diário!B:G",
+        "'Fluxo de Caixa'!B120:S135",
+        "'Fluxo de Caixa 2025'!B4",
+      ]),
+    );
+    expect(ranges.join()).not.toContain("2020");
+    expect(ranges.join()).not.toContain("antigo");
+  });
+
+  test.each([
+    [120, "S120"],
+    [130, "S130"],
+    [135, "S135"],
+    [136, "S135"],
+  ])(
+    "reads the balances of a yearly sheet with %i rows without going past its end",
+    async (rowCount, lastCell) => {
+      const { gateway, get } = setup();
+      get.mockResolvedValueOnce({
+        data: { sheets: [properties("Fluxo de Caixa", rowCount)] },
+      });
+      get.mockResolvedValueOnce({
+        data: { sheets: [flow("Fluxo de Caixa", 2026, 512.345)] },
+      });
+      await expect(
+        gateway.getBankAccountsStatus(
+          transfer,
+          new Date("2026-09-04T12:00:00Z"),
+        ),
+      ).resolves.toEqual([{ bankAccount: "NuConta", balance: 512.345 }]);
+      expect(get.mock.calls[1][0].ranges).toEqual([
+        "'Fluxo de Caixa'!B4",
+        `'Fluxo de Caixa'!B120:${lastCell}`,
+      ]);
+    },
+  );
 });

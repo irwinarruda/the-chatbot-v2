@@ -1,4 +1,4 @@
-import { Artifact } from "~/domain/artifacts/artifact";
+import { Artifact, type ArtifactSummaryDTO } from "~/domain/artifacts/artifact";
 import type {
   ArtifactUploadTokenStatusDTO,
   CreatedArtifactUploadTokenDTO,
@@ -75,7 +75,7 @@ export class ArtifactService {
     return replaced;
   }
 
-  async listArtifacts(idUser: string): Promise<Artifact[]> {
+  async listArtifacts(idUser: string): Promise<ArtifactSummaryDTO[]> {
     return this.artifacts.list(idUser);
   }
 
@@ -98,10 +98,12 @@ export class ArtifactService {
     idUser: string,
     artifactId: string,
     visibility: ArtifactVisibility,
-  ): Promise<Artifact> {
-    const artifact = await this.getOwnedArtifact(idUser, artifactId);
-    artifact.changeVisibility(visibility);
-    const updated = await this.artifacts.saveVisibility(artifact);
+  ): Promise<ArtifactSummaryDTO> {
+    const updated = await this.artifacts.saveVisibility(
+      idUser,
+      artifactId,
+      visibility,
+    );
     if (!updated) throw new NotFoundException("Artifact not found");
     return updated;
   }

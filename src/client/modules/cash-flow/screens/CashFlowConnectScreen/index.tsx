@@ -28,6 +28,7 @@ export function CashFlowConnectScreen({
   const t = dictionary.cashFlowPage;
   const errorMessages: Record<CashFlowErrorCode, string> = {
     loading: t.errorLoading,
+    refreshing: t.errorRefreshing,
     saving: t.errorSaving,
     updating: t.errorUpdating,
     syncing: t.errorSyncing,
