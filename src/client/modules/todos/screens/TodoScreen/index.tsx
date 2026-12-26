@@ -1,6 +1,6 @@
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { AlertCircle, ListTodo, Plus, SearchX, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TodoErrorCode } from "~/client/modules/todos/app/services/TodoService";
 import { TodoDetailDialog } from "~/client/modules/todos/components/TodoDetailDialog";
 import { compareTodosByUrgency } from "~/client/modules/todos/parsers/TodoDueDate";
@@ -18,6 +18,7 @@ import {
   AlertDescription,
 } from "~/client/shared/components/ui/alert";
 import { Button } from "~/client/shared/components/ui/button";
+import { cn } from "~/client/shared/components/ui/lib/utils";
 import { Skeleton } from "~/client/shared/components/ui/skeleton";
 import {
   Tooltip,
@@ -28,11 +29,35 @@ import { clientErrorMessage } from "~/client/shared/error/ApiError";
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
-import type { TodoStatusDTO } from "~/contracts/http/todos/todo";
+import type { TodoDTO, TodoStatusDTO } from "~/contracts/http/todos/todo";
 import { TodoFilters, type TodoFilterValues } from "./TodoFilters";
 import { TodoRow } from "./TodoRow";
 
 const loadingRows = ["first", "second", "third"];
+const MAX_FULLY_LAID_OUT_ROWS = 200;
+const lastRowHeights = new Map<string, number>();
+
+function rememberRowHeights(list: HTMLUListElement) {
+  if (list.children.length <= MAX_FULLY_LAID_OUT_ROWS) return;
+  for (const row of list.querySelectorAll<HTMLElement>(":scope > li")) {
+    if (!row.dataset.todoId) continue;
+    const borderHeight = row.offsetHeight - row.clientHeight;
+    const height = row.getBoundingClientRect().height - borderHeight;
+    lastRowHeights.set(row.dataset.todoId, height);
+  }
+}
+
+function getUnseenRowStyle(todo: TodoDTO) {
+  const height = lastRowHeights.get(todo.id);
+  if (height === undefined) return undefined;
+  return { containIntrinsicSize: `auto ${height}px` };
+}
+
+function getUnseenRowHeightClassName(todo: TodoDTO): string {
+  if (todo.description) return "[contain-intrinsic-size:auto_6rem]";
+  if (todo.dueDate) return "[contain-intrinsic-size:auto_4rem]";
+  return "[contain-intrinsic-size:auto_2.8rem]";
+}
 
 export function TodoScreen({ search }: { search: TodoSearch }) {
   const navigate = useNavigate();
@@ -50,6 +75,7 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
   const clearTodoError = useApp((s) => s.clearTodoError);
   const [createName, setCreateName] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.todoPage;
   const filters: TodoFilterValues = {
@@ -106,6 +132,12 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
   useEffect(() => {
     void bootstrapTodos(filters);
   }, [search.q, search.dueDate, search.due, search.status]);
+
+  useLayoutEffect(() => {
+    return () => {
+      if (listRef.current) rememberRowHeights(listRef.current);
+    };
+  }, []);
 
   const hasActiveFilters =
     filters.q !== "" ||
@@ -189,9 +221,21 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
             ))}
           </div>
         ) : todos.length > 0 ? (
-          <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0">
+          <ul
+            className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0"
+            ref={listRef}
+          >
             {[...todos].sort(compareTodosByUrgency).map((todo) => (
-              <li key={todo.id}>
+              <li
+                className={cn(
+                  todos.length > MAX_FULLY_LAID_OUT_ROWS &&
+                    "[content-visibility:auto]",
+                  getUnseenRowHeightClassName(todo),
+                )}
+                data-todo-id={todo.id}
+                key={todo.id}
+                style={getUnseenRowStyle(todo)}
+              >
                 <TodoRow
                   isUnsaved={unsavedTodoStatuses.has(todo.id)}
                   locale={prefs.locale}

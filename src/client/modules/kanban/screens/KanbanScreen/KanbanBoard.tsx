@@ -191,7 +191,13 @@ export function KanbanBoard({
   const lastOverIdRef = useRef<UniqueIdentifier | undefined>(undefined);
   const recentlyMovedToNewContainerRef = useRef(false);
   const dragOriginRef = useRef<
-    { columnId: string; position: number; visibleIndex: number } | undefined
+    | {
+        columnId: string;
+        hasActiveFilters: boolean;
+        position: number;
+        visibleIndex: number;
+      }
+    | undefined
   >(undefined);
   const addColumnInputRef = useRef<HTMLInputElement>(null);
   const prefersReducedMotion = useSyncExternalStore(
@@ -368,6 +374,7 @@ export function KanbanBoard({
       ).findIndex((card) => card.id === id);
       dragOriginRef.current = {
         columnId: origin.columnId,
+        hasActiveFilters,
         position: origin.position,
         visibleIndex: originVisibleIndex,
       };
@@ -461,7 +468,7 @@ export function KanbanBoard({
     const target = resolveKanbanDropTarget({
       activeCardId: activeId,
       allCards,
-      hasActiveFilters,
+      hasActiveFilters: origin.hasActiveFilters,
       originColumnId: origin.columnId,
       originPosition: origin.position,
       originVisibleIndex: origin.visibleIndex,
