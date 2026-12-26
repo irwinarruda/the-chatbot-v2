@@ -39,12 +39,13 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
   const resetFeature = useApp((state) => state.resetTodos);
   const prefs = usePrefs();
   const todos = useApp((s) => s.todos);
+  const unsavedTodoStatuses = useApp((s) => s.unsavedTodoStatuses);
   const todoError = useApp((s) => s.todoError);
   const isTodoBootstrapping = useApp((s) => s.isTodoBootstrapping);
   const isTodoSubmitting = useApp((s) => s.isTodoSubmitting);
   const bootstrapTodos = useApp((s) => s.bootstrapTodos);
   const createTodo = useApp((s) => s.createTodo);
-  const updateTodo = useApp((s) => s.updateTodo);
+  const setTodoStatus = useApp((s) => s.setTodoStatus);
   const clearTodoError = useApp((s) => s.clearTodoError);
   const [createName, setCreateName] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -98,9 +99,7 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
   }
 
   async function onToggleTodoStatus(id: string, status: TodoStatusDTO) {
-    await updateTodo(id, {
-      status: status === "Completed" ? "Pending" : "Completed",
-    });
+    await setTodoStatus(id, status === "Completed" ? "Pending" : "Completed");
   }
 
   useEffect(() => resetFeature, [resetFeature]);
@@ -195,6 +194,7 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
             {[...todos].sort(compareTodosByUrgency).map((todo) => (
               <li key={todo.id}>
                 <TodoRow
+                  isUnsaved={unsavedTodoStatuses.has(todo.id)}
                   locale={prefs.locale}
                   onOpen={() => onOpenTodo(todo.id)}
                   onToggleStatus={() =>

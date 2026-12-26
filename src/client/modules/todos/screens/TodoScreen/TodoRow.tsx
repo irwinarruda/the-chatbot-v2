@@ -1,4 +1,4 @@
-import { Calendar } from "lucide-react";
+import { Calendar, LoaderCircle } from "lucide-react";
 import {
   getTodoDueUrgency,
   TodoDueUrgency,
@@ -15,12 +15,14 @@ const dueClassNames = {
 };
 
 export function TodoRow({
+  isUnsaved,
   locale,
   onOpen,
   onToggleStatus,
   t,
   todo,
 }: {
+  isUnsaved: boolean;
   locale: Locale;
   onOpen: () => void;
   onToggleStatus: () => void;
@@ -48,12 +50,15 @@ export function TodoRow({
   };
 
   return (
-    <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60">
+    <div className="relative grid grid-flow-col grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60">
       <Checkbox
         aria-label={`${todo.name}: ${statusLabel}`}
         checked={isCompleted}
         className="relative z-10 size-5 after:-inset-3"
         onCheckedChange={onToggleStatus}
+        onClick={(event) => {
+          if (event.detail > 1) event.preventBaseUIHandler();
+        }}
       />
       <button
         className="min-w-0 text-left outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
@@ -91,6 +96,13 @@ export function TodoRow({
           </span>
         )}
       </button>
+      {isUnsaved && (
+        <LoaderCircle
+          aria-label={t.saving}
+          className="size-3.5 text-muted-foreground motion-safe:animate-spin"
+          role="img"
+        />
+      )}
     </div>
   );
 }

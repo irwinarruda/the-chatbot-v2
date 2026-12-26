@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { TodoRow } from "~/client/modules/todos/screens/TodoScreen/TodoRow";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import type { TodoDTO } from "~/contracts/http/todos/todo";
@@ -13,12 +13,19 @@ const todo: TodoDTO = {
   updatedAt: "2026-07-10T12:00:00.000Z",
 };
 
-function renderTodoRow(locale: "en" | "pt-BR", value: TodoDTO = todo) {
+const onToggleStatus = vi.fn();
+
+function renderTodoRow(
+  locale: "en" | "pt-BR",
+  value: TodoDTO = todo,
+  isUnsaved = false,
+) {
   return render(
     <TodoRow
+      isUnsaved={isUnsaved}
       locale={locale}
       onOpen={() => undefined}
-      onToggleStatus={() => undefined}
+      onToggleStatus={onToggleStatus}
       t={getDictionary(locale).todoPage}
       todo={value}
     />,
@@ -27,6 +34,7 @@ function renderTodoRow(locale: "en" | "pt-BR", value: TodoDTO = todo) {
 
 describe("TodoRow", () => {
   afterEach(() => {
+    onToggleStatus.mockClear();
     vi.useRealTimers();
   });
 
@@ -53,6 +61,28 @@ describe("TodoRow", () => {
     renderTodoRow("en");
 
     expect(screen.getByText("Overdue · Jul 21")).toBeVisible();
+  });
+
+  test("marks a tick that is not saved yet", () => {
+    const view = renderTodoRow("en", todo, true);
+
+    expect(screen.getByRole("img", { name: "Saving..." })).toBeVisible();
+
+    view.unmount();
+    renderTodoRow("en");
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  test("ignores the second tap of a double tap, which lands on the next todo", () => {
+    renderTodoRow("en");
+    const checkbox = screen.getByRole("checkbox");
+
+    fireEvent.click(checkbox, { detail: 2 });
+    expect(onToggleStatus).not.toHaveBeenCalled();
+
+    fireEvent.click(checkbox, { detail: 1 });
+    expect(onToggleStatus).toHaveBeenCalledOnce();
   });
 
   test("does not flag a completed task as overdue", () => {
