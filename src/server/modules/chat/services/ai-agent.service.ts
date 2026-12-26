@@ -37,6 +37,24 @@ export class AiAgentService {
     private tools: ToolExecutor,
   ) {}
 
+  mayHaveWritten(chat: Chat, turnId: string): boolean {
+    return chat.messages.some((message) => {
+      const { content } = message;
+      if (
+        message.turnId !== turnId ||
+        content.type !== MessageContentType.ToolCall ||
+        !this.tools.isMutating(content.name)
+      ) {
+        return false;
+      }
+      const result = chat.getToolResult(turnId, content.callId)?.content;
+      return (
+        result?.type === MessageContentType.ToolResult &&
+        result.outcome.status !== ToolResultStatus.Failed
+      );
+    });
+  }
+
   async run(
     chat: Chat,
     sourceMessage: Message,

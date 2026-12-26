@@ -282,14 +282,13 @@ export class MessagingService {
           ...toExceptionAttributes(ex),
         },
       });
+      const template = this.agent.mayHaveWritten(chat, message.turnId)
+        ? MessageTemplate.ReplyFailedAfterWrite
+        : MessageTemplate.UnexpectedError;
       let text =
         ex instanceof AppError
           ? `⚠️ ${ex.message}\n${ex.action}`
-          : MessageLoader.getMessage(
-              MessageTemplate.UnexpectedError,
-              undefined,
-              locale,
-            );
+          : MessageLoader.getMessage(template, undefined, locale);
       if (this.isDevelopment) {
         const detail =
           ex instanceof Error

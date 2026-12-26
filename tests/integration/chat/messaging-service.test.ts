@@ -1326,6 +1326,52 @@ describe("MessagingService", () => {
     }
   });
 
+  test.each([
+    {
+      outcome: "saved a note",
+      call: {
+        name: "create_note",
+        arguments: { name: "Ideas", markdown: "# Ideas" },
+      },
+      expected: MessageTemplate.ReplyFailedAfterWrite,
+    },
+    {
+      outcome: "refused to save a note",
+      call: { name: "create_note", arguments: {} },
+      expected: MessageTemplate.UnexpectedError,
+    },
+    {
+      outcome: "only read",
+      call: { name: "list_todos", arguments: { status: "Pending" } },
+      expected: MessageTemplate.UnexpectedError,
+    },
+  ])(
+    "a turn that failed after it $outcome sends $expected",
+    async ({ call, expected }) => {
+      await orquestrator.clearDatabase();
+      const user = await orquestrator.createUser({
+        phoneNumber: "5511912345678",
+      });
+      const aiGateway = orquestrator.aiGateway;
+      aiGateway.scriptedResponses = [
+        {
+          toolCalls: [
+            { type: MessageContentType.ToolCall, callId: "call-1", ...call },
+          ],
+          finishReason: "tool_calls",
+        },
+        { toolCalls: [], finishReason: "stop" },
+      ];
+      const chat = await orquestrator.messagingService.receiveWebMessage(
+        user.email ?? "",
+        { text: "do it" },
+      );
+      expect(chat?.messages.at(-1)?.text).toContain(
+        MessageLoader.getMessage(expected).trim(),
+      );
+    },
+  );
+
   test("web responses publish reasoning and persisted tool lifecycle progress", async () => {
     await orquestrator.clearDatabase();
     const user = await orquestrator.createUser({
