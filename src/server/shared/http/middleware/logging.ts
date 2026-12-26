@@ -92,6 +92,7 @@ function toFailureAttributes(
   if (statusCode < 500) {
     return {
       "error.type": failure instanceof Error ? failure.name : "unknown",
+      "exception.cause": toExceptionAttributes(failure)["exception.cause"],
     };
   }
   const exception = toExceptionAttributes(

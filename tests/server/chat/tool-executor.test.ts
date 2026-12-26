@@ -111,6 +111,32 @@ describe("ToolExecutor", () => {
     ]);
   });
 
+  test("logs why another service refused a call", async () => {
+    const logger = new TestLoggerGateway();
+
+    await executeFailingTool(
+      new TooManyRequestsException(
+        "Google is busy",
+        undefined,
+        new Error("Quota exceeded for read requests"),
+      ),
+      true,
+      logger,
+    );
+
+    expect(logger.events).toEqual([
+      expect.objectContaining({
+        name: "tool.refused",
+        severity: LogSeverity.Warn,
+        attributes: expect.objectContaining({
+          "tool.name": "test_tool",
+          "exception.type": "TooManyRequestsException",
+          "exception.cause": "Quota exceeded for read requests",
+        }),
+      }),
+    ]);
+  });
+
   test("does not log a failure the model can correct", async () => {
     const logger = new TestLoggerGateway();
 

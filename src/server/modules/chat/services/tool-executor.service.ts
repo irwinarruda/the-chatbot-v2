@@ -115,6 +115,17 @@ export class ToolExecutor {
         );
       }
       if (isExpectedFailure(error)) {
+        if (error.cause) {
+          this.logger.emit({
+            name: "tool.refused",
+            severity: LogSeverity.Warn,
+            message: `Tool ${call.name} was refused by another service`,
+            attributes: {
+              "tool.name": call.name,
+              ...toExceptionAttributes(error),
+            },
+          });
+        }
         return this.failedResult(call, error.name, error.message);
       }
       this.logger.emit({
