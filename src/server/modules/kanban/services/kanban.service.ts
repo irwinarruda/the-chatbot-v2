@@ -9,7 +9,9 @@ import {
   type CreateKanbanCardDTO,
   type CreateKanbanTagDTO,
   type KanbanBoardSnapshotDTO,
+  type KanbanCardChangeDTO,
   KanbanCardPlacement,
+  type KanbanCardPositionDTO,
   type MoveKanbanCardDTO,
   type UpdateKanbanCardDTO,
   type UpdateKanbanTagDTO,
@@ -178,9 +180,7 @@ export class KanbanService {
     });
   }
 
-  async createCard(
-    dto: CreateKanbanCardDTO,
-  ): Promise<{ card: KanbanCard; cards: KanbanCard[] }> {
+  async createCard(dto: CreateKanbanCardDTO): Promise<KanbanCardChangeDTO> {
     const board = await this.ensureDefaultBoard(dto.idUser);
     return this.database.transaction(async (sql) => {
       await this.repository.lockBoard(board.id, sql);
@@ -195,7 +195,7 @@ export class KanbanService {
         dto.tagIds ?? [],
         sql,
       );
-      const columnCards = await this.repository.listColumnCards(
+      const columnCardIds = await this.repository.listColumnCardIds(
         board.id,
         column.id,
         sql,
@@ -207,31 +207,27 @@ export class KanbanService {
         title: dto.title,
         description: dto.description,
         dueDate: dto.dueDate,
-        position: isTop ? 0 : columnCards.length,
+        position: isTop ? 0 : columnCardIds.length,
         tagIds,
       });
       await this.repository.createCard(card, sql);
       if (card.tagIds.length > 0) {
         await this.repository.replaceCardTags(card.id, card.tagIds, sql);
       }
-      if (isTop && columnCards.length > 0) {
-        await this.repository.reindexColumnCards(
-          board.id,
-          column.id,
-          [card.id, ...columnCards.map((item) => item.id)],
-          new Date(),
-          sql,
-        );
-      }
-      const cards = await this.repository.listCards(board.id, sql);
-      const saved = cards.find((item) => item.id === card.id) ?? card;
-      return { card: saved, cards };
+      if (!isTop || columnCardIds.length === 0) return { card, positions: [] };
+      const orderedIds = [card.id, ...columnCardIds];
+      await this.repository.reindexColumnCards(
+        board.id,
+        column.id,
+        orderedIds,
+        new Date(),
+        sql,
+      );
+      return { card, positions: toPositions(column.id, orderedIds) };
     });
   }
 
-  async updateCard(
-    dto: UpdateKanbanCardDTO,
-  ): Promise<{ card: KanbanCard; cards: KanbanCard[] }> {
+  async updateCard(dto: UpdateKanbanCardDTO): Promise<KanbanCardChangeDTO> {
     const board = await this.ensureDefaultBoard(dto.idUser);
     return this.database.transaction(async (sql) => {
       await this.repository.lockBoard(board.id, sql);
@@ -253,6 +249,7 @@ export class KanbanService {
         );
         card.setTags(validatedTagIds);
       }
+      let positions: KanbanCardPositionDTO[] = [];
       const isMovingColumn =
         dto.columnId !== undefined && dto.columnId !== previousColumnId;
       if (isMovingColumn && dto.columnId) {
@@ -264,21 +261,20 @@ export class KanbanService {
         if (!targetColumn) {
           throw new NotFoundException("Kanban column not found");
         }
-        const sourceCards = await this.repository.listColumnCards(
+        const sourceIds = await this.repository.listColumnCardIds(
           board.id,
           previousColumnId,
           sql,
         );
-        const targetCards = await this.repository.listColumnCards(
+        const targetIds = await this.repository.listColumnCardIds(
           board.id,
           targetColumn.id,
           sql,
         );
-        card.moveTo(targetColumn.id, targetCards.length);
+        card.moveTo(targetColumn.id, targetIds.length);
         await this.repository.saveCard(card, sql);
-        const remainingSourceIds = sourceCards
-          .filter((item) => item.id !== card.id)
-          .map((item) => item.id);
+        const remainingSourceIds = sourceIds.filter((id) => id !== card.id);
+        positions = toPositions(previousColumnId, remainingSourceIds);
         await this.repository.reindexColumnCards(
           board.id,
           previousColumnId,
@@ -292,13 +288,11 @@ export class KanbanService {
       if (dto.tagIds !== undefined) {
         await this.repository.replaceCardTags(card.id, card.tagIds, sql);
       }
-      const cards = await this.repository.listCards(board.id, sql);
-      const saved = cards.find((item) => item.id === card.id) ?? card;
-      return { card: saved, cards };
+      return { card, positions };
     });
   }
 
-  async moveCard(dto: MoveKanbanCardDTO): Promise<KanbanCard[]> {
+  async moveCard(dto: MoveKanbanCardDTO): Promise<KanbanCardPositionDTO[]> {
     if (!Number.isInteger(dto.position) || dto.position < 0) {
       throw new ValidationException(
         "Kanban card position must be a non-negative integer",
@@ -320,14 +314,12 @@ export class KanbanService {
       const sourceColumnId = card.idColumn;
       const now = new Date();
       if (sourceColumnId === targetColumn.id) {
-        const columnCards = await this.repository.listColumnCards(
+        const columnCardIds = await this.repository.listColumnCardIds(
           board.id,
           sourceColumnId,
           sql,
         );
-        const orderedIds = columnCards
-          .filter((item) => item.id !== card.id)
-          .map((item) => item.id);
+        const orderedIds = columnCardIds.filter((id) => id !== card.id);
         const nextIndex = Math.min(dto.position, orderedIds.length);
         orderedIds.splice(nextIndex, 0, card.id);
         await this.repository.reindexColumnCards(
@@ -337,23 +329,20 @@ export class KanbanService {
           now,
           sql,
         );
+        return toPositions(sourceColumnId, orderedIds);
       } else {
-        const sourceCards = await this.repository.listColumnCards(
+        const sourceIds = await this.repository.listColumnCardIds(
           board.id,
           sourceColumnId,
           sql,
         );
-        const targetCards = await this.repository.listColumnCards(
+        const targetIds = await this.repository.listColumnCardIds(
           board.id,
           targetColumn.id,
           sql,
         );
-        const nextSourceIds = sourceCards
-          .filter((item) => item.id !== card.id)
-          .map((item) => item.id);
-        const nextTargetIds = targetCards
-          .filter((item) => item.id !== card.id)
-          .map((item) => item.id);
+        const nextSourceIds = sourceIds.filter((id) => id !== card.id);
+        const nextTargetIds = targetIds.filter((id) => id !== card.id);
         const nextIndex = Math.min(dto.position, nextTargetIds.length);
         nextTargetIds.splice(nextIndex, 0, card.id);
         await this.repository.moveCardToColumn(
@@ -378,19 +367,25 @@ export class KanbanService {
           now,
           sql,
         );
+        return [
+          ...toPositions(sourceColumnId, nextSourceIds),
+          ...toPositions(targetColumn.id, nextTargetIds),
+        ];
       }
-      return this.repository.listCards(board.id, sql);
     });
   }
 
-  async deleteCard(idUser: string, cardId: string): Promise<KanbanCard[]> {
+  async deleteCard(
+    idUser: string,
+    cardId: string,
+  ): Promise<KanbanCardPositionDTO[]> {
     const board = await this.ensureDefaultBoard(idUser);
     return this.database.transaction(async (sql) => {
       await this.repository.lockBoard(board.id, sql);
       const card = await this.repository.getCard(board.id, cardId, sql);
       if (!card) throw new NotFoundException("Kanban card not found");
       await this.repository.deleteCard(board.id, cardId, sql);
-      const remaining = await this.repository.listColumnCards(
+      const remaining = await this.repository.listColumnCardIds(
         board.id,
         card.idColumn,
         sql,
@@ -398,11 +393,11 @@ export class KanbanService {
       await this.repository.reindexColumnCards(
         board.id,
         card.idColumn,
-        remaining.map((item) => item.id),
+        remaining,
         new Date(),
         sql,
       );
-      return this.repository.listCards(board.id, sql);
+      return toPositions(card.idColumn, remaining);
     });
   }
 
@@ -450,12 +445,21 @@ export class KanbanService {
     const uniqueTagIds = [...new Set(tagIds)];
     if (uniqueTagIds.length === 0) return [];
     const boardTags = await this.repository.listTags(idBoard, sql);
-    const validIds = new Set(boardTags.map((tag) => tag.id));
-    if (uniqueTagIds.some((id) => !validIds.has(id))) {
+    const orderedTagIds = boardTags
+      .map((tag) => tag.id)
+      .filter((id) => uniqueTagIds.includes(id));
+    if (orderedTagIds.length !== uniqueTagIds.length) {
       throw new ValidationException(
         "One or more tags do not belong to this board",
       );
     }
-    return uniqueTagIds;
+    return orderedTagIds;
   }
+}
+
+function toPositions(
+  columnId: string,
+  orderedCardIds: string[],
+): KanbanCardPositionDTO[] {
+  return orderedCardIds.map((id, position) => ({ id, columnId, position }));
 }

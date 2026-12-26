@@ -7,8 +7,8 @@ import {
   KanbanBoardItemResponseDTO,
   type KanbanBoardResponseDTO,
   KanbanCardItemResponseDTO,
-  type KanbanCardResponseDTO,
-  KanbanCardsResponseDTO,
+  type KanbanCardPositionResponseDTO,
+  KanbanCardPositionsResponseDTO,
   KanbanColumnItemResponseDTO,
   type KanbanColumnResponseDTO,
   KanbanColumnsResponseDTO,
@@ -138,7 +138,7 @@ export const apiKanbanRepository: KanbanRepository = {
   async moveCard(
     cardId: string,
     dto: MoveKanbanCardRequestDTO,
-  ): Promise<KanbanCardResponseDTO[]> {
+  ): Promise<KanbanCardPositionResponseDTO[]> {
     const response = await apiClient.request(
       `/api/v1/web/kanban/cards/${cardId}/move`,
       {
@@ -147,16 +147,18 @@ export const apiKanbanRepository: KanbanRepository = {
         body: JSON.stringify(dto),
       },
     );
-    return KanbanCardsResponseDTO.parse(await response.json()).cards;
+    return KanbanCardPositionsResponseDTO.parse(await response.json())
+      .positions;
   },
 
-  async deleteCard(cardId: string): Promise<KanbanCardResponseDTO[]> {
+  async deleteCard(cardId: string): Promise<KanbanCardPositionResponseDTO[]> {
     const response = await apiClient.request(
       `/api/v1/web/kanban/cards/${cardId}`,
       {
         method: "DELETE",
       },
     );
-    return KanbanCardsResponseDTO.parse(await response.json()).cards;
+    return KanbanCardPositionsResponseDTO.parse(await response.json())
+      .positions;
   },
 };

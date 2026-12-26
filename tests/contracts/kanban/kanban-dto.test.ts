@@ -3,6 +3,7 @@ import {
   CreateKanbanCardRequestDTO,
   CreateKanbanColumnRequestDTO,
   CreateKanbanTagRequestDTO,
+  KanbanCardPositionsResponseDTO,
   MoveKanbanCardRequestDTO,
   ReorderKanbanColumnsRequestDTO,
   UpdateKanbanCardRequestDTO,
@@ -85,6 +86,20 @@ describe("Kanban HTTP contracts", () => {
     ).toThrow();
     expect(() =>
       MoveKanbanCardRequestDTO.parse({ columnId, position: -1 }),
+    ).toThrow();
+  });
+
+  test("keeps only the identity and place of a moved card", () => {
+    const id = "44444444-4444-4444-8444-444444444444";
+    expect(
+      KanbanCardPositionsResponseDTO.parse({
+        positions: [{ id, columnId, position: 1, title: "Not sent" }],
+      }),
+    ).toEqual({ positions: [{ id, columnId, position: 1 }] });
+    expect(() =>
+      KanbanCardPositionsResponseDTO.parse({
+        positions: [{ id, position: 1 }],
+      }),
     ).toThrow();
   });
 
