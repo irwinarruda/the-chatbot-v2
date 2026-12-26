@@ -18,6 +18,7 @@ import {
   AlertDescription,
 } from "~/client/shared/components/ui/alert";
 import { Button } from "~/client/shared/components/ui/button";
+import { cn } from "~/client/shared/components/ui/lib/utils";
 import { Skeleton } from "~/client/shared/components/ui/skeleton";
 import {
   Tooltip,
@@ -28,11 +29,18 @@ import { clientErrorMessage } from "~/client/shared/error/ApiError";
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
-import type { TodoStatusDTO } from "~/contracts/http/todos/todo";
+import type { TodoDTO, TodoStatusDTO } from "~/contracts/http/todos/todo";
 import { TodoFilters, type TodoFilterValues } from "./TodoFilters";
 import { TodoRow } from "./TodoRow";
 
 const loadingRows = ["first", "second", "third"];
+const MAX_FULLY_LAID_OUT_ROWS = 200;
+
+function getUnseenRowHeightClassName(todo: TodoDTO): string {
+  if (todo.description) return "[contain-intrinsic-size:auto_6rem]";
+  if (todo.dueDate) return "[contain-intrinsic-size:auto_4rem]";
+  return "[contain-intrinsic-size:auto_2.8rem]";
+}
 
 export function TodoScreen({ search }: { search: TodoSearch }) {
   const navigate = useNavigate();
@@ -192,7 +200,11 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
           <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0">
             {[...todos].sort(compareTodosByUrgency).map((todo) => (
               <li
-                className="[contain-intrinsic-size:auto_6rem] [content-visibility:auto]"
+                className={cn(
+                  todos.length > MAX_FULLY_LAID_OUT_ROWS &&
+                    "[content-visibility:auto]",
+                  getUnseenRowHeightClassName(todo),
+                )}
                 key={todo.id}
               >
                 <TodoRow

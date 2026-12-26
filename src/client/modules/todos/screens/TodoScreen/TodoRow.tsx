@@ -8,16 +8,6 @@ import { cn } from "~/client/shared/components/ui/lib/utils";
 import type { Dictionary, Locale } from "~/client/shared/i18n/dictionary";
 import type { TodoDTO } from "~/contracts/http/todos/todo";
 
-const dueDateFormatOptions: Intl.DateTimeFormatOptions = {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-};
-const dueDateFormatters = {
-  "pt-BR": new Intl.DateTimeFormat("pt-BR", dueDateFormatOptions),
-  "en-US": new Intl.DateTimeFormat("en-US", dueDateFormatOptions),
-};
-
 const dueClassNames = {
   [TodoDueUrgency.Overdue]: "text-destructive",
   [TodoDueUrgency.Today]: "text-warning",
@@ -44,7 +34,11 @@ export function TodoRow({
   const dateLocale = locale === "pt-BR" ? "pt-BR" : "en-US";
   const dueDate =
     todo.dueDate &&
-    dueDateFormatters[dateLocale].format(new Date(todo.dueDate));
+    new Intl.DateTimeFormat(dateLocale, {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(todo.dueDate));
   const urgency =
     todo.dueDate && !isCompleted
       ? getTodoDueUrgency(todo.dueDate, new Date())
