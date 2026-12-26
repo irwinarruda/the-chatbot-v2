@@ -37,6 +37,11 @@ class ChatConversation {
 
   ask(...results: unknown[]): string {
     const turnId = this.chat.addUserTextMessage("How much did I spend?").turnId;
+    this.read(turnId, ...results);
+    return turnId;
+  }
+
+  read(turnId: string, ...results: unknown[]): void {
     const generation = this.chat.addGeneration({
       turnId,
       provider: "test",
@@ -59,7 +64,6 @@ class ChatConversation {
         outcome: { status: ToolResultStatus.Succeeded, data },
       });
     }
-    return turnId;
   }
 
   answer(turnId: string): void {
@@ -159,6 +163,42 @@ describe("ChatContextService tool results", () => {
     expect(conversation.estimate(messages)).toBeGreaterThan(
       hardInputTokens * 0.6,
     );
+  });
+
+  test("a smaller read after a cut one is seen whole and the cut one keeps the room left", async () => {
+    const conversation = new ChatConversation();
+    conversation.aiGateway.contextWindowTokens = 200_000;
+    const smaller = createTransactions(1_500);
+    const turnId = conversation.ask(createTransactions(9_000));
+    conversation.read(turnId, smaller);
+    const messages = await conversation.build(turnId);
+    const { hardInputTokens } = conversation.policy;
+
+    expect(getToolData(messages)).toEqual([
+      expect.objectContaining({ incomplete: expect.any(String) }),
+      smaller,
+    ]);
+    expect(conversation.estimate(messages)).toBeLessThan(hardInputTokens);
+    expect(conversation.estimate(messages)).toBeGreaterThan(
+      hardInputTokens * 0.6,
+    );
+  });
+
+  test("a past result that cutting would not shorten is kept whole", async () => {
+    const conversation = new ChatConversation();
+    const maximumCharacters = conversation.policy.pastToolResultTokens * 3;
+    let count = 1;
+    while (
+      JSON.stringify(createTransactions(count)).length <= maximumCharacters
+    ) {
+      count++;
+    }
+    const result = createTransactions(count);
+    conversation.answer(conversation.ask(result));
+
+    expect(getToolData(await conversation.build(conversation.ask()))).toEqual([
+      result,
+    ]);
   });
 
   describe("when the whole result does not fit beside the older turns", () => {

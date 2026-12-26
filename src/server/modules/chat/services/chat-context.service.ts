@@ -26,11 +26,6 @@ import {
 const fillableInputRatio = 0.75;
 const charactersPerToken = 3;
 
-interface CurrentTurn {
-  id: string;
-  maximumCharacters: number;
-}
-
 export class ChatContextService {
   constructor(
     private chats: ChatRepository,
@@ -62,10 +57,7 @@ export class ChatContextService {
         tools,
         chat.summary,
       );
-    const currentTurn = {
-      id: reasoningTurnId,
-      maximumCharacters: getLongestToolResult(chat, reasoningTurnId),
-    };
+    const currentRounds = getLongestToolResults(chat, reasoningTurnId);
     let messages = this.toAiContextMessages(
       chat,
       chat.getModelMessages(reasoningTurnId),
@@ -81,7 +73,8 @@ export class ChatContextService {
       const shouldMakeRoom = this.canCompactionFitCurrentTurn(
         chat,
         compactableTurns,
-        currentTurn,
+        reasoningTurnId,
+        currentRounds,
         policy,
         estimate,
       );
@@ -136,7 +129,8 @@ export class ChatContextService {
     return this.expandCurrentToolResults(
       chat,
       messages,
-      currentTurn,
+      reasoningTurnId,
+      currentRounds,
       policy,
       estimate,
     );
@@ -176,20 +170,19 @@ export class ChatContextService {
   private canCompactionFitCurrentTurn(
     chat: Chat,
     compactableTurns: Message[][],
-    currentTurn: CurrentTurn,
+    reasoningTurnId: string,
+    currentRounds: Map<string, number>,
     policy: AiContextCompactionPolicy,
     estimate: (messages: AiChatContextMessageDTO[]) => number,
   ): boolean {
-    if (
-      currentTurn.maximumCharacters <=
-      policy.pastToolResultTokens * charactersPerToken
-    ) {
-      return false;
-    }
+    const pastCharacters = policy.pastToolResultTokens * charactersPerToken;
+    if (Math.max(0, ...currentRounds.values()) <= pastCharacters) return false;
     const canFit = (messages: Message[]) =>
-      estimate(this.toAiContextMessages(chat, messages, policy, currentTurn)) <=
+      estimate(
+        this.toAiContextMessages(chat, messages, policy, currentRounds),
+      ) <=
       policy.hardInputTokens * fillableInputRatio;
-    const modelMessages = chat.getModelMessages(currentTurn.id);
+    const modelMessages = chat.getModelMessages(reasoningTurnId);
     if (canFit(modelMessages)) return false;
     const compactableIds = new Set(
       compactableTurns.flat().map((message) => message.id),
@@ -202,29 +195,51 @@ export class ChatContextService {
   private expandCurrentToolResults(
     chat: Chat,
     limitedMessages: AiChatContextMessageDTO[],
-    currentTurn: CurrentTurn,
+    reasoningTurnId: string,
+    currentRounds: Map<string, number>,
     policy: AiContextCompactionPolicy,
     estimate: (messages: AiChatContextMessageDTO[]) => number,
   ): AiChatContextMessageDTO[] {
-    const modelMessages = chat.getModelMessages(currentTurn.id);
+    const modelMessages = chat.getModelMessages(reasoningTurnId);
     const step = policy.pastToolResultTokens * charactersPerToken;
-    let expanded = limitedMessages;
-    let fitting = step;
-    let candidate = currentTurn.maximumCharacters;
-    let exceeding = currentTurn.maximumCharacters;
-    while (candidate > fitting) {
-      const messages = this.toAiContextMessages(chat, modelMessages, policy, {
-        id: currentTurn.id,
-        maximumCharacters: candidate,
-      });
-      if (estimate(messages) <= policy.hardInputTokens * fillableInputRatio) {
-        expanded = messages;
-        fitting = candidate;
-      } else {
-        exceeding = candidate;
+    const largeRounds = [...currentRounds].filter(
+      ([, longest]) => longest > step,
+    );
+    if (largeRounds.length > 1) {
+      const whole = this.toAiContextMessages(
+        chat,
+        modelMessages,
+        policy,
+        currentRounds,
+      );
+      if (estimate(whole) <= policy.hardInputTokens * fillableInputRatio) {
+        return whole;
       }
-      if (exceeding - fitting <= step) break;
-      candidate = Math.floor((fitting + exceeding) / 2);
+    }
+    const limits = new Map<string, number>();
+    let expanded = limitedMessages;
+    for (const [generationId, longest] of largeRounds.reverse()) {
+      let fitting = step;
+      let candidate = longest;
+      let exceeding = longest;
+      while (candidate > fitting) {
+        limits.set(generationId, candidate);
+        const messages = this.toAiContextMessages(
+          chat,
+          modelMessages,
+          policy,
+          limits,
+        );
+        if (estimate(messages) <= policy.hardInputTokens * fillableInputRatio) {
+          expanded = messages;
+          fitting = candidate;
+        } else {
+          exceeding = candidate;
+        }
+        if (exceeding - fitting <= step) break;
+        candidate = Math.floor((fitting + exceeding) / 2);
+      }
+      if (fitting < longest) break;
     }
     return expanded;
   }
@@ -386,7 +401,7 @@ export class ChatContextService {
     chat: Chat,
     messages: Message[],
     policy: AiContextCompactionPolicy,
-    currentTurn?: CurrentTurn,
+    limits?: Map<string, number>,
   ): AiChatContextMessageDTO[] {
     const pastCharacters = policy.pastToolResultTokens * charactersPerToken;
     const generationsById = new Map(
@@ -394,8 +409,8 @@ export class ChatContextService {
     );
     return messages.map((message) => {
       let maximumCharacters = pastCharacters;
-      if (message.turnId === currentTurn?.id) {
-        maximumCharacters = currentTurn.maximumCharacters;
+      if (message.generationId) {
+        maximumCharacters = limits?.get(message.generationId) ?? pastCharacters;
       }
       const contextMessage: AiChatContextMessageDTO = {
         role: message.role,
@@ -426,14 +441,21 @@ export class ChatContextService {
   }
 }
 
-function getLongestToolResult(chat: Chat, turnId: string): number {
-  return Math.max(
-    0,
-    ...chat
-      .getModelMessages(turnId)
-      .filter((message) => message.turnId === turnId)
-      .map((message) => serializeToolData(message.content)?.length ?? 0),
-  );
+function getLongestToolResults(
+  chat: Chat,
+  turnId: string,
+): Map<string, number> {
+  const longest = new Map<string, number>();
+  for (const message of chat.getModelMessages(turnId)) {
+    if (message.turnId !== turnId || !message.generationId) continue;
+    const length = serializeToolData(message.content)?.length;
+    if (length === undefined) continue;
+    longest.set(
+      message.generationId,
+      Math.max(length, longest.get(message.generationId) ?? 0),
+    );
+  }
+  return longest;
 }
 
 function serializeToolData(content: MessageContent): string | undefined {
@@ -459,15 +481,14 @@ function limitToolResult(
     return content;
   }
   const half = Math.floor(maximumCharacters / 2);
+  const data = {
+    incomplete: `This result was cut to save space: only the first and last ${half} of its ${json.length} characters are below, and the middle is missing. Do not count, sum or list from it as if it were complete. When the rest is needed, read it again with a read tool, with a smaller limit or a narrower filter if the tool has one. Never repeat a call that creates or changes something.`,
+    start: json.slice(0, half),
+    end: json.slice(-half),
+  };
+  if (JSON.stringify(data).length >= json.length) return content;
   return {
     ...content,
-    outcome: {
-      status: ToolResultStatus.Succeeded,
-      data: {
-        incomplete: `This result was cut to save space: only the first and last ${half} of its ${json.length} characters are below, and the middle is missing. Do not count, sum or list from it as if it were complete. When the rest is needed, read it again with a read tool, with a smaller limit or a narrower filter if the tool has one. Never repeat a call that creates or changes something.`,
-        start: json.slice(0, half),
-        end: json.slice(-half),
-      },
-    },
+    outcome: { status: ToolResultStatus.Succeeded, data },
   };
 }
