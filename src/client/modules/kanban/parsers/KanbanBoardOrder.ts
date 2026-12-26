@@ -1,4 +1,5 @@
 import type {
+  KanbanCardPositionResponseDTO,
   KanbanCardResponseDTO,
   KanbanColumnResponseDTO,
 } from "~/contracts/http/kanban/kanban";
@@ -158,4 +159,29 @@ export function resolveKanbanDropTarget({
     return undefined;
   }
   return { columnId: targetColumnId, position: targetPosition };
+}
+
+export function applyKanbanCardPositions(
+  cards: KanbanCardResponseDTO[],
+  positions: KanbanCardPositionResponseDTO[],
+): KanbanCardResponseDTO[] {
+  const byId = new Map(positions.map((item) => [item.id, item]));
+  return cards.map((card) => {
+    const next = byId.get(card.id);
+    if (
+      !next ||
+      (next.columnId === card.columnId && next.position === card.position)
+    ) {
+      return card;
+    }
+    return { ...card, ...next };
+  });
+}
+
+export function upsertKanbanCard(
+  cards: KanbanCardResponseDTO[],
+  card: KanbanCardResponseDTO,
+): KanbanCardResponseDTO[] {
+  if (!cards.some((item) => item.id === card.id)) return [...cards, card];
+  return cards.map((item) => (item.id === card.id ? card : item));
 }

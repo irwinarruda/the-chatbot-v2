@@ -18,6 +18,17 @@ export interface KanbanBoardSnapshotDTO {
   cards: KanbanCard[];
 }
 
+export interface KanbanCardPositionDTO {
+  id: string;
+  columnId: string;
+  position: number;
+}
+
+export interface KanbanCardChangeDTO {
+  card: KanbanCard;
+  positions: KanbanCardPositionDTO[];
+}
+
 export interface CreateKanbanTagDTO {
   idUser: string;
   name: string;

@@ -4,7 +4,7 @@ import type {
   CreateKanbanTagRequestDTO,
   KanbanBoardResponseDTO,
   KanbanCardItemResponseDTO,
-  KanbanCardResponseDTO,
+  KanbanCardPositionResponseDTO,
   KanbanColumnResponseDTO,
   KanbanTagResponseDTO,
   MoveKanbanCardRequestDTO,
@@ -43,6 +43,6 @@ export interface KanbanRepository {
   moveCard(
     cardId: string,
     dto: MoveKanbanCardRequestDTO,
-  ): Promise<KanbanCardResponseDTO[]>;
-  deleteCard(cardId: string): Promise<KanbanCardResponseDTO[]>;
+  ): Promise<KanbanCardPositionResponseDTO[]>;
+  deleteCard(cardId: string): Promise<KanbanCardPositionResponseDTO[]>;
 }

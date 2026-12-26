@@ -319,28 +319,19 @@ export class KanbanRepository {
     return rows.map(toKanbanCard);
   }
 
-  async listColumnCards(
+  async listColumnCardIds(
     idBoard: string,
     idColumn: string,
     sql: DatabaseGatewaySql = this.database.sql,
-  ): Promise<KanbanCard[]> {
-    const rows = await sql<DbKanbanCard[]>`
-      SELECT
-        c.*,
-        COALESCE(
-          array_agg(ct.id_tag ORDER BY lower(t.name) ASC, ct.id_tag ASC)
-          FILTER (WHERE ct.id_tag IS NOT NULL),
-          ARRAY[]::uuid[]
-        ) AS tag_ids
-      FROM kanban_cards c
-      LEFT JOIN kanban_card_tags ct ON ct.id_card = c.id
-      LEFT JOIN kanban_tags t ON t.id = ct.id_tag
-      WHERE c.id_board = ${idBoard}
-        AND c.id_column = ${idColumn}
-      GROUP BY c.id
-      ORDER BY c.position ASC, c.created_at ASC, c.id ASC
+  ): Promise<string[]> {
+    const rows = await sql<Array<{ id: string }>>`
+      SELECT id
+      FROM kanban_cards
+      WHERE id_board = ${idBoard}
+        AND id_column = ${idColumn}
+      ORDER BY position ASC, created_at ASC, id ASC
     `;
-    return rows.map(toKanbanCard);
+    return rows.map((row) => row.id);
   }
 
   async getCard(

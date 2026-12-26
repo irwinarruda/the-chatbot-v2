@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-  KanbanCardsResponseDTO,
+  KanbanCardPositionsResponseDTO,
   MoveKanbanCardRequestDTO,
 } from "~/contracts/http/kanban/kanban";
-import { toKanbanCardResponse } from "~/contracts/http/kanban/kanban-mapper";
 import { getServer } from "~/server/production";
 import { Http } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
@@ -18,17 +17,13 @@ export const Route = createFileRoute("/api/v1/web/kanban/cards/$cardId/move")({
         const body = MoveKanbanCardRequestDTO.parse(
           await parseJsonRequest(request),
         );
-        const cards = await kanbanService.moveCard({
+        const positions = await kanbanService.moveCard({
           idUser: context.webAuth.userId,
           id: cardId,
           columnId: body.columnId,
           position: body.position,
         });
-        return Http.json(
-          KanbanCardsResponseDTO.parse({
-            cards: cards.map(toKanbanCardResponse),
-          }),
-        );
+        return Http.json(KanbanCardPositionsResponseDTO.parse({ positions }));
       },
     },
   },

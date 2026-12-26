@@ -193,12 +193,23 @@ describe("KanbanService (PostgreSQL)", () => {
       title: "Card C",
     });
 
-    const moved = await orquestrator.kanbanService.moveCard({
+    const positions = await orquestrator.kanbanService.moveCard({
       idUser: user.id,
       id: cardB.card.id,
       columnId: columns[1].id,
       position: 1,
     });
+    const { cards: moved } = await orquestrator.kanbanService.getBoard(user.id);
+    expect(positions).toHaveLength(moved.length);
+    expect(positions).toEqual(
+      expect.arrayContaining(
+        moved.map(({ id, idColumn, position }) => ({
+          id,
+          columnId: idColumn,
+          position,
+        })),
+      ),
+    );
     expect(
       moved
         .filter((card) => card.idColumn === columns[0].id)
@@ -223,9 +234,9 @@ describe("KanbanService (PostgreSQL)", () => {
     expect(updated.card.idColumn).toBe(columns[1].id);
     expect(updated.card.position).toBe(2);
 
-    const afterDelete = await orquestrator.kanbanService.deleteCard(
+    await orquestrator.kanbanService.deleteCard(user.id, cardC.card.id);
+    const { cards: afterDelete } = await orquestrator.kanbanService.getBoard(
       user.id,
-      cardC.card.id,
     );
     expect(
       afterDelete

@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/v1/web/kanban/cards")({
         return Http.json(
           KanbanCardItemResponseDTO.parse({
             card: toKanbanCardResponse(result.card),
-            cards: result.cards.map(toKanbanCardResponse),
+            positions: result.positions,
           }),
         );
       },
