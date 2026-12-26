@@ -74,6 +74,9 @@ export function ChatScreen() {
   const isLoadingOlderChatMessages = useApp(
     (s) => s.isLoadingOlderChatMessages,
   );
+  const hasLoadedOlderChatMessages = useApp(
+    (s) => s.hasLoadedOlderChatMessages,
+  );
   const audioInputOptions = useApp((s) => s.audioInputOptions);
   const selectedAudioInputId = useApp((s) => s.selectedAudioInputId);
   const isRecording = useApp((s) => s.isRecording);
@@ -157,11 +160,15 @@ export function ChatScreen() {
     sending: t.errorSending,
     unanswered: t.errorUnanswered,
     loading: t.errorLoading,
+    loadingOlder: t.errorLoading,
   };
   const chatErrorMessage = clientErrorMessage(chatError, chatErrorMessages);
   const olderMessagesLabel = isLoadingOlderChatMessages
     ? t.loadingOlderMessages
     : t.loadOlderMessages;
+  let olderMessagesStatus = "";
+  if (isLoadingOlderChatMessages) olderMessagesStatus = t.loadingOlderMessages;
+  if (hasLoadedOlderChatMessages) olderMessagesStatus = t.loadedOlderMessages;
   let windowTitle = t.windowTitle;
   if (currentUser) windowTitle = `${t.windowTitle} - ${currentUser.name}`;
   function onScroll() {
@@ -174,7 +181,7 @@ export function ChatScreen() {
     lastScrollTopRef.current = el.scrollTop;
     const isNearTop =
       el.scrollTop < el.clientHeight * olderMessagesPreloadScreens;
-    if (isScrollingUp && isNearTop && chatError === undefined) {
+    if (isScrollingUp && isNearTop && chatError !== "loadingOlder") {
       void loadOlderChatMessages();
     }
   }
@@ -423,11 +430,11 @@ export function ChatScreen() {
               position: "relative",
             }}
           >
+            <span role="status" className="sr-only">
+              {olderMessagesStatus}
+            </span>
             {hasOlderChatMessages && (
               <div className="absolute inset-x-0 top-0 flex justify-center">
-                <span role="status" className="sr-only">
-                  {isLoadingOlderChatMessages && t.loadingOlderMessages}
-                </span>
                 <Button
                   ref={keepFocusInMessages}
                   type="button"

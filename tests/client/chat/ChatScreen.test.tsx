@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ChatScreen } from "~/client/modules/chat/screens/ChatScreen";
@@ -48,6 +48,7 @@ const chatState = vi.hoisted(() => ({
   chatError: undefined as string | undefined,
   hasOlderChatMessages: false,
   isLoadingOlderChatMessages: false,
+  hasLoadedOlderChatMessages: false,
   isChatBootstrapping: false,
   isChatSubmitting: true,
   audioInputOptions: [],
@@ -129,6 +130,7 @@ describe("ChatScreen", () => {
     chatState.chatError = undefined;
     chatState.hasOlderChatMessages = false;
     chatState.isLoadingOlderChatMessages = false;
+    chatState.hasLoadedOlderChatMessages = false;
     chatState.loadOlderChatMessages.mockClear();
     chatState.setModel.mockClear();
     virtualizerHarness.options = undefined;
@@ -191,6 +193,9 @@ describe("ChatScreen", () => {
   test("loads older messages from the button and keeps focus when it goes away", () => {
     chatState.hasOlderChatMessages = true;
     const { rerender } = render(<ChatScreen />);
+    const messages = screen.getByRole("region", { name: "Messages" });
+    const [status] = within(messages).getAllByRole("status");
+    expect(status).toBeEmptyDOMElement();
     const button = screen.getByRole("button", { name: "Load older messages" });
     button.focus();
     fireEvent.click(button);
@@ -198,16 +203,15 @@ describe("ChatScreen", () => {
 
     chatState.isLoadingOlderChatMessages = true;
     rerender(<ChatScreen />);
-    expect(
-      screen.getByText("Loading older messages...", {
-        selector: "[role=status]",
-      }),
-    ).toBeInTheDocument();
+    expect(status).toHaveTextContent("Loading older messages...");
     expect(button).toHaveFocus();
 
     chatState.hasOlderChatMessages = false;
     chatState.isLoadingOlderChatMessages = false;
+    chatState.hasLoadedOlderChatMessages = true;
     rerender(<ChatScreen />);
+    expect(status).toBeInTheDocument();
+    expect(status).toHaveTextContent("Older messages loaded");
     expect(button).not.toBeInTheDocument();
     expect(document.activeElement).toContainElement(screen.getByText("Hello"));
     expect(document.body).not.toHaveFocus();
@@ -233,8 +237,15 @@ describe("ChatScreen", () => {
       move: "up after a failure",
       from: 900,
       to: 700,
-      error: "loading",
+      error: "loadingOlder",
       loads: 0,
+    },
+    {
+      move: "up with an unrelated error",
+      from: 900,
+      to: 700,
+      error: "microphone",
+      loads: 1,
     },
   ])("scrolling $move asks for older messages $loads times", (scroll) => {
     chatState.hasOlderChatMessages = true;

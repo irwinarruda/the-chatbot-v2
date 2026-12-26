@@ -261,11 +261,23 @@ describe("chat pages", () => {
     );
 
     await store.getState().loadOlderChatMessages();
-    expect(store.getState().chatError).toBe("loading");
+    expect(store.getState().chatError).toBe("loadingOlder");
+    expect(store.getState().hasLoadedOlderChatMessages).toBe(false);
     expect(store.getState().isLoadingOlderChatMessages).toBe(false);
     await store.getState().loadOlderChatMessages();
 
     expect(store.getState().chatError).toBeUndefined();
+    expect(store.getState().hasLoadedOlderChatMessages).toBe(true);
+    expect(texts()).toEqual(savedTexts());
+  });
+
+  test("an older page leaves an unrelated error on screen", async () => {
+    const { store, texts, savedTexts } = await openChat(3);
+    store.setState({ chatError: "microphone" });
+
+    await store.getState().loadOlderChatMessages();
+
+    expect(store.getState().chatError).toBe("microphone");
     expect(texts()).toEqual(savedTexts());
   });
 

@@ -170,6 +170,7 @@
     "messagesLabel": "Mensagens",
     "loadOlderMessages": "Carregar mensagens anteriores",
     "loadingOlderMessages": "Carregando mensagens anteriores...",
+    "loadedOlderMessages": "Mensagens anteriores carregadas",
     "syncedHint": "A mesma conversa do seu WhatsApp",
     "copyAction": "Copiar resposta",
     "copiedAction": "Copiado"

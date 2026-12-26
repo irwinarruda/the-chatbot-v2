@@ -16,7 +16,8 @@ import {
   type ReasoningEffort as ReasoningEffortType,
 } from "~/domain/chat/reasoning-effort";
 
-export type ChatErrorCode = "loading" | "sending" | "unanswered" | "microphone";
+export type ChatErrorCode =
+  "loading" | "loadingOlder" | "sending" | "unanswered" | "microphone";
 
 type ChatSend = (
   onProgress: ChatProgressListener,
@@ -39,6 +40,7 @@ export type ChatService = {
   isChatBootstrapping: boolean;
   isChatSubmitting: boolean;
   isLoadingOlderChatMessages: boolean;
+  hasLoadedOlderChatMessages: boolean;
 
   canSendChatInput: boolean;
   hasOlderChatMessages: boolean;
@@ -224,6 +226,7 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
     isChatBootstrapping: true,
     isChatSubmitting: false,
     isLoadingOlderChatMessages: false,
+    hasLoadedOlderChatMessages: false,
     ...compute("chat", get, (state) => ({
       canSendChatInput:
         state.chatInput.trim().length > 0 && !state.isChatSubmitting,
@@ -283,12 +286,16 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
       }
     },
     async loadOlderChatMessages() {
-      const { olderChatCursor, isLoadingOlderChatMessages } = get();
+      const { olderChatCursor, isLoadingOlderChatMessages, chatError } = get();
       if (olderChatCursor === undefined || isLoadingOlderChatMessages) return;
       function isCurrentPage() {
         return get().olderChatCursor === olderChatCursor;
       }
-      set({ isLoadingOlderChatMessages: true, chatError: undefined });
+      set({
+        isLoadingOlderChatMessages: true,
+        hasLoadedOlderChatMessages: false,
+        chatError: chatError === "loadingOlder" ? undefined : chatError,
+      });
       try {
         const older = await container
           .get("ChatRepository")
@@ -297,9 +304,10 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
         set((state) => ({
           chatMessages: mergeMessages(state.chatMessages, older.messages),
           olderChatCursor: older.olderCursor,
+          hasLoadedOlderChatMessages: true,
         }));
-      } catch (error) {
-        if (isCurrentPage()) set({ chatError: clientError(error, "loading") });
+      } catch {
+        if (isCurrentPage()) set({ chatError: "loadingOlder" });
       } finally {
         set({ isLoadingOlderChatMessages: false });
       }
@@ -386,6 +394,7 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
         isChatBootstrapping: false,
         isChatSubmitting: false,
         isLoadingOlderChatMessages: false,
+        hasLoadedOlderChatMessages: false,
       });
     },
   };
