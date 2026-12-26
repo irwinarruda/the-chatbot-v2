@@ -23,15 +23,14 @@ class PagedChatRepository implements ChatRepository {
   reads: (number | undefined)[] = [];
   private sequence = 0;
 
-  addTurn(
-    question: string,
-    answer: string | undefined = `Re: ${question}`,
-    clientMessageId?: string,
-  ) {
+  ask(question: string, clientMessageId?: string) {
     const turn = [this.createMessage("user", question, clientMessageId)];
     this.turns.push(turn);
-    if (answer !== undefined) this.answer(turn, answer);
     return turn;
+  }
+
+  addTurn(question: string, clientMessageId?: string) {
+    this.answer(this.ask(question, clientMessageId), `Re: ${question}`);
   }
 
   answer(turn: ChatMessageDTO[], text: string) {
@@ -45,7 +44,7 @@ class PagedChatRepository implements ChatRepository {
   }
 
   async sendMessage(dto: { text?: string; clientMessageId: string }) {
-    this.addTurn(dto.text ?? "", undefined, dto.clientMessageId);
+    this.addTurn(dto.text ?? "", dto.clientMessageId);
     return this.readPage();
   }
 
@@ -194,9 +193,9 @@ describe("chat pages", () => {
 
   test("a refresh replaces a message that was still waiting for its answer", async () => {
     const { repository, store, texts, savedTexts } = await openChat(3);
-    const waiting = repository.addTurn("From WhatsApp", "");
-    waiting.pop();
+    const waiting = repository.ask("From WhatsApp");
     await store.getState().refreshChat();
+    expect(store.getState().chatMessages.at(-1)?.isAnswered).toBe(false);
     repository.addTurn("Asked meanwhile");
     repository.answer(waiting, "Late answer");
 
@@ -204,12 +203,33 @@ describe("chat pages", () => {
 
     expect(texts()).toEqual(savedTexts().slice(2));
     expect(texts().at(-1)).toBe("Late answer");
+    const answered = store
+      .getState()
+      .chatMessages.find((message) => message.text === "From WhatsApp");
+    expect(answered?.isAnswered).toBe(true);
+  });
+
+  test("a refresh leaves no hole after an older page with a late answer", async () => {
+    const { repository, store, texts, savedTexts } = await openChat(2);
+    const slow = repository.ask("Slow question");
+    repository.addTurn("Quick question 1");
+    repository.addTurn("Quick question 2");
+    await store.getState().bootstrapChat();
+    repository.addTurn("Before the late answer 1");
+    repository.addTurn("Before the late answer 2");
+    repository.answer(slow, "Late answer");
+    await store.getState().loadOlderChatMessages();
+    repository.addTurn("After the late answer");
+
+    await store.getState().refreshChat();
+
+    expect(texts()).toEqual(savedTexts().slice(2));
+    expect(texts()).toContain("Before the late answer 1");
   });
 
   test("orders an older page by when each message was saved", async () => {
     const { repository, store, texts, savedTexts } = await openChat(0);
-    const slow = repository.addTurn("Slow question", "");
-    slow.pop();
+    const slow = repository.ask("Slow question");
     repository.addTurn("Quick question");
     repository.answer(slow, "Slow answer");
     repository.addTurn("Last question");
@@ -237,7 +257,7 @@ describe("chat pages", () => {
     const send = vi
       .spyOn(repository, "sendMessage")
       .mockImplementation(async (dto) => {
-        repository.addTurn(dto.text ?? "", undefined, dto.clientMessageId);
+        repository.addTurn(dto.text ?? "", dto.clientMessageId);
         for (let turn = 1; turn <= 3; turn += 1) {
           repository.addTurn(`From WhatsApp ${turn}`);
         }
@@ -293,5 +313,28 @@ describe("chat pages", () => {
 
     expect(texts()).toEqual([]);
     expect(store.getState().hasOlderChatMessages).toBe(false);
+  });
+
+  test("an older page that fails after reopening the chat does not disturb the new one", async () => {
+    const { repository, store, texts, savedTexts } = await openChat(3);
+    const abandoned = createDeferred<WebChatDTO>();
+    const current = createDeferred<WebChatDTO>();
+    const read = vi.spyOn(repository, "getChat");
+    read.mockReturnValueOnce(abandoned.promise);
+    const abandonedLoad = store.getState().loadOlderChatMessages();
+    store.getState().resetChat();
+    await store.getState().bootstrapChat();
+    read.mockReturnValueOnce(current.promise);
+    const currentLoad = store.getState().loadOlderChatMessages();
+
+    abandoned.reject(new TypeError("Failed to fetch"));
+    await abandonedLoad;
+
+    expect(store.getState().chatError).toBeUndefined();
+    expect(store.getState().isLoadingOlderChatMessages).toBe(true);
+    current.resolve(repository.readPage(3));
+    await currentLoad;
+    expect(store.getState().isLoadingOlderChatMessages).toBe(false);
+    expect(texts()).toEqual(savedTexts());
   });
 });

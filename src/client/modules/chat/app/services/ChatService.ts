@@ -23,12 +23,15 @@ type ChatSend = (
   onProgress: ChatProgressListener,
 ) => Promise<WebChatDTO | undefined>;
 
+type ChatSnapshot = WebChatDTO & { newestPageSequence?: number };
+
 const answerPollMs = 3_000;
 const answerDeadlineMs = 300_000;
 
 export type ChatService = {
   chatMessages: ChatMessageDTO[];
   olderChatCursor?: number;
+  newestPageSequence?: number;
   chatInput: string;
   chatResponseProgress?: ChatResponseProgressDTO;
   currentModel?: AiModelSelectionResponseDTO;
@@ -61,6 +64,11 @@ export type ChatService = {
   invalidateChatRequests: () => void;
 };
 
+type ChatPages = Pick<
+  ChatService,
+  "chatMessages" | "olderChatCursor" | "newestPageSequence"
+>;
+
 type ChatState = ChatService &
   Pick<SessionService, "currentUser" | "bootstrapSession">;
 
@@ -69,11 +77,12 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
   get,
 ) => {
   let generation = 0;
+  let olderPageRequest = 0;
   let isRefreshing = false;
   const progressBatchers = new Set<
     ReturnType<typeof createChatProgressBatcher>
   >();
-  function applyChatSnapshot(chat: WebChatDTO) {
+  function applyChatSnapshot(chat: ChatSnapshot) {
     set((state) => ({
       ...mergeSnapshot(state, chat),
       chatResponseProgress: undefined,
@@ -85,10 +94,10 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
   }
   async function readUntilLoadedMessages(
     chat: WebChatDTO,
-  ): Promise<WebChatDTO> {
+  ): Promise<ChatSnapshot> {
     try {
       const repository = container.get("ChatRepository");
-      const newestLoaded = newestSequence(get().chatMessages);
+      const { newestPageSequence: newestLoaded } = get();
       let { messages, olderCursor } = chat;
       while (
         newestLoaded !== undefined &&
@@ -99,7 +108,12 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
         messages = mergeMessages(messages, older.messages);
         olderCursor = older.olderCursor;
       }
-      return { ...chat, messages, olderCursor };
+      return {
+        ...chat,
+        messages,
+        olderCursor,
+        newestPageSequence: newestSequence(chat.messages),
+      };
     } catch {
       return chat;
     }
@@ -216,6 +230,7 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
   return {
     chatMessages: [],
     olderChatCursor: undefined,
+    newestPageSequence: undefined,
     chatInput: "",
     chatResponseProgress: undefined,
     currentModel: undefined,
@@ -288,8 +303,12 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
     async loadOlderChatMessages() {
       const { olderChatCursor, isLoadingOlderChatMessages, chatError } = get();
       if (olderChatCursor === undefined || isLoadingOlderChatMessages) return;
+      const request = ++olderPageRequest;
       function isCurrentPage() {
-        return get().olderChatCursor === olderChatCursor;
+        return (
+          request === olderPageRequest &&
+          get().olderChatCursor === olderChatCursor
+        );
       }
       set({
         isLoadingOlderChatMessages: true,
@@ -309,7 +328,8 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
       } catch {
         if (isCurrentPage()) set({ chatError: "loadingOlder" });
       } finally {
-        set({ isLoadingOlderChatMessages: false });
+        if (request === olderPageRequest)
+          set({ isLoadingOlderChatMessages: false });
       }
     },
     async sendChatInput() {
@@ -381,9 +401,11 @@ export const createChatService: StateCreator<ChatState, [], [], ChatService> = (
     resetChat() {
       const { invalidateChatRequests } = get();
       invalidateChatRequests();
+      olderPageRequest += 1;
       set({
         chatMessages: [],
         olderChatCursor: undefined,
+        newestPageSequence: undefined,
         chatInput: "",
         chatResponseProgress: undefined,
         currentModel: undefined,
@@ -414,17 +436,20 @@ function newestSequence(messages: ChatMessageDTO[]) {
     ?.sequence;
 }
 
-function mergeSnapshot(
-  loaded: Pick<ChatService, "chatMessages" | "olderChatCursor">,
-  chat: WebChatDTO,
-): Pick<ChatService, "chatMessages" | "olderChatCursor"> {
-  const newestLoaded = newestSequence(loaded.chatMessages);
+function mergeSnapshot(loaded: ChatPages, chat: ChatSnapshot): ChatPages {
+  const { newestPageSequence: newestLoaded } = loaded;
+  const newestPageSequence =
+    chat.newestPageSequence ?? newestSequence(chat.messages);
   if (
     newestLoaded === undefined ||
     chat.olderCursor === undefined ||
     chat.olderCursor > newestLoaded
   ) {
-    return { chatMessages: chat.messages, olderChatCursor: chat.olderCursor };
+    return {
+      chatMessages: chat.messages,
+      olderChatCursor: chat.olderCursor,
+      newestPageSequence,
+    };
   }
   let olderChatCursor: number | undefined;
   if (loaded.olderChatCursor !== undefined) {
@@ -436,6 +461,7 @@ function mergeSnapshot(
   return {
     chatMessages: mergeMessages(savedMessages, chat.messages),
     olderChatCursor,
+    newestPageSequence,
   };
 }
 
