@@ -1,4 +1,4 @@
-import type { Artifact } from "~/domain/artifacts/artifact";
+import type { Artifact, ArtifactSummary } from "~/domain/artifacts/artifact";
 import type { ArtifactUploadTokenStatusDTO } from "~/domain/artifacts/artifact-commands";
 import {
   ArtifactSummaryResponseDTO,
@@ -7,7 +7,7 @@ import {
 } from "./artifact";
 
 export function toArtifactSummaryResponse(
-  artifact: Artifact,
+  artifact: ArtifactSummary,
 ): ArtifactSummaryResponseDTO {
   return ArtifactSummaryResponseDTO.parse({
     id: artifact.id,

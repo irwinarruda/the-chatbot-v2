@@ -1,4 +1,4 @@
-import { Artifact } from "~/domain/artifacts/artifact";
+import { Artifact, type ArtifactSummary } from "~/domain/artifacts/artifact";
 import type { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 
@@ -10,14 +10,14 @@ export interface ArtifactSnapshot {
 export class ArtifactRepository {
   constructor(private readonly database: DatabaseGateway) {}
 
-  async list(idUser: string): Promise<Artifact[]> {
-    const rows = await this.database.sql<DbArtifact[]>`
-      SELECT *
+  async list(idUser: string): Promise<ArtifactSummary[]> {
+    const rows = await this.database.sql<DbArtifactSummary[]>`
+      SELECT id, title, visibility, version, created_at, updated_at
       FROM artifacts
       WHERE id_user = ${idUser}
       ORDER BY updated_at DESC
     `;
-    return rows.map(restoreArtifact);
+    return rows.map(toArtifactSummary);
   }
 
   async get(artifactId: string): Promise<Artifact | undefined> {
@@ -95,16 +95,20 @@ export class ArtifactRepository {
     return rows.map(restoreArtifact)[0];
   }
 
-  async saveVisibility(artifact: Artifact): Promise<Artifact | undefined> {
-    const rows = await this.database.sql<DbArtifact[]>`
+  async saveVisibility(
+    idUser: string,
+    artifactId: string,
+    visibility: ArtifactVisibility,
+  ): Promise<ArtifactSummary | undefined> {
+    const rows = await this.database.sql<DbArtifactSummary[]>`
       UPDATE artifacts SET
-        visibility = ${artifact.visibility},
-        updated_at = ${artifact.updatedAt}
-      WHERE id_user = ${artifact.idUser}
-      AND id = ${artifact.id}
-      RETURNING *
+        visibility = ${visibility},
+        updated_at = ${new Date()}
+      WHERE id_user = ${idUser}
+      AND id = ${artifactId}
+      RETURNING id, title, visibility, version, created_at, updated_at
     `;
-    return rows.map(restoreArtifact)[0];
+    return rows.map(toArtifactSummary)[0];
   }
 
   async delete(idUser: string, artifactId: string): Promise<boolean> {
@@ -115,6 +119,17 @@ export class ArtifactRepository {
     `;
     return result.count > 0;
   }
+}
+
+function toArtifactSummary(row: DbArtifactSummary): ArtifactSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    visibility: row.visibility,
+    version: row.version,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 function restoreArtifact(row: DbArtifact): Artifact {
@@ -131,6 +146,11 @@ function restoreArtifact(row: DbArtifact): Artifact {
     updatedAt: row.updated_at,
   });
 }
+
+type DbArtifactSummary = Pick<
+  DbArtifact,
+  "id" | "title" | "visibility" | "version" | "created_at" | "updated_at"
+>;
 
 interface DbArtifact {
   id: string;

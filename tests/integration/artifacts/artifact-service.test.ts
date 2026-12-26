@@ -70,7 +70,16 @@ describe("ArtifactService", () => {
     ).resolves.toMatchObject({ title: "Public release plan" });
     await expect(
       orquestrator.artifactService.listArtifacts(user.id),
-    ).resolves.toHaveLength(1);
+    ).resolves.toEqual([
+      {
+        id: created.id,
+        title: "Public release plan",
+        visibility: ArtifactVisibility.Public,
+        version: 2,
+        createdAt: replaced.createdAt,
+        updatedAt: replaced.updatedAt,
+      },
+    ]);
   });
 
   test("stores only a token hash and revokes publishing access", async () => {
@@ -188,7 +197,9 @@ describe("ArtifactService", () => {
     expect(updated).toMatchObject({
       version: 2,
       visibility: ArtifactVisibility.Public,
-      renderedHtml: replaced.renderedHtml,
     });
+    await expect(
+      orquestrator.artifactService.getArtifactForViewer(created.id),
+    ).resolves.toMatchObject({ renderedHtml: replaced.renderedHtml });
   });
 });
