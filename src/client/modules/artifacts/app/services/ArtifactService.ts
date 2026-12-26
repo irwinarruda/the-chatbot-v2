@@ -41,6 +41,10 @@ export const createArtifactService: StateCreator<ArtifactService> = (
   let listRequest = 0;
   let tokenRequest = 0;
   let viewRequest = 0;
+  function reconcileArtifacts() {
+    const { isArtifactsLoading, loadArtifacts } = get();
+    if (isArtifactsLoading) void loadArtifacts();
+  }
   return {
     artifacts: [],
     isArtifactsLoading: true,
@@ -87,6 +91,7 @@ export const createArtifactService: StateCreator<ArtifactService> = (
             return item;
           }),
         });
+        reconcileArtifacts();
       } catch (error) {
         set({ artifactError: clientError(error, "saving") });
       } finally {
@@ -103,6 +108,7 @@ export const createArtifactService: StateCreator<ArtifactService> = (
         set({
           artifacts: artifacts.filter((item) => item.id !== artifactId),
         });
+        reconcileArtifacts();
       } catch (error) {
         set({ artifactError: clientError(error, "deleting") });
       } finally {

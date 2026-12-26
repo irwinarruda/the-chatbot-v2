@@ -13,6 +13,9 @@ describe("WebLoginNavigation", () => {
       "/cash-flow?type=expense",
     );
     expect(normalizeWebLoginRedirect("/artifacts")).toBe("/artifacts");
+    expect(normalizeWebLoginRedirect("/kanban/card-id")).toBe(
+      "/kanban/card-id",
+    );
   });
 
   test("returns to the MCP consent page after sign-in without marking it in the navigation", () => {

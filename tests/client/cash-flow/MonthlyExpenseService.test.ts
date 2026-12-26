@@ -261,4 +261,38 @@ describe("monthly expense list and write ordering", () => {
       expect(store.getState().isMonthlyExpenseSubmitting).toBe(false);
     },
   );
+
+  test("keeps a month while it is fetched again and clears it for another month", async () => {
+    const july = createExpense();
+    const list = vi
+      .fn<MonthlyExpenseRepository["list"]>()
+      .mockResolvedValueOnce({ month: "2026-07", expenses: [july] })
+      .mockRejectedValue(new Error("Offline"));
+    container.register("MonthlyExpenseRepository", {
+      list,
+      create: vi.fn(),
+      update: vi.fn(),
+      archive: vi.fn(),
+      setPaid: vi.fn(),
+      payFromAccount: vi.fn(),
+    });
+    const store = create<MonthlyExpenseService>()(createMonthlyExpenseService);
+    await store.getState().bootstrapMonthlyExpenses("2026-07");
+    const again = store.getState().bootstrapMonthlyExpenses("2026-07");
+    expect(store.getState().monthlyExpenses).toEqual([july]);
+    await again;
+    expect(store.getState()).toMatchObject({
+      monthlyExpenses: [july],
+      isMonthlyExpenseStale: true,
+    });
+
+    const august = store.getState().bootstrapMonthlyExpenses("2026-08");
+    expect(store.getState().monthlyExpenses).toEqual([]);
+    await august;
+    expect(store.getState()).toMatchObject({
+      monthlyExpenses: [],
+      monthlyExpenseMonth: "2026-08",
+      monthlyExpenseError: "loading",
+    });
+  });
 });

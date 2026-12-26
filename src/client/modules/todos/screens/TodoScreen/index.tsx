@@ -36,11 +36,12 @@ const loadingRows = ["first", "second", "third"];
 
 export function TodoScreen({ search }: { search: TodoSearch }) {
   const navigate = useNavigate();
-  const resetFeature = useApp((state) => state.resetTodos);
   const prefs = usePrefs();
   const todos = useApp((s) => s.todos);
   const todoError = useApp((s) => s.todoError);
-  const isTodoBootstrapping = useApp((s) => s.isTodoBootstrapping);
+  const isLoading = useApp(
+    (s) => s.isTodoBootstrapping && s.todos.length === 0,
+  );
   const isTodoSubmitting = useApp((s) => s.isTodoSubmitting);
   const bootstrapTodos = useApp((s) => s.bootstrapTodos);
   const createTodo = useApp((s) => s.createTodo);
@@ -102,8 +103,6 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
       status: status === "Completed" ? "Pending" : "Completed",
     });
   }
-
-  useEffect(() => resetFeature, [resetFeature]);
 
   useEffect(() => {
     void bootstrapTodos(filters);
@@ -169,13 +168,13 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
           className="m-0 flex items-center gap-2 font-medium text-foreground text-sm"
         >
           {t.listLabel}
-          {!isTodoBootstrapping && (
+          {!isLoading && (
             <span className="font-normal text-muted-foreground">
               {todos.length}
             </span>
           )}
         </h2>
-        {isTodoBootstrapping ? (
+        {isLoading ? (
           <div
             aria-live="polite"
             aria-busy="true"

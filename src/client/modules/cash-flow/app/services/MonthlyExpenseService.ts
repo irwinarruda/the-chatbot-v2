@@ -14,6 +14,7 @@ export interface MonthlyExpenseService {
   monthlyExpenses: MonthlyExpenseDTO[];
   monthlyExpenseMonth: string;
   isMonthlyExpenseBootstrapping: boolean;
+  isMonthlyExpenseStale: boolean;
   isMonthlyExpenseSubmitting: boolean;
   monthlyExpenseError?: MonthlyExpenseErrorCode | ApiError;
   bootstrapMonthlyExpenses: (month?: string) => Promise<void>;
@@ -61,6 +62,7 @@ export const createMonthlyExpenseService: StateCreator<
     const request = ++listRequest;
     set({
       isMonthlyExpenseBootstrapping: true,
+      isMonthlyExpenseStale: true,
       monthlyExpenseError: undefined,
     });
     try {
@@ -71,6 +73,7 @@ export const createMonthlyExpenseService: StateCreator<
       set({
         monthlyExpenseMonth: result.month,
         monthlyExpenses: result.expenses,
+        isMonthlyExpenseStale: false,
       });
     } catch (error) {
       if (request === listRequest)
@@ -84,8 +87,8 @@ export const createMonthlyExpenseService: StateCreator<
     requestGeneration: number,
     previousListRequest: number,
   ) {
-    const { isMonthlyExpenseBootstrapping } = get();
-    if (!isMonthlyExpenseBootstrapping && listRequest === previousListRequest)
+    const { isMonthlyExpenseStale } = get();
+    if (!isMonthlyExpenseStale && listRequest === previousListRequest)
       return false;
     do {
       const { monthlyExpenseMonth } = get();
@@ -99,6 +102,7 @@ export const createMonthlyExpenseService: StateCreator<
     monthlyExpenses: [],
     monthlyExpenseMonth: "",
     isMonthlyExpenseBootstrapping: false,
+    isMonthlyExpenseStale: false,
     isMonthlyExpenseSubmitting: false,
     monthlyExpenseError: undefined,
     resetMonthlyExpenses() {
@@ -109,13 +113,16 @@ export const createMonthlyExpenseService: StateCreator<
         monthlyExpenses: [],
         monthlyExpenseMonth: "",
         isMonthlyExpenseBootstrapping: false,
+        isMonthlyExpenseStale: false,
         isMonthlyExpenseSubmitting: false,
         monthlyExpenseError: undefined,
       });
     },
     async bootstrapMonthlyExpenses(month) {
       view += 1;
-      set({ monthlyExpenseMonth: month ?? "", monthlyExpenses: [] });
+      const { monthlyExpenseMonth } = get();
+      if (monthlyExpenseMonth !== month)
+        set({ monthlyExpenseMonth: month ?? "", monthlyExpenses: [] });
       await refreshMonthlyExpenses(month);
     },
     async createMonthlyExpense(dto) {
@@ -248,8 +255,9 @@ export const createMonthlyExpenseService: StateCreator<
           return false;
         }
         listRequest += 1;
-        set({ isMonthlyExpenseBootstrapping: false });
         set({
+          isMonthlyExpenseBootstrapping: false,
+          isMonthlyExpenseStale: false,
           monthlyExpenseMonth: result.month,
           monthlyExpenses: result.expenses,
         });

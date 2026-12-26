@@ -3,6 +3,7 @@ import { OAUTH_CONSENT_PAGE_PATH } from "~/contracts/http/mcp/oauth";
 export const WEB_LOGIN_PATHS = [
   "/chat",
   "/todo",
+  "/kanban",
   "/notes",
   "/artifacts",
   "/cash-flow",

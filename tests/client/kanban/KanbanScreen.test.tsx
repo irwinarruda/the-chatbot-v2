@@ -365,6 +365,27 @@ describe("KanbanScreen", () => {
     ).toBeInTheDocument();
   });
 
+  test("deletes a column only from a board that is up to date", async () => {
+    const user = userEvent.setup();
+    useApp.setState({
+      kanbanBoard: makeBoard(),
+      isKanbanStale: true,
+      bootstrapKanban: vi.fn().mockResolvedValue(undefined),
+    });
+    render(<KanbanScreen search={{}} />);
+
+    await user.click(
+      screen.getByRole("button", { name: `${t.columnActions}: To Do` }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: t.deleteColumn }),
+    );
+    const confirm = await screen.findByRole("button", { name: t.deleteColumn });
+    expect(confirm).toBeDisabled();
+    act(() => useApp.setState({ isKanbanStale: false }));
+    expect(confirm).toBeEnabled();
+  });
+
   test("keeps columns visible with a clear banner when filters match zero cards and explains multi-tag AND matching", async () => {
     const user = userEvent.setup();
     const board = makeBoard();

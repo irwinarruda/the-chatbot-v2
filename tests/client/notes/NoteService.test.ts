@@ -340,4 +340,100 @@ describe("Note list and write ordering", () => {
     expect(service.listNotes).toHaveBeenLastCalledWith("Second");
     expect(store.getState().selectedNote).toBeUndefined();
   });
+
+  test("keeps the last notes on screen while they are fetched again and after a failure", async () => {
+    const again = createDeferred<NoteSummaryResponseDTO[]>();
+    const service = createService();
+    service.listNotes
+      .mockResolvedValueOnce([firstSummary])
+      .mockReturnValueOnce(again.promise)
+      .mockResolvedValueOnce([secondSummary]);
+    container.register("NoteRepository", service);
+    const store = create<NoteService>()(createNoteService);
+    await store.getState().bootstrapNotes();
+    const refresh = store.getState().bootstrapNotes();
+    expect(store.getState().notes).toEqual([firstSummary]);
+    again.reject(new Error("Offline"));
+    await refresh;
+    expect(store.getState().notes).toEqual([firstSummary]);
+    expect(store.getState().noteError).toBe("loading");
+    await store.getState().bootstrapNotes();
+    expect(store.getState().notes).toEqual([secondSummary]);
+  });
+
+  test("saves a second note while the list is still being fetched again", async () => {
+    const list = createDeferred<NoteSummaryResponseDTO[]>();
+    const saved = [
+      { ...firstNote, markdown: "New" },
+      { ...secondNote, markdown: "New" },
+    ];
+    const service = createService();
+    service.listNotes
+      .mockReturnValueOnce(list.promise)
+      .mockResolvedValue(saved.map(toSummary));
+    service.updateNote
+      .mockResolvedValueOnce(saved[0])
+      .mockResolvedValueOnce(saved[1]);
+    container.register("NoteRepository", service);
+    const store = create<NoteService>()(createNoteService);
+    store.setState({ notes: [firstSummary, secondSummary] });
+    const refresh = store.getState().bootstrapNotes();
+
+    await store.getState().updateNote(firstNote.id, { markdown: "New" });
+    expect(store.getState().notes).toEqual([
+      toSummary(saved[0]),
+      secondSummary,
+    ]);
+    expect(store.getState().isNoteSubmitting).toBe(false);
+    await store.getState().updateNote(secondNote.id, { markdown: "New" });
+    expect(store.getState().notes).toEqual(saved.map(toSummary));
+
+    list.resolve([firstSummary, secondSummary]);
+    await refresh;
+    expect(store.getState().notes).toEqual(saved.map(toSummary));
+    expect(service.listNotes).toHaveBeenCalledTimes(2);
+  });
+
+  test("drops the last notes as soon as the search changes", async () => {
+    const pending = createDeferred<NoteSummaryResponseDTO[]>();
+    const service = createService();
+    service.listNotes
+      .mockResolvedValueOnce([firstSummary])
+      .mockReturnValueOnce(pending.promise);
+    container.register("NoteRepository", service);
+    const store = create<NoteService>()(createNoteService);
+    await store.getState().bootstrapNotes("first");
+    const refresh = store.getState().bootstrapNotes("second");
+    expect(store.getState().notes).toEqual([]);
+    pending.resolve([secondSummary]);
+    await refresh;
+    expect(store.getState().notes).toEqual([secondSummary]);
+  });
+
+  test("fetches a note alone before editing when the last list refresh failed", async () => {
+    const changed = { ...firstNote, markdown: "Changed in WhatsApp" };
+    const service = createService();
+    service.listNotes
+      .mockResolvedValueOnce([firstSummary])
+      .mockRejectedValueOnce(new Error("Offline"));
+    service.getNote.mockResolvedValue(changed);
+    container.register("NoteRepository", service);
+    const store = create<NoteService>()(createNoteService);
+    await store.getState().bootstrapNotes();
+    await store.getState().bootstrapNotes();
+
+    await store.getState().loadNote(firstNote.id);
+    expect(store.getState().selectedNote).toEqual(changed);
+  });
+
+  test("does not redraw the notes when fetching them again brings the same data", async () => {
+    const service = createService();
+    service.listNotes.mockImplementation(async () => [{ ...firstSummary }]);
+    container.register("NoteRepository", service);
+    const store = create<NoteService>()(createNoteService);
+    await store.getState().bootstrapNotes();
+    const { notes } = store.getState();
+    await store.getState().bootstrapNotes();
+    expect(store.getState().notes).toBe(notes);
+  });
 });

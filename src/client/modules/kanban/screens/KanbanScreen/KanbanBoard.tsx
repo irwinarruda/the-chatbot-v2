@@ -137,6 +137,7 @@ export function KanbanBoard({
   columns,
   hasActiveFilters,
   isAddColumnOpen,
+  isStale,
   isSubmitting,
   locale,
   now,
@@ -156,6 +157,7 @@ export function KanbanBoard({
   columns: KanbanColumnResponseDTO[];
   hasActiveFilters: boolean;
   isAddColumnOpen: boolean;
+  isStale: boolean;
   isSubmitting: boolean;
   locale: Locale;
   now: Date;
@@ -542,6 +544,7 @@ export function KanbanBoard({
               isDropTarget={
                 activeItem?.type === "card" && overColumnId === column.id
               }
+              isStale={isStale}
               isSubmitting={isSubmitting}
               key={column.id}
               locale={locale}

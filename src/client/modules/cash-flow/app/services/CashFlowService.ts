@@ -21,6 +21,7 @@ export type CashFlowErrorCode =
 export interface CashFlowService {
   cashFlowDashboard: CashFlowDashboardResponseDTO;
   isCashFlowBootstrapping: boolean;
+  isCashFlowStale: boolean;
   isCashFlowSubmitting: boolean;
   cashFlowError?: CashFlowErrorCode | ApiError;
   bootstrapCashFlow: () => Promise<void>;
@@ -63,14 +64,15 @@ export const createCashFlowService: StateCreator<CashFlowService> = (
 ) => {
   let generation = 0;
   let listRequest = 0;
-  async function refreshDashboard() {
+  async function refreshDashboard(failure: CashFlowErrorCode | ApiError) {
     const request = ++listRequest;
     set({ isCashFlowBootstrapping: false });
     try {
       const dashboard = await container.get("CashFlowRepository").load();
-      if (request === listRequest) set({ cashFlowDashboard: dashboard });
+      if (request === listRequest)
+        set({ cashFlowDashboard: dashboard, isCashFlowStale: false });
     } catch {
-      if (request === listRequest) set({ cashFlowError: "refreshing" });
+      if (request === listRequest) set({ cashFlowError: failure });
     }
   }
   async function mutateCashFlow(
@@ -91,11 +93,14 @@ export const createCashFlowService: StateCreator<CashFlowService> = (
       await action();
       if (request !== generation) return false;
       onCommitted?.();
-      await refreshDashboard();
+      await refreshDashboard("refreshing");
       return request === generation;
     } catch (error) {
-      if (request === generation)
-        set({ cashFlowError: clientError(error, failure) });
+      if (request !== generation) return false;
+      const cashFlowError = clientError(error, failure);
+      set({ cashFlowError });
+      const { isCashFlowStale } = get();
+      if (isCashFlowStale) await refreshDashboard(cashFlowError);
       return false;
     } finally {
       if (request === generation) set({ isCashFlowSubmitting: false });
@@ -105,6 +110,7 @@ export const createCashFlowService: StateCreator<CashFlowService> = (
   return {
     cashFlowDashboard: emptyCashFlowDashboard(),
     isCashFlowBootstrapping: false,
+    isCashFlowStale: false,
     isCashFlowSubmitting: false,
     cashFlowError: undefined,
     resetCashFlow() {
@@ -113,16 +119,22 @@ export const createCashFlowService: StateCreator<CashFlowService> = (
       set({
         cashFlowDashboard: emptyCashFlowDashboard(),
         isCashFlowBootstrapping: false,
+        isCashFlowStale: false,
         isCashFlowSubmitting: false,
         cashFlowError: undefined,
       });
     },
     async bootstrapCashFlow() {
       const request = ++listRequest;
-      set({ isCashFlowBootstrapping: true, cashFlowError: undefined });
+      set({
+        isCashFlowBootstrapping: true,
+        isCashFlowStale: true,
+        cashFlowError: undefined,
+      });
       try {
         const dashboard = await container.get("CashFlowRepository").load();
-        if (request === listRequest) set({ cashFlowDashboard: dashboard });
+        if (request === listRequest)
+          set({ cashFlowDashboard: dashboard, isCashFlowStale: false });
       } catch (error) {
         if (request === listRequest)
           set({ cashFlowError: clientError(error, "loading") });
