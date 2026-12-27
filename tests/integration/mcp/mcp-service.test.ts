@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   JsonRpcErrorCode,
   McpToolCallResultDTO,
@@ -633,7 +633,12 @@ describe("McpService", () => {
       "pay_monthly_expense",
       payment,
     );
-    await run(user, "chatbot_write", "pay_monthly_expense", payment);
+    const paidAgain = await run(
+      user,
+      "chatbot_write",
+      "pay_monthly_expense",
+      payment,
+    );
     const transactions = await listTransactions(user);
     const august = await run(user, "chatbot_read", "list_monthly_expenses", {
       month: "2026-08",
@@ -657,12 +662,75 @@ describe("McpService", () => {
       expense: { isPaid: true, month: "2026-09" },
       bankAccountBalances: expect.any(Array),
     });
+    expect(paidAgain.data.code).toBe("ValidationException");
     expect(transactions).toMatchObject([
       { value: -120.25, paymentId: `${expenseId}:2026-09` },
     ]);
     expect(august.data.expenses).toMatchObject([{ dueDay: 12, isPaid: false }]);
     expect(archived.data).toEqual({ message: "Monthly expense archived" });
     expect(current.data.count).toBe(0);
+  });
+
+  test("never records a second expense for a bill that was only marked as paid", async () => {
+    const { user } = await createUserWithSpreadsheet();
+    const created = await run(user, "chatbot_write", "create_monthly_expense", {
+      name: "Internet",
+      expected_amount: 100,
+    });
+    const expenseId = created.data.expense.id;
+    const payment = {
+      expense_id: expenseId,
+      bank_account: "NuConta",
+      category: "Telefone, internet e TV",
+      date: "2026-09-03",
+    };
+    await run(user, "chatbot_write", "set_monthly_expense_paid", {
+      expense_id: expenseId,
+      is_paid: true,
+    });
+
+    const refused = await run(
+      user,
+      "chatbot_write",
+      "pay_monthly_expense",
+      payment,
+    );
+    const afterRefusal = await listTransactions(user);
+    await run(user, "chatbot_write", "set_monthly_expense_paid", {
+      expense_id: expenseId,
+      is_paid: false,
+    });
+    const paid = await run(
+      user,
+      "chatbot_write",
+      "pay_monthly_expense",
+      payment,
+    );
+
+    expect(refused.data.message).toContain("already marked as paid");
+    expect(afterRefusal).toEqual([]);
+    expect(paid.data.expense.isPaid).toBe(true);
+    expect(await listTransactions(user)).toHaveLength(1);
+  });
+
+  test("lists the latest transactions although an older row cannot be read", async () => {
+    const { user } = await createUserWithSpreadsheet();
+    const row = {
+      sheetId: "sheet",
+      date: new Date("2026-09-04T12:00:00.000Z"),
+      value: -40,
+      category: "Delivery",
+      description: "Pizza",
+      bankAccount: "NuConta",
+    };
+    const read = vi
+      .spyOn(orquestrator.cashFlowSpreadsheetGateway, "getAllTransactions")
+      .mockResolvedValue([{ ...row, value: Number.NaN }, row]);
+
+    const latest = await listTransactions(user, { limit: 1 });
+    read.mockRestore();
+
+    expect(latest).toMatchObject([{ position: 1, date: "2026-09-04" }]);
   });
 
   test("reads the published HTML of an artifact only for its owner", async () => {

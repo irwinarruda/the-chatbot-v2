@@ -80,7 +80,7 @@ export function createCashFlowTools(
       name: "update_monthly_expense",
       description: [
         "Change one recurring bill: its name, expected amount, due day, category or default bank account. Send only the fields that change.",
-        "The change applies from month on; earlier months keep the bill as it was.",
+        "The change applies from month until the next month that already has its own version of the bill; repeat it for that month when it must change too. Earlier months keep the bill as it was.",
         "Use the exact ID returned by list_monthly_expenses. Returns { message, expense }.",
       ].join("\n"),
       inputSchema: UpdateMonthlyExpenseToolDTO,
@@ -118,9 +118,11 @@ export function createCashFlowTools(
       description: [
         "Pay one recurring bill from a bank account: records the bill's expected amount as an expense in the spreadsheet and marks the bill as paid for the month.",
         "Use set_monthly_expense_paid instead when the payment is already in the spreadsheet or must not be recorded.",
-        "The bill needs an expected amount; set it with update_monthly_expense first when it is missing or different this month.",
-        "The recorded expense stays linked to the bill and cannot be deleted by another operation, so confirm the account and amount with the user. Paying the same bill and month again does not record a second expense.",
-        "Returns { message, expense }.",
+        "The bill needs an expected amount; set it with update_monthly_expense first when it is missing or different. That also changes the following months, so set the usual amount again from the next month when it is a one-off.",
+        "Paying under another category changes the category of the bill itself, and the account becomes its default when it has none.",
+        "The recorded expense stays linked to the bill and cannot be deleted by another operation, so confirm the account and amount with the user. A bill already marked as paid for the month is refused.",
+        "The result includes bankAccountBalances, the current balance of every account.",
+        "Returns { message, expense, bankAccountBalances }.",
       ].join("\n"),
       inputSchema: PayMonthlyExpenseToolDTO,
       mutating: true,
@@ -133,7 +135,7 @@ export function createCashFlowTools(
       run: async (args, context) => {
         const input = PayMonthlyExpenseToolDTO.parse(args);
         const user = await requireToolUser(auth, context);
-        const item = await monthlyExpensePayments.payFromAccount(
+        const item = await monthlyExpensePayments.payUnpaidFromAccount(
           user.id,
           requireCashFlowPhone(user),
           input.expense_id,
@@ -266,9 +268,15 @@ export function createCashFlowTools(
         const transactions = await cashFlowService.getAllTransactions(
           requireCashFlowPhone(user),
         );
+        const first = Math.max(
+          0,
+          transactions.length - (input.limit ?? transactions.length),
+        );
         const latest = transactions
-          .map(toCashFlowTransactionResponse)
-          .slice(-(input.limit ?? transactions.length));
+          .slice(first)
+          .map((transaction, index) =>
+            toCashFlowTransactionResponse(transaction, first + index),
+          );
         return { count: latest.length, transactions: latest };
       },
     },
@@ -305,7 +313,7 @@ export function createCashFlowTools(
     {
       name: "delete_transaction",
       description: [
-        "Permanently delete one transaction of any date. Deleting either entry of a transfer deletes both.",
+        "Permanently delete one transaction of any date. Deleting an entry with transferId deletes both entries of the transfer. A transfer without transferId is two separate transactions: find and delete each one.",
         "Send the transaction exactly as get_latest_transactions returned it. The call is refused when the spreadsheet changed since then; read it again and retry.",
         "Positions shift after a delete, so read the transactions again before deleting another one. A bill payment cannot be deleted.",
         "Returns { message }.",
@@ -362,7 +370,7 @@ export function createCashFlowTools(
       name: "update_transfer",
       description: [
         "Correct both entries of one transfer together: its accounts, value, date or description.",
-        "Send the complete transfer and repeat the fields that do not change. In get_latest_transactions the source is the entry with the negative value.",
+        "Send the complete transfer and repeat the fields that do not change, because a change made after you read it is overwritten. In get_latest_transactions the source is the entry with the negative value.",
         "The result includes bankAccountBalances, the current balance of every account.",
         "Returns { message, bankAccountBalances }.",
       ].join("\n"),

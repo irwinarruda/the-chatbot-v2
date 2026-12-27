@@ -54,8 +54,7 @@ const OPERATION_TOOL_COPY: Record<
   },
   chatbot_write: {
     title: "The Chatbot: write",
-    summary:
-      "Run a The Chatbot operation that creates or changes data and can be undone by another write.",
+    summary: "Run a The Chatbot operation that creates or changes data.",
   },
   chatbot_destructive: {
     title: "The Chatbot: destructive",
