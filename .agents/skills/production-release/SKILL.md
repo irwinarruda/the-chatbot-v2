@@ -5,11 +5,11 @@ description: Test the current working tree against production, release or roll b
 
 # Production release
 
-`bun run production:release` does the work: `inspect`, `deploy`, `migrations status|up`, `promote`, `rollback`, `status`. It deploys this exact working tree, committed or not, as a candidate without a domain, and promotes only that candidate. No commit or push is needed. It does not check that a `database-change` was migrated before `promote`: run `migrations status` first. Three things it cannot decide for you.
+`bun run production:release` does the work: `inspect`, `deploy`, `migrations status|up`, `promote`, `rollback`, `status`. It deploys this exact working tree, committed or not, as a candidate without a domain, and promotes only that candidate. No commit or push is needed. Three things it cannot decide for you.
 
 ## What the user authorized
 
-"Test this in production" allows the candidate, not the promotion. "Ship it" or "deploy" allows the promotion, once the candidate passes. Applying a migration needs its own yes. None of them allows a commit or a push.
+"Test this in production" or "deploy my local changes in production" allows the candidate, not the promotion. "Ship it", "promote", "make it live" or "deploy to production" allows the promotion, once the candidate passes. When unsure which one was meant, ask. Applying a migration needs its own yes. None of them allows a commit or a push.
 
 ## Which class it is
 
@@ -18,8 +18,10 @@ The script blocks `--class code-only` only when a migration file changed. It is 
 `--database-ready` is your word that:
 
 - the migration was run up, down and up again locally, and a test shows the user's data survives it;
-- the live version and the candidate both work after each step: add first, promote, remove later;
+- the live version and the candidate both work after each step below;
 - the way back is written down. A Vercel rollback does not roll back PostgreSQL.
+
+The script does not check the order. To add to the schema: deploy the candidate, apply the migration through it (`migrations status`, then `migrations up`), check that the live version and the candidate both work, then promote. To remove from it: promote the code that no longer needs it, apply the migration, then check again.
 
 A change that breaks the live version at once cannot be tested first. Stop and ask for a maintenance window, with a restored backup as proof.
 
