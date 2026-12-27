@@ -1,0 +1,9 @@
+language js
+
+// The `includes` of this plugin in biome.json lists every place a file may be.
+file(body = $body) where {
+  register_diagnostic(
+    span = $body,
+    message = "No role lives here. The `includes` of placement.grit in biome.json lists the folders and file names each layer has."
+  )
+}

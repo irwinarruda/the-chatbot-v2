@@ -1,0 +1,9 @@
+language js
+
+JsTemplateExpression(tag = $tag) as $query where {
+  $tag <: r"(?s)(?:.*\.)?sql",
+  register_diagnostic(
+    span = $query,
+    message = "SQL lives in the repository that owns the table."
+  )
+}

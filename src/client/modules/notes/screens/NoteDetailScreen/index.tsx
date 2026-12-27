@@ -89,6 +89,7 @@ export function NoteDetailScreen({
   useBlocker({
     disabled: !isDirty,
     enableBeforeUnload: isDirty,
+    // biome-ignore lint/suspicious/noAlert: the browser asks the same question itself when the tab closes
     shouldBlockFn: () => !window.confirm(t.discardConfirmation),
   });
 

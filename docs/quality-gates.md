@@ -13,7 +13,7 @@ A gate must give the same answer every time for the same code. That is the only 
 | Package boundaries | `PackageBoundaries` in the same file | Server code out of the browser, the note editor and the artifact compiler loaded on demand, only the two Google clients in use |
 | Behavior guards | `infra/quality-gates/guards.ts` | The wins of pull requests #57 to #68, and artifacts compiling under Bun (#71) |
 
-`tests/architecture.test.ts` and Biome keep owning import direction and style. The boundaries here look at the built files instead, so they also catch a package that arrives through another package.
+Biome owns import direction, file placement and style (`biome.json`, `infra/biome`). The boundaries here look at the built files instead, so they also catch a package that arrives through another package.
 
 A behavior guard is a test that already runs in `bun run test` or `bun run test:ui`. Listing it means it cannot be deleted, renamed or skipped quietly: a guard whose test did not run fails like one whose test broke.
 

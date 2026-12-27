@@ -62,7 +62,7 @@ The first version was written in C# and .NET 9 ([irwinarruda/the-chatbot](https:
 
 ## How it works
 
-The layout follows [favo-cli](https://github.com/irwinarruda/favo-cli): a pure core shared by both sides, a backend split into modules, and an MVVM web client. `tests/architecture.test.ts` enforces it, and the skills in `.agents/skills` explain it.
+The layout follows [favo-cli](https://github.com/irwinarruda/favo-cli): a pure core shared by both sides, a backend split into modules, and an MVVM web client. `biome.json` and the small GritQL rules in `infra/biome` enforce it.
 
 ```text
 WhatsApp webhook        TanStack web app
@@ -107,7 +107,7 @@ src/
   routes.ts              # URL table for pages and controllers
 
 infra/                   # Migrations and operational scripts
-tests/                   # domain/ contracts/ server/ client/ integration/ and architecture.test.ts
+tests/                   # domain/ contracts/ server/ client/ integration/ infra/
 ```
 
 ### Stack
@@ -216,11 +216,11 @@ Then log in: create an upload token on the Artifacts page, press the copy button
 
 ## Testing
 
-- The main Vitest suite runs serially, with a 30-second timeout, against a real PostgreSQL test database the project scripts prepare.
+- The main Vitest suite runs serially, with a 60-second timeout, against a real PostgreSQL test database the project scripts prepare.
 - Entity, DTO and provider-independent service tests stay deterministic and free of infrastructure where they can.
 - PostgreSQL integration tests own database, migration, transaction, hydration and concurrency behavior.
 - UI tests run separately under jsdom with `bun run test:ui`.
-- Architecture tests protect module ownership and the direction of dependencies.
+- Biome protects module ownership and the direction of dependencies, and `tests/infra/biome-rules.test.ts` proves each rule rejects a bad file.
 - Test gateways keep Google, Meta, storage, speech and AI calls out of ordinary CI runs.
 
 ## Status

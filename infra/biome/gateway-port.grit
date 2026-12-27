@@ -1,0 +1,12 @@
+language js
+
+file(name = $name, body = $body) where {
+  $name <: r".*/gateways/[a-z0-9-]+\.([a-z0-9-]+)\.ts"($port),
+  not $body <: contains JsModuleSource() as $source where {
+    $source <: r".*/([a-z0-9-]+)[\"']"($port)
+  },
+  register_diagnostic(
+    span = $body,
+    message = "A gateway implementation `<mechanism>.<name>.ts` implements the interface in `<name>.ts` beside it."
+  )
+}
