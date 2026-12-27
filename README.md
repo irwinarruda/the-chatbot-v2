@@ -46,7 +46,7 @@ Google sign-in guards the web workspaces and brings you back to the page you ask
 | **Cash flow** | **Monthly bills (light)** |
 | <img src="docs/assets/cash-flow.png" alt="Net balance with this month's in and out, account balances, search and the latest transactions from the finance spreadsheet" width="380"> | <img src="docs/assets/bills.png" alt="November's bills: money left to pay, progress, totals and the checklist with due-in labels and Pay buttons, in Barro Kaolin, the light theme" width="380"> |
 
-Every picture here comes from `bun run screenshots`, which runs the web app on demo data and retakes them all at once. See `.agents/skills/readme-screenshots`.
+Every picture here comes from `bun run screenshots`, which runs the web app on demo data and retakes them all at once. The pictures are listed in [`scenes.ts`](./src/client/mock/scenes.ts).
 
 ### Why it exists
 
@@ -176,9 +176,9 @@ Keep real credentials in the ignored mode-specific files. Never add production s
 | `bun run test:ui` | Run the separate jsdom React UI suite. |
 | `bun run typecheck` | Run TypeScript without emitting files. |
 | `bun run check` | Run Biome formatting and lint checks. |
-| `bun run gates` | Build the app and check its size and package limits ([quality gates](./docs/quality-gates.md)). |
+| `bun run gates` | Build the app and check its size and package limits; the limits are in [`budgets.ts`](./infra/quality-gates/budgets.ts). |
 
-Migration, credential, provider smoke-test, and production delivery commands remain available in [`package.json`](./package.json) and the project agent instructions; they are intentionally kept out of the everyday setup path.
+Migration, credential, provider smoke-test, and production delivery commands remain available in [`package.json`](./package.json); they are intentionally kept out of the everyday setup path.
 
 ## AI models and credentials
 
