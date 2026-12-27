@@ -1,9 +1,12 @@
 language js
 
 file(name = $name, body = $body) where {
-  $name <: r".*/gateways/[a-z0-9-]+\.([a-z0-9-]+)\.ts"($port),
+  $name <: r".*(server/.*/gateways)/[a-z0-9-]+\.([a-z0-9-]+)\.ts"($folder, $port),
   not $body <: contains JsModuleSource() as $source where {
-    $source <: r"[\"'](?:\.|~/server/.*/gateways)/([a-z0-9-]+)[\"']"($port)
+    $source <: or {
+      r"[\"']\./([a-z0-9-]+)[\"']"($port),
+      r"[\"']~/(server/.*/gateways)/([a-z0-9-]+)[\"']"($folder, $port)
+    }
   },
   register_diagnostic(
     span = $body,

@@ -176,6 +176,21 @@ const Bad: Fixture[] = [
     "export async function f(r: Response) { const a: Todo = await r.json(); return a; }",
   ],
   [
+    "Parse the payload",
+    `${TodoApp}/repositories/ApiLet.ts`,
+    "export async function f(r: Response) { let a: Todo = await r.json(); a = await r.json(); return a; }",
+  ],
+  [
+    "implements the interface",
+    "src/server/modules/chat/gateways/acme.auth.ts",
+    `import type { AuthGateway } from "~/server/modules/identity/gateways/auth";\nexport type A = AuthGateway;`,
+  ],
+  [
+    "Parse the URL parameter",
+    `${Todos}/controllers/web-missing.controller.ts`,
+    "export const f = async ({ params }: A) => (await service.get(params.todoId)) === undefined;",
+  ],
+  [
     "Import the type at the top",
     "src/domain/todos/inline.ts",
     `export type A = import("~/server/production").B;`,
@@ -388,6 +403,14 @@ const Good: [file: string, source: string][] = [
   [
     "src/server/modules/chat/gateways/acme.ai-chat.ts",
     `import type { AiChatGateway } from "./ai-chat";\nexport type A = AiChatGateway;`,
+  ],
+  [
+    `${Todos}/controllers/web-compared.controller.ts`,
+    "export const f = ({ params }: A) => body.id !== params.todoId;",
+  ],
+  [
+    "src/server/modules/chat/gateways/acme.voice.ts",
+    `import type { Voice } from "~/server/modules/chat/gateways/voice";\nexport type A = Voice;`,
   ],
   [
     `${Todos}/controllers/web-parsed.controller.ts`,
