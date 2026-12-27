@@ -4,9 +4,7 @@ import { ToolTopic } from "~/domain/chat/tool-exposure";
 export const ChatbotGuideToolDTO = z.object({
   topic: z
     .enum(ToolTopic)
-    .describe(
-      "Area to learn: general, finance, bills, notes, todos or artifacts",
-    ),
+    .describe(`Area to learn: ${Object.values(ToolTopic).join(", ")}`),
 });
 
 export type ChatbotGuideToolDTO = z.infer<typeof ChatbotGuideToolDTO>;

@@ -1,19 +1,27 @@
+import { toCashFlowTransactionResponse } from "~/contracts/http/cash-flow/cash-flow-mapper";
 import { AddCashFlowSpreadsheetUrlToolDTO } from "~/contracts/tools/cash-flow/add-cash-flow-spreadsheet-url";
 import { AddTransactionToolDTO } from "~/contracts/tools/cash-flow/add-transaction";
+import { ArchiveMonthlyExpenseToolDTO } from "~/contracts/tools/cash-flow/archive-monthly-expense";
 import { CreateMonthlyExpenseToolDTO } from "~/contracts/tools/cash-flow/create-monthly-expense";
+import { DeleteTransactionToolDTO } from "~/contracts/tools/cash-flow/delete-transaction";
 import { GetBankAccountsStatusToolDTO } from "~/contracts/tools/cash-flow/get-bank-accounts-status";
 import { GetLatestTransactionsToolDTO } from "~/contracts/tools/cash-flow/get-latest-transactions";
 import { ListMonthlyExpensesToolDTO } from "~/contracts/tools/cash-flow/list-monthly-expenses";
+import { PayMonthlyExpenseToolDTO } from "~/contracts/tools/cash-flow/pay-monthly-expense";
 import { PhoneNumberToolDTO } from "~/contracts/tools/cash-flow/phone-number";
 import { SetMonthlyExpensePaidToolDTO } from "~/contracts/tools/cash-flow/set-monthly-expense-paid";
 import { SyncBankAccountBalanceToolDTO } from "~/contracts/tools/cash-flow/sync-bank-account-balance";
 import { TransferBetweenBankAccountsToolDTO } from "~/contracts/tools/cash-flow/transfer-between-bank-accounts";
+import { UpdateMonthlyExpenseToolDTO } from "~/contracts/tools/cash-flow/update-monthly-expense";
+import { UpdateTransactionToolDTO } from "~/contracts/tools/cash-flow/update-transaction";
+import { UpdateTransferToolDTO } from "~/contracts/tools/cash-flow/update-transfer";
 import type { MonthlyExpenseItemDTO } from "~/domain/cash-flow/monthly-expense-commands";
 import { ToolRisk, ToolTopic } from "~/domain/chat/tool-exposure";
 import type { User } from "~/domain/identity/user";
 import { ValidationException } from "~/domain/shared/domain-errors";
 import type { CashFlowService } from "~/server/modules/cash-flow/services/cash-flow.service";
 import type { MonthlyExpenseService } from "~/server/modules/cash-flow/services/monthly-expense.service";
+import type { MonthlyExpensePaymentService } from "~/server/modules/cash-flow/services/monthly-expense-payment.service";
 import type { TransactionEntryService } from "~/server/modules/cash-flow/services/transaction-entry.service";
 import {
   type AiToolContext,
@@ -27,6 +35,7 @@ export function createCashFlowTools(
   auth: AuthService,
   cashFlowService: CashFlowService,
   monthlyExpenseService: MonthlyExpenseService,
+  monthlyExpensePayments: MonthlyExpensePaymentService,
   transactionEntries: TransactionEntryService,
 ): RegisteredTool[] {
   async function loadBankAccountBalances(context: AiToolContext) {
@@ -57,11 +66,111 @@ export function createCashFlowTools(
           name: input.name,
           expectedAmount: input.expected_amount,
           dueDay: input.due_day,
+          category: input.category,
+          defaultBankAccount: input.default_bank_account,
+          month: input.month,
         });
         return {
           message: "Monthly expense created",
           expense: serializeMonthlyExpense(item),
         };
+      },
+    },
+    {
+      name: "update_monthly_expense",
+      description: [
+        "Change one recurring bill: its name, expected amount, due day, category or default bank account. Send only the fields that change.",
+        "The change applies from month on; earlier months keep the bill as it was.",
+        "Use the exact ID returned by list_monthly_expenses. Returns { message, expense }.",
+      ].join("\n"),
+      inputSchema: UpdateMonthlyExpenseToolDTO,
+      mutating: true,
+      external: {
+        topic: ToolTopic.Bills,
+        risk: ToolRisk.Write,
+        isExternalOnly: true,
+      },
+      run: async (args, context) => {
+        const input = UpdateMonthlyExpenseToolDTO.parse(args);
+        const user = await requireToolUser(auth, context);
+        const item = await monthlyExpenseService.updateMonthlyExpense({
+          idUser: user.id,
+          id: input.expense_id,
+          name: input.name,
+          expectedAmount: input.expected_amount,
+          clearExpectedAmount: input.clear_expected_amount,
+          dueDay: input.due_day,
+          clearDueDay: input.clear_due_day,
+          category: input.category,
+          clearCategory: input.clear_category,
+          defaultBankAccount: input.default_bank_account,
+          clearDefaultBankAccount: input.clear_default_bank_account,
+          month: input.month,
+        });
+        return {
+          message: "Monthly expense updated",
+          expense: serializeMonthlyExpense(item),
+        };
+      },
+    },
+    {
+      name: "pay_monthly_expense",
+      description: [
+        "Pay one recurring bill from a bank account: records the bill's expected amount as an expense in the spreadsheet and marks the bill as paid for the month.",
+        "Use set_monthly_expense_paid instead when the payment is already in the spreadsheet or must not be recorded.",
+        "The bill needs an expected amount; set it with update_monthly_expense first when it is missing or different this month.",
+        "The recorded expense stays linked to the bill and cannot be deleted by another operation, so confirm the account and amount with the user. Paying the same bill and month again does not record a second expense.",
+        "Returns { message, expense }.",
+      ].join("\n"),
+      inputSchema: PayMonthlyExpenseToolDTO,
+      mutating: true,
+      external: {
+        topic: ToolTopic.Bills,
+        risk: ToolRisk.Write,
+        isExternalOnly: true,
+      },
+      afterRound: loadBankAccountBalances,
+      run: async (args, context) => {
+        const input = PayMonthlyExpenseToolDTO.parse(args);
+        const user = await requireToolUser(auth, context);
+        const item = await monthlyExpensePayments.payFromAccount(
+          user.id,
+          requireCashFlowPhone(user),
+          input.expense_id,
+          {
+            month: input.month ?? monthlyExpenseService.currentMonth(),
+            bankAccount: input.bank_account,
+            category: input.category,
+            date: input.date,
+          },
+        );
+        return {
+          message: "Monthly expense paid",
+          expense: serializeMonthlyExpense(item),
+        };
+      },
+    },
+    {
+      name: "archive_monthly_expense",
+      description: [
+        "Remove one recurring bill from the current month on. It cannot be restored, but earlier months keep it.",
+        "Use the exact ID returned by list_monthly_expenses. Returns { message }.",
+      ].join("\n"),
+      inputSchema: ArchiveMonthlyExpenseToolDTO,
+      mutating: true,
+      external: {
+        topic: ToolTopic.Bills,
+        risk: ToolRisk.Destructive,
+        isExternalOnly: true,
+      },
+      run: async (args, context) => {
+        const input = ArchiveMonthlyExpenseToolDTO.parse(args);
+        const user = await requireToolUser(auth, context);
+        await monthlyExpenseService.archiveMonthlyExpense(
+          user.id,
+          input.expense_id,
+        );
+        return { message: "Monthly expense archived" };
       },
     },
     {
@@ -145,7 +254,8 @@ export function createCashFlowTools(
         "Omit limit to return the full spreadsheet history.",
         "Provide limit to return the most recent N transactions; there is no maximum.",
         "Items are returned oldest-first within the result; the last item is the newest.",
-        "Returns { count, transactions: [ { sheetId, date, value, category, description, bankAccount } ] }.",
+        "value is negative for an Expense. transferId marks the two entries of one transfer, and paymentId marks a bill payment.",
+        "Returns { count, transactions: [ { position, date, value, type, category, description, bankAccount, transferId?, paymentId? } ] }.",
       ].join("\n"),
       inputSchema: GetLatestTransactionsToolDTO,
       mutating: false,
@@ -153,11 +263,13 @@ export function createCashFlowTools(
       run: async (args, context) => {
         const input = GetLatestTransactionsToolDTO.parse(args);
         const user = await requireToolUser(auth, context);
-        const transactions = await cashFlowService.getLatestTransactions(
+        const transactions = await cashFlowService.getAllTransactions(
           requireCashFlowPhone(user),
-          input.limit,
         );
-        return { count: transactions.length, transactions };
+        const latest = transactions
+          .map(toCashFlowTransactionResponse)
+          .slice(-(input.limit ?? transactions.length));
+        return { count: latest.length, transactions: latest };
       },
     },
     {
@@ -188,6 +300,93 @@ export function createCashFlowTools(
         const user = await requireToolUser(auth, context);
         await cashFlowService.deleteLastTransaction(requireCashFlowPhone(user));
         return { message: "Last transaction deleted" };
+      },
+    },
+    {
+      name: "delete_transaction",
+      description: [
+        "Permanently delete one transaction of any date. Deleting either entry of a transfer deletes both.",
+        "Send the transaction exactly as get_latest_transactions returned it. The call is refused when the spreadsheet changed since then; read it again and retry.",
+        "Positions shift after a delete, so read the transactions again before deleting another one. A bill payment cannot be deleted.",
+        "Returns { message }.",
+      ].join("\n"),
+      inputSchema: DeleteTransactionToolDTO,
+      mutating: true,
+      external: {
+        topic: ToolTopic.Finance,
+        risk: ToolRisk.Destructive,
+        isExternalOnly: true,
+      },
+      run: async (args, context) => {
+        const input = DeleteTransactionToolDTO.parse(args);
+        const user = await requireToolUser(auth, context);
+        await cashFlowService.deleteTransaction({
+          ...input,
+          phoneNumber: requireCashFlowPhone(user),
+          date: parseToolDate(input.date),
+        });
+        return { message: "Transaction deleted" };
+      },
+    },
+    {
+      name: "update_transaction",
+      description: [
+        "Correct one transaction of any date: its type, date, value, category, description or bank account.",
+        "current is the transaction exactly as get_latest_transactions returned it, and next is the complete corrected version. The call is refused when the spreadsheet changed since then; read it again and retry.",
+        "Use exact names from get_expense_categories, get_earning_categories and get_bank_accounts.",
+        "Use update_transfer for an entry with transferId. A bill payment must stay an Expense.",
+        "The result includes bankAccountBalances, the current balance of every account.",
+        "Returns { message, bankAccountBalances }.",
+      ].join("\n"),
+      inputSchema: UpdateTransactionToolDTO,
+      mutating: true,
+      external: {
+        topic: ToolTopic.Finance,
+        risk: ToolRisk.Write,
+        isExternalOnly: true,
+      },
+      afterRound: loadBankAccountBalances,
+      run: async (args, context) => {
+        const { current, next } = UpdateTransactionToolDTO.parse(args);
+        const user = await requireToolUser(auth, context);
+        await transactionEntries.correctTransaction({
+          phoneNumber: requireCashFlowPhone(user),
+          position: current.position,
+          current: { ...current, date: parseToolDate(current.date) },
+          next: { ...next, date: parseToolDate(next.date) },
+        });
+        return { message: "Transaction updated" };
+      },
+    },
+    {
+      name: "update_transfer",
+      description: [
+        "Correct both entries of one transfer together: its accounts, value, date or description.",
+        "Send the complete transfer and repeat the fields that do not change. In get_latest_transactions the source is the entry with the negative value.",
+        "The result includes bankAccountBalances, the current balance of every account.",
+        "Returns { message, bankAccountBalances }.",
+      ].join("\n"),
+      inputSchema: UpdateTransferToolDTO,
+      mutating: true,
+      external: {
+        topic: ToolTopic.Finance,
+        risk: ToolRisk.Write,
+        isExternalOnly: true,
+      },
+      afterRound: loadBankAccountBalances,
+      run: async (args, context) => {
+        const { transfer_id, ...transfer } = UpdateTransferToolDTO.parse(args);
+        const user = await requireToolUser(auth, context);
+        await cashFlowService.transferBetweenBankAccounts(
+          {
+            ...transfer,
+            id: transfer_id,
+            phoneNumber: requireCashFlowPhone(user),
+            date: parseToolDate(transfer.date),
+          },
+          true,
+        );
+        return { message: "Transfer updated" };
       },
     },
     {

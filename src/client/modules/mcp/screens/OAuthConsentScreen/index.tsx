@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   Check,
+  Kanban,
   ListTodo,
   type LucideIcon,
   NotebookPen,
@@ -25,6 +26,7 @@ type AccessKey =
   | "accessBills"
   | "accessNotes"
   | "accessTodos"
+  | "accessKanban"
   | "accessArtifacts";
 
 const AccessItems: { key: AccessKey; icon: LucideIcon }[] = [
@@ -32,6 +34,7 @@ const AccessItems: { key: AccessKey; icon: LucideIcon }[] = [
   { key: "accessBills", icon: ReceiptText },
   { key: "accessNotes", icon: NotebookPen },
   { key: "accessTodos", icon: ListTodo },
+  { key: "accessKanban", icon: Kanban },
   { key: "accessArtifacts", icon: PanelsTopLeft },
 ];
 

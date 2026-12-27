@@ -74,6 +74,7 @@ describe("OAuthConsentScreen", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("irwin@example.com")).toBeInTheDocument();
     expect(screen.getByText("Contas do mês")).toBeInTheDocument();
+    expect(screen.getByText("Kanban")).toBeInTheDocument();
     expect(
       screen.getByText("Depois de decidir, você volta para cursor.com."),
     ).toBeInTheDocument();

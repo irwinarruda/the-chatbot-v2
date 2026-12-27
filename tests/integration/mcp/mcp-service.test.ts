@@ -3,7 +3,9 @@ import {
   JsonRpcErrorCode,
   McpToolCallResultDTO,
 } from "~/contracts/http/mcp/json-rpc";
-import type { User } from "~/domain/identity/user";
+import { ToolTopic } from "~/domain/chat/tool-exposure";
+import { User } from "~/domain/identity/user";
+import { createAppGoogleLoginState } from "~/tests/support/create-app-google-login-state";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 const publicOrigin = "https://chatbot.example";
@@ -28,8 +30,36 @@ function run(user: User, tool: string, operation: string, input = {}) {
   return callTool(user, tool, { operation, input });
 }
 
+async function createUserWithSpreadsheet() {
+  const phoneNumber = "5511987654321";
+  const user = new User("Finance tester", phoneNumber);
+  user.bsuid = phoneNumber;
+  await orquestrator.authService.createUser(user);
+  const state = await createAppGoogleLoginState(
+    orquestrator.authService,
+    phoneNumber,
+  );
+  await orquestrator.authService.handleGoogleRedirect(state, "rightCode");
+  await orquestrator.cashFlowService.addSpreadsheetUrl(
+    phoneNumber,
+    `https://docs.google.com/spreadsheets/d/${orquestrator.googleSheetsConfig.testSheetId}/edit`,
+  );
+  return { user, phoneNumber };
+}
+
+async function listTransactions(user: User, input = {}) {
+  const { data } = await run(
+    user,
+    "chatbot_read",
+    "get_latest_transactions",
+    input,
+  );
+  return data.transactions;
+}
+
 describe("McpService", () => {
   beforeEach(async () => {
+    orquestrator.cashFlowSpreadsheetGateway.reset();
     await orquestrator.clearDatabase();
   });
 
@@ -111,6 +141,43 @@ describe("McpService", () => {
       }),
     );
     expect(invalid.isError).toBe(true);
+    expect(invalid.data.message).toContain("kanban");
+  });
+
+  test("guides every topic, and every advertised operation belongs to one", async () => {
+    const user = await orquestrator.createUser();
+    const response = await send(user, "tools/list");
+    const tools = (
+      response && "result" in response ? response.result.tools : []
+    ) as { name: string; description: string }[];
+
+    const guided: string[] = [];
+    for (const topic of Object.values(ToolTopic)) {
+      const guide = await callTool(user, "chatbot_guide", { topic });
+      expect(guide.data.operations, topic).not.toHaveLength(0);
+      for (const { operation, tool } of guide.data.operations) {
+        const router = tools.find((candidate) => candidate.name === tool);
+        expect(router?.description).toContain(operation);
+        guided.push(operation);
+      }
+    }
+    const advertised = tools.flatMap(
+      (tool) =>
+        /^Operations: (.+)\.$/m.exec(tool.description)?.[1].split(", ") ?? [],
+    );
+
+    expect(guided.sort()).toEqual(advertised.sort());
+  });
+
+  test("keeps the operations made for external agents away from the chat agent", () => {
+    const names = orquestrator.aiToolService
+      .getDefinitions()
+      .map((definition) => definition.name);
+
+    expect(names).toContain("create_todos");
+    expect(names.filter((name) => name.includes("kanban"))).toEqual([]);
+    expect(names).not.toContain("delete_transaction");
+    expect(names).not.toContain("pay_monthly_expense");
   });
 
   test("creates, reads, completes and deletes todos through the matching tools", async () => {
@@ -252,5 +319,367 @@ describe("McpService", () => {
 
     expect(created.isError).toBe(false);
     expect(JSON.stringify(listed.data)).toContain("Energia");
+  });
+
+  test("creates a labeled card, edits it, moves it and deletes it", async () => {
+    const user = await orquestrator.createUser();
+    const { board } = (await run(user, "chatbot_read", "get_kanban_board"))
+      .data;
+    const [todo, doing] = board.columns;
+    await run(user, "chatbot_write", "create_kanban_card", {
+      column_id: doing.id,
+      title: "Já em andamento",
+    });
+    const tag = await run(user, "chatbot_write", "create_kanban_tag", {
+      name: "Casa",
+      color: "teal",
+    });
+    const tagId = tag.data.tag.id;
+
+    const created = await run(user, "chatbot_write", "create_kanban_card", {
+      column_id: todo.id,
+      title: "Trocar o filtro",
+      description: "Modelo **X20**",
+      due_date: "2026-12-30",
+      tag_ids: [tagId],
+    });
+    const cardId = created.data.card.id;
+    const edited = await run(user, "chatbot_write", "update_kanban_card", {
+      card_id: cardId,
+      title: "Trocar o filtro de água",
+      clear_due_date: true,
+    });
+    const moved = await run(user, "chatbot_write", "move_kanban_card", {
+      card_id: cardId,
+      column_id: doing.id,
+      position: 99,
+    });
+
+    expect(created.data.card).toMatchObject({
+      columnId: todo.id,
+      dueDate: "2026-12-30T12:00:00.000Z",
+      tagIds: [tagId],
+    });
+    expect(edited.data.card).toMatchObject({
+      title: "Trocar o filtro de água",
+      description: "Modelo **X20**",
+      tagIds: [tagId],
+    });
+    expect(edited.data.card.dueDate).toBeUndefined();
+    expect(moved.data.card).toEqual({
+      id: cardId,
+      columnId: doing.id,
+      position: 1,
+    });
+
+    const wrongTool = await run(user, "chatbot_write", "delete_kanban_card", {
+      card_id: cardId,
+    });
+    const deleted = await run(
+      user,
+      "chatbot_destructive",
+      "delete_kanban_card",
+      { card_id: cardId },
+    );
+    const after = await run(user, "chatbot_read", "get_kanban_board");
+
+    expect(wrongTool.data.code).toBe("WrongTool");
+    expect(deleted.data).toEqual({ message: "Card deleted" });
+    expect(
+      after.data.board.cards.map((card: { title: string }) => card.title),
+    ).toEqual(["Já em andamento"]);
+  });
+
+  test("manages Kanban columns and tags", async () => {
+    const user = await orquestrator.createUser();
+    const created = await run(user, "chatbot_write", "create_kanban_column", {
+      name: "Esperando",
+    });
+    const columnId = created.data.column.id;
+    const renamed = await run(user, "chatbot_write", "rename_kanban_column", {
+      column_id: columnId,
+      name: "Bloqueado",
+    });
+    const { board } = (await run(user, "chatbot_read", "get_kanban_board"))
+      .data;
+    const ids = board.columns.map((column: { id: string }) => column.id);
+    const reordered = await run(
+      user,
+      "chatbot_write",
+      "reorder_kanban_columns",
+      { column_ids: ids.toReversed() },
+    );
+    const tag = await run(user, "chatbot_write", "create_kanban_tag", {
+      name: "Casa",
+      color: "teal",
+    });
+    const duplicate = await run(user, "chatbot_write", "create_kanban_tag", {
+      name: "casa",
+      color: "red",
+    });
+    const recolored = await run(user, "chatbot_write", "update_kanban_tag", {
+      tag_id: tag.data.tag.id,
+      color: "purple",
+    });
+    await run(user, "chatbot_write", "create_kanban_card", {
+      column_id: columnId,
+      title: "Some com a coluna",
+    });
+    const deletedTag = await run(
+      user,
+      "chatbot_destructive",
+      "delete_kanban_tag",
+      { tag_id: tag.data.tag.id },
+    );
+    const deletedColumn = await run(
+      user,
+      "chatbot_destructive",
+      "delete_kanban_column",
+      { column_id: columnId },
+    );
+    const after = await run(user, "chatbot_read", "get_kanban_board");
+
+    expect(renamed.data.column.name).toBe("Bloqueado");
+    expect(reordered.data.columns[0]).toMatchObject({
+      id: columnId,
+      position: 0,
+    });
+    expect(duplicate.data.code).toBe("ConflictException");
+    expect(recolored.data.tag).toMatchObject({ name: "Casa", color: "purple" });
+    expect(deletedTag.data).toEqual({ message: "Tag deleted" });
+    expect(deletedColumn.data.columns).toHaveLength(3);
+    expect(after.data.board).toMatchObject({ tags: [], cards: [] });
+  });
+
+  test("keeps each user's Kanban board apart", async () => {
+    const owner = await orquestrator.createUser();
+    const stranger = await orquestrator.createUser();
+    const { board } = (await run(owner, "chatbot_read", "get_kanban_board"))
+      .data;
+    const card = await run(owner, "chatbot_write", "create_kanban_card", {
+      column_id: board.columns[0].id,
+      title: "Só meu",
+    });
+
+    const intruded = await run(
+      stranger,
+      "chatbot_write",
+      "create_kanban_card",
+      {
+        column_id: board.columns[0].id,
+        title: "Intruso",
+      },
+    );
+    const deleted = await run(
+      stranger,
+      "chatbot_destructive",
+      "delete_kanban_card",
+      { card_id: card.data.card.id },
+    );
+    const after = await run(owner, "chatbot_read", "get_kanban_board");
+
+    expect(intruded.data.code).toBe("NotFoundException");
+    expect(deleted.data.code).toBe("NotFoundException");
+    expect(after.data.board.cards).toHaveLength(1);
+  });
+
+  test("corrects and deletes any transaction the list returned", async () => {
+    const { user, phoneNumber } = await createUserWithSpreadsheet();
+    for (const [value, description] of [
+      [40, "Pizza"],
+      [15, "Sorvete"],
+    ] as const) {
+      await orquestrator.cashFlowService.addExpense({
+        phoneNumber,
+        date: new Date("2026-09-04T12:00:00.000Z"),
+        value,
+        category: "Delivery",
+        description,
+        bankAccount: "NuConta",
+      });
+    }
+    const [pizza] = await listTransactions(user);
+    const next = {
+      type: "Expense",
+      date: pizza.date,
+      value: 45,
+      category: "Delivery",
+      description: "Pizza grande",
+      bankAccount: "Caju",
+    };
+
+    const invented = await run(user, "chatbot_write", "update_transaction", {
+      current: pizza,
+      next: { ...next, category: "Restaurantes" },
+    });
+    const updated = await run(user, "chatbot_write", "update_transaction", {
+      current: pizza,
+      next,
+    });
+    const stale = await run(user, "chatbot_destructive", "delete_transaction", {
+      ...pizza,
+    });
+    const [corrected] = await listTransactions(user);
+    const deleted = await run(
+      user,
+      "chatbot_destructive",
+      "delete_transaction",
+      corrected,
+    );
+
+    expect(pizza).toMatchObject({ position: 0, value: -40, type: "Expense" });
+    expect(await listTransactions(user, { limit: 1 })).toMatchObject([
+      { position: 0, description: "Sorvete" },
+    ]);
+    expect(invented.data).toMatchObject({ code: "ValidationException" });
+    expect(invented.data.message).toContain("Delivery");
+    expect(updated.data).toMatchObject({
+      message: "Transaction updated",
+      bankAccountBalances: expect.any(Array),
+    });
+    expect(stale.data.code).toBe("ValidationException");
+    expect(corrected).toMatchObject({
+      value: -45,
+      description: "Pizza grande",
+      bankAccount: "Caju",
+    });
+    expect(deleted.data).toEqual({ message: "Transaction deleted" });
+  });
+
+  test("lists the position in the whole spreadsheet even when limited", async () => {
+    const { user, phoneNumber } = await createUserWithSpreadsheet();
+    expect(await listTransactions(user)).toEqual([]);
+    for (const description of ["Primeira", "Segunda"]) {
+      await orquestrator.cashFlowService.addEarning({
+        phoneNumber,
+        date: new Date("2026-09-04T12:00:00.000Z"),
+        value: 10,
+        category: "Salário",
+        description,
+        bankAccount: "NuConta",
+      });
+    }
+
+    expect(await listTransactions(user, { limit: 1 })).toMatchObject([
+      { position: 1, type: "Earning", description: "Segunda" },
+    ]);
+    expect(await listTransactions(user, { limit: 9 })).toHaveLength(2);
+  });
+
+  test("corrects a transfer as a pair and deletes both entries from one", async () => {
+    const { user, phoneNumber } = await createUserWithSpreadsheet();
+    await orquestrator.cashFlowService.transferBetweenBankAccounts({
+      phoneNumber,
+      date: new Date("2026-09-04T12:00:00.000Z"),
+      value: 100,
+      description: "",
+      from: "NuConta",
+      to: "Caju",
+    });
+    const [source] = await listTransactions(user);
+
+    const updated = await run(user, "chatbot_write", "update_transfer", {
+      transfer_id: source.transferId,
+      from: "Caju",
+      to: "NuConta",
+      value: 80,
+      date: "2026-09-05",
+      description: "Volta",
+    });
+    const entries = await listTransactions(user);
+    await run(user, "chatbot_destructive", "delete_transaction", entries[1]);
+
+    expect(updated.isError).toBe(false);
+    expect(entries).toMatchObject([
+      { value: -80, bankAccount: "Caju", date: "2026-09-05" },
+      { value: 80, bankAccount: "NuConta", description: "Volta" },
+    ]);
+    expect(await listTransactions(user)).toEqual([]);
+  });
+
+  test("changes, pays and archives a monthly bill", async () => {
+    const { user } = await createUserWithSpreadsheet();
+    const created = await run(user, "chatbot_write", "create_monthly_expense", {
+      name: "Internet",
+      due_day: 12,
+      category: "Telefone, internet e TV",
+      default_bank_account: "Caju",
+      month: "2026-08",
+    });
+    const expenseId = created.data.expense.id;
+    const payment = {
+      expense_id: expenseId,
+      month: "2026-09",
+      bank_account: "NuConta",
+      category: "Telefone, internet e TV",
+      date: "2026-09-03",
+    };
+
+    const withoutAmount = await run(
+      user,
+      "chatbot_write",
+      "pay_monthly_expense",
+      payment,
+    );
+    const updated = await run(user, "chatbot_write", "update_monthly_expense", {
+      expense_id: expenseId,
+      expected_amount: 120.25,
+      clear_due_day: true,
+      month: "2026-09",
+    });
+    const paid = await run(
+      user,
+      "chatbot_write",
+      "pay_monthly_expense",
+      payment,
+    );
+    await run(user, "chatbot_write", "pay_monthly_expense", payment);
+    const transactions = await listTransactions(user);
+    const august = await run(user, "chatbot_read", "list_monthly_expenses", {
+      month: "2026-08",
+    });
+    const archived = await run(
+      user,
+      "chatbot_destructive",
+      "archive_monthly_expense",
+      { expense_id: expenseId },
+    );
+    const current = await run(user, "chatbot_read", "list_monthly_expenses");
+
+    expect(created.data.expense).toMatchObject({
+      month: "2026-08",
+      defaultBankAccount: "Caju",
+    });
+    expect(withoutAmount.data.code).toBe("ValidationException");
+    expect(updated.data.expense).toMatchObject({ expectedAmount: 120.25 });
+    expect(updated.data.expense.dueDay).toBeUndefined();
+    expect(paid.data).toMatchObject({
+      expense: { isPaid: true, month: "2026-09" },
+      bankAccountBalances: expect.any(Array),
+    });
+    expect(transactions).toMatchObject([
+      { value: -120.25, paymentId: `${expenseId}:2026-09` },
+    ]);
+    expect(august.data.expenses).toMatchObject([{ dueDay: 12, isPaid: false }]);
+    expect(archived.data).toEqual({ message: "Monthly expense archived" });
+    expect(current.data.count).toBe(0);
+  });
+
+  test("reads the published HTML of an artifact only for its owner", async () => {
+    const owner = await orquestrator.createUser();
+    const stranger = await orquestrator.createUser();
+    const html = "<main><h1>Resumo</h1></main>";
+    const published = await run(owner, "chatbot_write", "publish_artifact", {
+      title: "Resumo",
+      html,
+      visibility: "public",
+    });
+    const input = { artifact_id: published.data.artifact.id };
+
+    const read = await run(owner, "chatbot_read", "read_artifact", input);
+    const refused = await run(stranger, "chatbot_read", "read_artifact", input);
+
+    expect(read.data).toEqual({ artifact: published.data.artifact, html });
+    expect(refused.data.code).toBe("NotFoundException");
   });
 });
