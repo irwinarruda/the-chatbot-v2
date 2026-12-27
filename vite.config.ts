@@ -5,6 +5,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
+import { bundleReport } from "./plugins/bundle-report.ts";
 import { loadModeEnv } from "./plugins/env.ts";
 import { persist } from "./plugins/persist.ts";
 import { routes as virtualRoutes } from "./src/routes.ts";
@@ -43,6 +44,7 @@ export default defineConfig(({ mode }) => {
       react(),
       babel({ presets: [reactCompilerPreset()] }),
       nitro(),
+      bundleReport("quality-report/bundle.json"),
       persist([
         { src: "infra/package.json", dest: "infra/package.json" },
         { src: "infra/migrations", dest: "infra/migrations" },

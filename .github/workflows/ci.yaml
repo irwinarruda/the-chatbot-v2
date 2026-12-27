@@ -1,8 +1,21 @@
-on: push
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   biome:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -11,6 +24,7 @@ jobs:
 
   typecheck:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -19,8 +33,117 @@ jobs:
 
   ui:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun run test:ui
+      - run: bun run test:ui --reporter=default --reporter=github-actions --reporter=json --outputFile.json=quality-report/ui.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: results-ui
+          path: quality-report/ui.json
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run test --reporter=default --reporter=github-actions --reporter=json --outputFile.json=quality-report/tests.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: results-tests
+          path: quality-report/tests.json
+
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run gates
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: results-gates
+          path: |
+            quality-report/gates.json
+            quality-report/bundle.json
+
+  # The one check to require in branch protection: it fails when any job above
+  # did not succeed, or when any gate or guard test is missing or failing.
+  # It runs even in a cancelled run, because GitHub accepts a skipped check as a
+  # passing one.
+  quality:
+    if: ${{ always() }}
+    needs: [biome, typecheck, ui, tests, gates]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: results-*
+          merge-multiple: true
+          path: quality-report
+      - run: bun run gates:report
+        env:
+          JOBS: ${{ toJSON(needs) }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: quality-report
+          path: |
+            quality-report/comment.md
+            quality-report/report.json
+
+  # The only job that can write to the pull request. It runs no code from the
+  # repository: it posts a file the job above produced. A fork gets a read-only
+  # token, so its report stays in the summary of the job above.
+  comment:
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: quality-report
+      - name: Create or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- the-chatbot-quality-gates -->'
+          head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          if [ "$head" != "$COMMIT_SHA" ]; then
+            echo "::notice::The pull request is now at $head, so this older run leaves the comment alone."
+            exit 0
+          fi
+          if [ ! -s comment.md ]; then
+            printf '%s\n## Quality gates: ⚠️ No report\n\nThe report of this run is missing. The `quality` check has the result: [workflow run](%s).\n' "$marker" "$RUN_URL" > comment.md
+          fi
+          ids=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")
+          id=${ids%%$'\n'*}
+          if [ -n "$id" ]; then
+            gh api --silent --method PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md
+          else
+            gh api --silent --method POST "repos/$REPO/issues/$PR/comments" -F body=@comment.md
+          fi

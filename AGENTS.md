@@ -13,6 +13,7 @@ Use `bun` as the package manager (not npm or yarn).
 - `bun run test:coverage` runs the suite with coverage.
 - `bun run typecheck` generates routes and runs `tsc --noEmit`.
 - `bun run check` is Biome lint and format; `bun run check:fix` applies fixes.
+- `bun run gates` builds the app and checks the bundle budgets and package boundaries; `docs/quality-gates.md` says what is gated, what is not, and how to change a limit.
 - `bun run migrate:create -- <name>` creates a migration; `bun run migrate:up` and `bun run migrate:down` run them.
 - `bun run production:release <command>` inspects, deploys, migrates, promotes or rolls back the exact current working-tree artifact.
 - `bun run production:wait [commit]` waits for that exact commit on Vercel.
@@ -33,7 +34,7 @@ Always create migration files with `bun run migrate:create -- <name>`, then edit
 
 ## Completion gate
 
-`bun run check`, `bun run typecheck`, `bun run test` and `bun run test:ui` must pass before you say something works. CI runs the same commands. Running against production is a separate check and is reported separately.
+`bun run check`, `bun run typecheck`, `bun run test`, `bun run test:ui` and `bun run gates` must pass before you say something works. CI runs the same commands. Running against production is a separate check and is reported separately.
 
 ## Production constraints
 

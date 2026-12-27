@@ -176,6 +176,7 @@ Keep real credentials in the ignored mode-specific files. Never add production s
 | `bun run test:ui` | Run the separate jsdom React UI suite. |
 | `bun run typecheck` | Run TypeScript without emitting files. |
 | `bun run check` | Run Biome formatting and lint checks. |
+| `bun run gates` | Build the app and check its size and package limits ([quality gates](./docs/quality-gates.md)). |
 
 Migration, credential, provider smoke-test, and production delivery commands remain available in [`package.json`](./package.json) and the project agent instructions; they are intentionally kept out of the everyday setup path.
 
