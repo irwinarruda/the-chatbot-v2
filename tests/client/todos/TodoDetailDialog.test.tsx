@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { TodoDetailDialog } from "~/client/modules/todos/components/TodoDetailDialog";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import type { TodoDTO } from "~/contracts/http/todos/todo";
@@ -31,6 +31,17 @@ function dialog(value?: TodoDTO, hasLoadError = false) {
     />
   );
 }
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+});
 
 test("keeps the typed text when a failed tick puts the status back", () => {
   const view = render(dialog(todo));

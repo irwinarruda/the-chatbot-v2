@@ -7,6 +7,12 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 1
+    # jsdom 31.1.0 and later call undici's decompress interceptor. Bun replaces
+    # undici with its own copy, which has it only since Bun 1.5.0. Remove this
+    # once every Bun that runs the app is 1.5.0 or newer.
+    ignore:
+      - dependency-name: "jsdom"
+        versions: [">=31.1.0"]
     groups:
       bun-dependencies:
         patterns:
