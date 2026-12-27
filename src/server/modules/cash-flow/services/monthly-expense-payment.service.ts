@@ -10,6 +10,24 @@ export class MonthlyExpensePaymentService {
     private cashFlow: CashFlowService,
   ) {}
 
+  async payUnpaidFromAccount(
+    idUser: string,
+    phoneNumber: string,
+    id: string,
+    dto: PayMonthlyExpenseRequestDTO,
+  ) {
+    const items = await this.monthlyExpenses.listMonthlyExpenses(
+      idUser,
+      dto.month,
+    );
+    if (items.find((entry) => entry.expense.id === id)?.isPaid) {
+      throw new ValidationException(
+        `This bill is already marked as paid in ${dto.month}. Mark it as unpaid first if the payment is not in the spreadsheet yet.`,
+      );
+    }
+    return this.payFromAccount(idUser, phoneNumber, id, dto);
+  }
+
   async payFromAccount(
     idUser: string,
     phoneNumber: string,

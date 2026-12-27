@@ -1,6 +1,6 @@
 # The Chatbot no Grok Bot
 
-O Grok Bot funciona como um chat sem interface própria (headless) do The Chatbot. A conversa e o histórico ficam no Grok. Só as ações (ler e mudar finanças, contas do mês, notas, to-dos e artefatos) passam por um servidor MCP remoto do The Chatbot, em `/api/v1/mcp`. Nada da conversa é gravado no banco do The Chatbot.
+O Grok Bot funciona como um chat sem interface própria (headless) do The Chatbot. A conversa e o histórico ficam no Grok. Só as ações (ler e mudar finanças, contas do mês, notas, to-dos, Kanban e artefatos) passam por um servidor MCP remoto do The Chatbot, em `/api/v1/mcp`. Nada da conversa é gravado no banco do The Chatbot.
 
 Esta pasta tem duas peças:
 
@@ -62,6 +62,7 @@ O Grok só fala com servidores remotos, então o app local precisa de um endere�
    - "Que dia é hoje?" deve chamar `chatbot_guide` (general) e `chatbot_read` com `get_current_datetime`.
    - "Cria um to-do: comprar café" deve chamar o guia de `todos` e `chatbot_write` com `create_todos`.
    - "Apaga esse to-do" deve pedir confirmação antes de `chatbot_destructive`.
+   - "Cria um cartão no Kanban para trocar o filtro, com a etiqueta Casa" deve ler o quadro com `get_kanban_board`, reaproveitar ou criar a etiqueta e chamar `create_kanban_card`.
    - "Gastei 40 no mercado no Nubank" deve registrar com `add_transaction` e terminar com o saldo da conta.
    - "Publica uma página com o resumo das minhas contas do mês" deve devolver um link `/a/<id>`.
 
@@ -89,4 +90,6 @@ Os testes automatizados cobrem o mesmo caminho sem rede: `tests/integration/mcp/
 
 ## Fora deste escopo
 
-Ficaram para depois: sincronizar o histórico do Grok com o The Chatbot; WhatsApp assíncrono e templates; webhooks do The Chatbot para o Grok; as operações do bot dedicado de chats (`chat_history`, `chat_search`, `chat_status`, `chat_ask`, `chat_set_model`, `chat_set_effort`, `chat_compact`, `chat_notify_whatsapp`, `chat_reset`, coluna `origin` e selo); migrar o token de artefatos (`tca_`) para o OAuth; empacotar como plugin; CIMD, escopos por domínio, tela de conexões com revogação, rate limit, limpeza de códigos e tokens expirados, chave de idempotência, `update_monthly_expense`, `archive_monthly_expense` e o dashboard.
+Ficaram para depois: sincronizar o histórico do Grok com o The Chatbot; WhatsApp assíncrono e templates; webhooks do The Chatbot para o Grok; as operações do bot dedicado de chats (`chat_history`, `chat_search`, `chat_status`, `chat_ask`, `chat_set_model`, `chat_set_effort`, `chat_compact`, `chat_notify_whatsapp`, `chat_reset`, coluna `origin` e selo); migrar o token de artefatos (`tca_`) para o OAuth; empacotar como plugin; CIMD, escopos por domínio, tela de conexões com revogação, rate limit, limpeza de códigos e tokens expirados e chave de idempotência.
+
+Ficaram de fora de propósito: a tela de finanças e o refinamento de notas por IA, porque as leituras de `finance` e o próprio modelo do Grok já cobrem os dois; o seletor da planilha, que devolve o token do Google; o token de artefatos, para um conector não criar outra credencial; e apagar a conta.

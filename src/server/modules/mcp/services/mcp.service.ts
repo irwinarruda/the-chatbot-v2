@@ -17,7 +17,7 @@ import {
 import { ChatbotGuideToolDTO } from "~/contracts/tools/mcp/chatbot-guide";
 import { ChatbotOperationToolDTO } from "~/contracts/tools/mcp/chatbot-operation";
 import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ToolRisk, type ToolTopic } from "~/domain/chat/tool-exposure";
+import { ToolRisk, ToolTopic } from "~/domain/chat/tool-exposure";
 import { ToolResultStatus } from "~/domain/chat/tool-result-status";
 import type {
   ExternalToolDefinitionDTO,
@@ -54,8 +54,7 @@ const OPERATION_TOOL_COPY: Record<
   },
   chatbot_write: {
     title: "The Chatbot: write",
-    summary:
-      "Run a The Chatbot operation that creates or changes data and can be undone by another write.",
+    summary: "Run a The Chatbot operation that creates or changes data.",
   },
   chatbot_destructive: {
     title: "The Chatbot: destructive",
@@ -65,7 +64,7 @@ const OPERATION_TOOL_COPY: Record<
 };
 
 const SERVER_INSTRUCTIONS = [
-  "The Chatbot is the user's personal assistant backend: finance records, monthly bills, notes, todos and HTML artifacts.",
+  "The Chatbot is the user's personal assistant backend: finance records, monthly bills, notes, todos, a Kanban board and HTML artifacts.",
   "Before the first operation of a topic in a conversation, call chatbot_guide with that topic to learn the operation names and input schemas.",
   "Then call chatbot_read, chatbot_write or chatbot_destructive with { operation, input }. The tool must match the operation's risk.",
 ].join("\n");
@@ -193,8 +192,7 @@ export class McpService {
     if (!parsed.success) {
       return toolError({
         code: "InvalidArguments",
-        message:
-          "Send { topic } with one of: general, finance, bills, notes, todos, artifacts.",
+        message: `Send { topic } with one of: ${Object.values(ToolTopic).join(", ")}.`,
       });
     }
     const topic = parsed.data.topic;

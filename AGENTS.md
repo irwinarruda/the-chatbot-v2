@@ -11,6 +11,7 @@ Structure and style are enforced, not described: `biome.json` and `infra/biome` 
 ## What no check can tell you
 
 - Create a migration with `bun run migrate:create -- <name>`, then edit the file it makes.
+- Something new the user can do on the web also gets an external MCP tool in the same change, marked `isExternalOnly` unless the chat needs it too. Credentials, sign-in and account deletion never do.
 - One person uses this in production. Skip backward compatibility and prefer direct migrations, but never lose their data. Sessions, tokens and connection state are disposable.
 - Touch production (deploy, promote, migrate, roll back) only when asked. Never print or commit a value from `.env.production`.
 - `templates/prompts` go to the models word for word, and `skills/` is published to users.

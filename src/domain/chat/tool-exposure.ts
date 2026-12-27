@@ -4,6 +4,7 @@ export const ToolTopic = {
   Bills: "bills",
   Notes: "notes",
   Todos: "todos",
+  Kanban: "kanban",
   Artifacts: "artifacts",
 } as const;
 export type ToolTopic = ValueOf<typeof ToolTopic>;
