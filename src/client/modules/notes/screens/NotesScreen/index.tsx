@@ -69,6 +69,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
   const clearNoteError = useApp((state) => state.clearNoteError);
   const [queryDraft, setQueryDraft] = useState(search.q ?? "");
   const lastWrittenQueryRef = useRef(search.q ?? "");
+  const searchBoxRef = useRef<HTMLInputElement>(null);
   const debouncedQuery = useDebouncedValue(queryDraft.trim(), 250);
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.notesPage;
@@ -101,6 +102,11 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
     const isOpeningElsewhere =
       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
     if (!isOpeningElsewhere) void openNote(noteId);
+  }
+
+  function onSearchClear() {
+    setQueryDraft("");
+    searchBoxRef.current?.focus();
   }
 
   useEffect(() => closeNote, [closeNote]);
@@ -178,6 +184,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                 className="min-h-11 pl-8 text-base md:min-h-9 md:text-sm"
                 onChange={(event) => setQueryDraft(event.target.value)}
                 placeholder={t.searchPlaceholder}
+                ref={searchBoxRef}
                 type="search"
                 value={queryDraft}
               />
@@ -234,7 +241,7 @@ export function NotesScreen({ search }: { search: NotesSearchDTO }) {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setQueryDraft("")}
+                    onClick={onSearchClear}
                   >
                     <X />
                     {t.clearSearch}

@@ -90,6 +90,18 @@ describe("NotesScreen", () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  test("gives the search box the focus when its Clear button goes away", async () => {
+    render(<NotesScreen search={{ q: "trip" }} />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: t.clearSearch }),
+    );
+
+    const box = screen.getByLabelText(t.searchPlaceholder);
+    expect(box).toHaveValue("");
+    expect(box).toHaveFocus();
+  });
+
   test("does not return to the list when the user leaves it right after typing", async () => {
     render(<NotesScreen search={{}} />);
     await userEvent.type(screen.getByLabelText(t.searchPlaceholder), "trip");
