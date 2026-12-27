@@ -100,6 +100,17 @@ describe("PiAiChatGateway when the provider fails", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  test("gives up after the third failed attempt", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("{}", { status: 503 }));
+    const completion = expect(complete()).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(120_000);
+    await completion;
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   test("does not ask again when the credential is refused", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
