@@ -2,6 +2,7 @@ import { toArtifactSummaryResponse } from "~/contracts/http/artifacts/artifact-m
 import { DeleteArtifactToolDTO } from "~/contracts/tools/artifacts/delete-artifact";
 import { ListArtifactsToolDTO } from "~/contracts/tools/artifacts/list-artifacts";
 import { PublishArtifactToolDTO } from "~/contracts/tools/artifacts/publish-artifact";
+import { ReadArtifactToolDTO } from "~/contracts/tools/artifacts/read-artifact";
 import { ReplaceArtifactToolDTO } from "~/contracts/tools/artifacts/replace-artifact";
 import { SetArtifactVisibilityToolDTO } from "~/contracts/tools/artifacts/set-artifact-visibility";
 import type { ArtifactSummaryDTO } from "~/domain/artifacts/artifact";
@@ -43,6 +44,33 @@ export function createArtifactTools(
       },
     },
     {
+      name: "read_artifact",
+      description: [
+        "Read one artifact with the HTML it was published with.",
+        "Use this before replace_artifact, which needs the complete new page.",
+        "Returns { artifact, html }.",
+      ].join("\n"),
+      inputSchema: ReadArtifactToolDTO,
+      mutating: false,
+      external: {
+        topic: ToolTopic.Artifacts,
+        risk: ToolRisk.Read,
+        isExternalOnly: true,
+      },
+      run: async (args, context) => {
+        const input = ReadArtifactToolDTO.parse(args);
+        const user = await requireToolUser(auth, context);
+        const artifact = await artifactService.getOwnedArtifact(
+          user.id,
+          input.artifact_id,
+        );
+        return {
+          artifact: toArtifactToolResult(artifact, context),
+          html: artifact.sourceHtml,
+        };
+      },
+    },
+    {
       name: "publish_artifact",
       description: [
         "Publish a new self-contained HTML page as an artifact and get its link.",
@@ -71,6 +99,7 @@ export function createArtifactTools(
       name: "replace_artifact",
       description: [
         "Replace the title and HTML of an existing artifact, keeping its link. Omit visibility to keep the current one.",
+        "Read the current HTML with read_artifact first when only part of the page changes.",
         "Send the complete new HTML; it replaces the whole page and bumps the version.",
         "Returns { message, artifact }.",
       ].join("\n"),

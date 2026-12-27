@@ -617,6 +617,7 @@
     "accessBills": "Monthly bills",
     "accessNotes": "Notes",
     "accessTodos": "To-dos",
+    "accessKanban": "Kanban",
     "accessArtifacts": "Artifacts",
     "allowAction": "Allow access",
     "denyAction": "Cancel",

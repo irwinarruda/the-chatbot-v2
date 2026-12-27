@@ -1,4 +1,7 @@
+import type { CashFlowUpdateTransactionDTO } from "~/domain/cash-flow/cash-flow-commands";
+import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
 import type { MonthlyExpenseItemDTO } from "~/domain/cash-flow/monthly-expense-commands";
+import { ValidationException } from "~/domain/shared/domain-errors";
 import type { CashFlowService } from "~/server/modules/cash-flow/services/cash-flow.service";
 import type { MonthlyExpenseService } from "~/server/modules/cash-flow/services/monthly-expense.service";
 import type { TransactionClassifierService } from "~/server/modules/cash-flow/services/transaction-classifier.service";
@@ -73,6 +76,33 @@ export class TransactionEntryService {
       await inCallOrder(() => this.cashFlow.addEarning(transaction));
     }
     return { ...transaction, unpaidMonthlyExpenses };
+  }
+
+  async correctTransaction(dto: CashFlowUpdateTransactionDTO): Promise<void> {
+    const { current, next } = dto;
+    const lists = await this.cashFlow.getLists(dto.phoneNumber);
+    const isExpense = next.type === CashFlowTransactionType.Expense;
+    const isSameType = current.value < 0 === isExpense;
+    const categories = isExpense
+      ? lists.expenseCategories
+      : lists.earningCategories;
+    if (
+      !categories.includes(next.category) &&
+      !(isSameType && next.category === current.category)
+    ) {
+      throw new ValidationException(
+        `"${next.category}" is not one of the ${next.type} categories: ${categories.join(", ")}`,
+      );
+    }
+    if (
+      !lists.bankAccounts.includes(next.bankAccount) &&
+      next.bankAccount !== current.bankAccount
+    ) {
+      throw new ValidationException(
+        `"${next.bankAccount}" is not one of the bank accounts: ${lists.bankAccounts.join(", ")}`,
+      );
+    }
+    await this.cashFlow.updateTransaction(dto);
   }
 
   async transfer(dto: DescribedTransferDTO) {

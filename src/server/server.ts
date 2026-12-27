@@ -33,6 +33,7 @@ import { GoogleAuthChallengeRepository } from "~/server/modules/identity/reposit
 import { UserRepository } from "~/server/modules/identity/repositories/user.repository";
 import { AuthService } from "~/server/modules/identity/services/auth.service";
 import { GoogleCredentialEncryptionService } from "~/server/modules/identity/utils/google-credential-encryption";
+import { createKanbanTools } from "~/server/modules/kanban/controllers/kanban.tools";
 import { KanbanRepository } from "~/server/modules/kanban/repositories/kanban.repository";
 import { KanbanService } from "~/server/modules/kanban/services/kanban.service";
 import { McpOAuthRepository } from "~/server/modules/mcp/repositories/mcp-oauth.repository";
@@ -125,6 +126,10 @@ export function createServer(
     cashFlowSpreadsheet,
     config.googleSheets,
   );
+  const monthlyExpensePayments = new MonthlyExpensePaymentService(
+    monthlyExpenses,
+    cashFlow,
+  );
   const artifacts = new ArtifactService(
     new ArtifactRepository(database),
     new ArtifactUploadTokenRepository(database),
@@ -135,6 +140,7 @@ export function createServer(
       auth,
       cashFlow,
       monthlyExpenses,
+      monthlyExpensePayments,
       new TransactionEntryService(
         cashFlow,
         monthlyExpenses,
@@ -142,6 +148,7 @@ export function createServer(
       ),
     ),
     ...createTodoTools(auth, todos),
+    ...createKanbanTools(auth, kanban),
     ...createNoteTools(auth, notes),
     ...createAccountTools(auth, accounts),
     ...createArtifactTools(auth, artifacts),
@@ -199,10 +206,7 @@ export function createServer(
       delivery,
       kanban,
       monthlyExpenses,
-      monthlyExpensePayments: new MonthlyExpensePaymentService(
-        monthlyExpenses,
-        cashFlow,
-      ),
+      monthlyExpensePayments,
       mcp: new McpService(externalTools),
       mcpOAuth: new McpOAuthService(
         database,

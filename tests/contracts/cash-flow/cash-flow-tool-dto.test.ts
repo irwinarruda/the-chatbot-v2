@@ -1,5 +1,10 @@
 import { AddTransactionToolDTO } from "~/contracts/tools/cash-flow/add-transaction";
+import { DeleteTransactionToolDTO } from "~/contracts/tools/cash-flow/delete-transaction";
 import { TransferBetweenBankAccountsToolDTO } from "~/contracts/tools/cash-flow/transfer-between-bank-accounts";
+import { UpdateMonthlyExpenseToolDTO } from "~/contracts/tools/cash-flow/update-monthly-expense";
+import { UpdateTransferToolDTO } from "~/contracts/tools/cash-flow/update-transfer";
+
+const id = "d8749e8c-57a9-4b9c-b6f7-392238f63312";
 
 describe("CashFlowToolDTO", () => {
   test("tool DTOs reject invalid mutating arguments", () => {
@@ -17,5 +22,58 @@ describe("CashFlowToolDTO", () => {
         date: "2026-02-30",
       }),
     ).toThrow();
+  });
+
+  test("a listed transaction can be sent back whole to identify it", () => {
+    const transaction = {
+      position: 3,
+      date: "2026-09-04",
+      value: -40,
+      category: "Delivery",
+      description: "Pizza",
+      bankAccount: "NuConta",
+    };
+    expect(
+      DeleteTransactionToolDTO.parse({
+        ...transaction,
+        type: "Expense",
+        transferId: id,
+      }),
+    ).toEqual(transaction);
+  });
+
+  test("a transfer needs two different accounts", () => {
+    const transfer = {
+      transfer_id: id,
+      from: "NuConta",
+      to: "Caju",
+      value: 125.5,
+      date: "2026-09-04",
+      description: "",
+    };
+    expect(UpdateTransferToolDTO.parse(transfer)).toEqual(transfer);
+    expect(
+      UpdateTransferToolDTO.safeParse({ ...transfer, to: "NuConta" }).success,
+    ).toBe(false);
+  });
+
+  test("a bill update changes or clears a field, never both and never nothing", () => {
+    expect(
+      UpdateMonthlyExpenseToolDTO.parse({
+        expense_id: id,
+        due_day: 5,
+        clear_category: true,
+      }),
+    ).toEqual({ expense_id: id, due_day: 5, clear_category: true });
+    expect(() =>
+      UpdateMonthlyExpenseToolDTO.parse({ expense_id: id, month: "2026-09" }),
+    ).toThrow("Send at least one field to change");
+    expect(() =>
+      UpdateMonthlyExpenseToolDTO.parse({
+        expense_id: id,
+        due_day: 5,
+        clear_due_day: true,
+      }),
+    ).toThrow("Send a new value or its clear flag, not both");
   });
 });

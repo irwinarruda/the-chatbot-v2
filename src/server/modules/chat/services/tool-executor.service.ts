@@ -331,6 +331,8 @@ function createSignal() {
   return { done, release };
 }
 
+export function parseToolDate(date: string): Date;
+export function parseToolDate(date?: string): Date | undefined;
 export function parseToolDate(date?: string): Date | undefined {
   return date ? new Date(`${date}T12:00:00.000Z`) : undefined;
 }

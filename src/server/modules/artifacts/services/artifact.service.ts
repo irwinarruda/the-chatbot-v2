@@ -79,6 +79,14 @@ export class ArtifactService {
     return this.artifacts.list(idUser);
   }
 
+  async getOwnedArtifact(
+    idUser: string,
+    artifactId: string,
+  ): Promise<Artifact> {
+    const { artifact } = await this.getOwnedSnapshot(idUser, artifactId);
+    return artifact;
+  }
+
   async getArtifactForViewer(
     artifactId: string,
     viewerUserId?: string,
@@ -137,14 +145,6 @@ export class ArtifactService {
     const idUser = await this.uploadTokens.use(normalizedToken);
     if (!idUser) throw createUploadTokenError();
     return idUser;
-  }
-
-  private async getOwnedArtifact(
-    idUser: string,
-    artifactId: string,
-  ): Promise<Artifact> {
-    const { artifact } = await this.getOwnedSnapshot(idUser, artifactId);
-    return artifact;
   }
 
   private async getOwnedSnapshot(
