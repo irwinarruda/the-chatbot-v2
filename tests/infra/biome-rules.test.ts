@@ -163,6 +163,11 @@ const Bad: Fixture[] = [
     `${TodoApp}/repositories/ApiAnnotated.ts`,
     "export async function f(r: Response) { const a: Todo = await r.json(); return a; }",
   ],
+  [
+    "Parse the URL parameter",
+    `${Todos}/controllers/web-raw.controller.ts`,
+    "export const f = ({ params }: A) => service.get(params.todoId);",
+  ],
   ["ends in DTO", "src/domain/todos/dto.ts", "export type TodoDto = string;"],
   [
     "ends in DTO",
@@ -270,6 +275,10 @@ const Good: [file: string, source: string][] = [
   [
     "src/server/modules/chat/gateways/acme.ai-chat.ts",
     `import type { AiChatGateway } from "./ai-chat";\nexport type A = AiChatGateway;`,
+  ],
+  [
+    `${Todos}/controllers/web-parsed.controller.ts`,
+    "export const f = ({ params }: A) => service.get(z.uuid().parse(params.todoId));",
   ],
   [
     `${TodoScreen}/Fine.tsx`,

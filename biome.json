@@ -682,6 +682,10 @@
       "includes": ["src/domain/**", "src/server/modules/*/services/**"]
     },
     { "path": "./infra/biome/parsed-json.grit", "includes": ["src/**"] },
+    {
+      "path": "./infra/biome/route-params.grit",
+      "includes": ["src/server/modules/*/controllers/*.controller.ts"]
+    },
     { "path": "./infra/biome/dto-names.grit", "includes": ["src/**"] },
     {
       "path": "./infra/biome/no-color-literals.grit",

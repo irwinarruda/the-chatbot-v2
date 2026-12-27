@@ -1,0 +1,10 @@
+language js
+
+`params.$name` as $param where {
+  not $param <: within `$schema.parse($value)`,
+  not $param <: within JsBinaryExpression(),
+  register_diagnostic(
+    span = $param,
+    message = "Parse the URL parameter with its schema first. A malformed id must answer 400, not reach the database and answer 500."
+  )
+}

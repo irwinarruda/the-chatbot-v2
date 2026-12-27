@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { SaveTodoRequestDTO } from "~/contracts/http/todos/todo";
 import {
   toTodoDueDate,
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/api/v1/web/todos/$todoId")({
         const todoService = getServer().services.todos;
         const todo = await todoService.getTodoById(
           context.webAuth.userId,
-          params.todoId,
+          z.uuid().parse(params.todoId),
         );
         return Http.json({ todo: toTodoResponse(todo) });
       },
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/v1/web/todos/$todoId")({
         const body = SaveTodoRequestDTO.parse(await parseJsonRequest(request));
         const patch: UpdateTodoDTO = {
           idUser: context.webAuth.userId,
-          id: params.todoId,
+          id: z.uuid().parse(params.todoId),
           name: body.name,
           description: body.description,
           status: body.status,
@@ -38,7 +39,10 @@ export const Route = createFileRoute("/api/v1/web/todos/$todoId")({
       },
       async DELETE({ context, params }) {
         const todoService = getServer().services.todos;
-        await todoService.deleteTodo(context.webAuth.userId, params.todoId);
+        await todoService.deleteTodo(
+          context.webAuth.userId,
+          z.uuid().parse(params.todoId),
+        );
         return Http.ok();
       },
     },
