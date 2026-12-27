@@ -15,6 +15,7 @@ const Root = path.resolve(import.meta.dirname, "../..");
 const Todos = "src/server/modules/todos";
 const TodoScreen = "src/client/modules/todos/screens/TodoScreen";
 const TodoApp = "src/client/modules/todos/app";
+const ServerImports = `import "../b";\nimport "~/client/shared/stores/app";\nimport "~/server/production";\nimport "~/server/modules/chat/gateways/test.storage";`;
 
 type Fixture = [rule: string, file: string, source: string];
 
@@ -22,6 +23,11 @@ const Bad: Fixture[] = [
   ["Use ~/ across", "src/client/libs/a/bad.ts", `import "../b";`],
   ["Use ~/ across", "tests/domain/todos/bad.test.ts", `import "../b";`],
   ["noEnum", "src/domain/todos/enum.ts", "export enum A { B }"],
+  [
+    "noConstEnum error",
+    "src/domain/todos/const-enum.ts",
+    "export const enum A { B }",
+  ],
   [
     "noNestedTernary",
     "src/domain/todos/ternary.ts",
@@ -50,6 +56,16 @@ const Bad: Fixture[] = [
     "src/contracts/http/todos/bun.ts",
     "export const a = Bun.env;",
   ],
+  [
+    "noRestrictedGlobals",
+    "src/contracts/http/todos/process.ts",
+    "export const a = process.argv;",
+  ],
+  [
+    "noRestrictedGlobals",
+    "src/domain/todos/bun.ts",
+    "export const a = Bun.env;",
+  ],
   ["useFilenamingConvention", "src/domain/todos/TodoRule.ts", "export {};"],
   [
     "useFilenamingConvention",
@@ -71,11 +87,7 @@ const Bad: Fixture[] = [
     "src/server/shared/config/production.ts",
     `import "~/server/production";`,
   ],
-  [
-    "never wires a test double",
-    "src/server/server.ts",
-    `import "~/server/modules/chat/gateways/test.storage";`,
-  ],
+  ["never wires a test double", "src/server/server.ts", ServerImports],
   [
     "noProcessEnv",
     `${Todos}/services/env.service.ts`,
@@ -164,6 +176,24 @@ const Bad: Fixture[] = [
     "export async function f(r: Response) { const a: Todo = await r.json(); return a; }",
   ],
   [
+    "Import the type at the top",
+    "src/domain/todos/inline.ts",
+    `export type A = import("~/server/production").B;`,
+  ],
+  [
+    "implements the interface",
+    `src/server/modules/cash-flow/gateways/google.sheets.ts`,
+    `import "@googleapis/sheets";`,
+  ],
+  [
+    "has no I/O of its own",
+    `${Todos}/services/promises.service.ts`,
+    `import "node:fs/promises";`,
+  ],
+  ["never the other way", "src/server/server.ts", ServerImports],
+  ["never imports the client", "src/server/server.ts", ServerImports],
+  ["Use ~/ across", "src/server/server.ts", ServerImports],
+  [
     "Parse the URL parameter",
     `${Todos}/controllers/web-raw.controller.ts`,
     "export const f = ({ params }: A) => service.get(params.todoId);",
@@ -226,6 +256,16 @@ const Bad: Fixture[] = [
     `export const A = () => <textarea aria-label="a" />;`,
   ],
   [
+    "noRestrictedElements",
+    `${TodoScreen}/RawDialog.tsx`,
+    "export const A = () => <dialog />;",
+  ],
+  [
+    "noRestrictedElements",
+    `${TodoScreen}/RawSelect.tsx`,
+    `export const A = () => <select aria-label="a" />;`,
+  ],
+  [
     "through HTTP",
     `${TodoApp}/repositories/ApiServer.ts`,
     `import "~/server/modules/todos/services/todo.service";`,
@@ -261,6 +301,79 @@ const Bad: Fixture[] = [
   ["No role lives here", "tests/todos/lost.test.ts", "export {};"],
   ["No role lives here", "tests/server/todos/view.test.tsx", "export {};"],
 ];
+
+const ForbiddenImports: [message: string, folder: string, paths: string[]][] = [
+  ...[
+    "src",
+    "src/server/shared/config",
+    "src/server/shared/http/middleware",
+    `${TodoApp}/services`,
+    "src/client/mock",
+    "src/client/routes",
+  ].map((folder): [string, string, string[]] => [
+    "Use ~/ across",
+    folder,
+    ["../b"],
+  ]),
+  ...["controllers", "services", "repositories", "gateways", "utils"].map(
+    (role): [string, string, string[]] => [
+      "noRestrictedImports",
+      `${Todos}/${role}`,
+      ["../b"],
+    ],
+  ),
+  ["never reaches production code", "src", ["~/client/mock/db"]],
+  ["never reaches production code", "src/client/libs", ["~/client/mock/db"]],
+  ["never reaches production code", TodoScreen, ["~/client/mock/db"]],
+  ["through HTTP", "src/client/libs", ["~/server/server"]],
+  ["through HTTP", "src/client/mock", ["~/server/server"]],
+  ["through HTTP", TodoScreen, ["~/server/server"]],
+  ["acts through useApp", TodoScreen, ["~/client/libs/container/container"]],
+  [
+    "never imports the client",
+    "src/server/shared/http/middleware",
+    ["~/client/shared/stores/app"],
+  ],
+  [
+    "free of React",
+    `${TodoApp}/services`,
+    [
+      "@tanstack/react-router",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "~/client/routes/todo",
+      "~/client/shared/components/ListEmptyState",
+      "~/client/modules/todos/screens/TodoScreen",
+    ],
+  ],
+  [
+    "container picks the adapter",
+    `${TodoApp}/services`,
+    ["~/client/shared/app/gateways/CookiePrefsGateway"],
+  ],
+  [
+    "has no I/O of its own",
+    `${Todos}/services`,
+    ["crypto", "fs", "fs/promises", "path", "pg", "postgres"],
+  ],
+  [
+    "Depend on the gateway interface",
+    `${Todos}/repositories`,
+    ["~/server/modules/chat/gateways/pi.ai-chat"],
+  ],
+];
+
+for (const [message, folder, paths] of ForbiddenImports) {
+  for (const [index, imported] of paths.entries()) {
+    const name = message.replace(/\W+/g, "-").toLowerCase();
+    Bad.push([
+      message,
+      `${folder}/${name}-${index}.ts`,
+      `import "${imported}";`,
+    ]);
+  }
+}
 
 const Good: [file: string, source: string][] = [
   ["src/domain/todos/fine.ts", `export const a = undefined;`],
@@ -309,12 +422,15 @@ beforeAll(() => {
     { cwd: directory, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   found = new Map();
-  for (const { category, message, location } of JSON.parse(stdout)
+  for (const { category, severity, message, location } of JSON.parse(stdout)
     .diagnostics) {
     const file = location.path?.file ?? location.path;
     const text =
       typeof message === "string" ? message : JSON.stringify(message);
-    found.set(file, [...(found.get(file) ?? []), `${category} ${text}`]);
+    found.set(file, [
+      ...(found.get(file) ?? []),
+      `${category} ${severity} ${text}`,
+    ]);
   }
 });
 

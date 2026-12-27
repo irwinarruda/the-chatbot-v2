@@ -266,6 +266,10 @@
                   {
                     "group": ["**/gateways/test.*"],
                     "message": "Production never wires a test double."
+                  },
+                  {
+                    "group": ["~/server/production"],
+                    "message": "production.ts builds the server, never the other way."
                   }
                 ]
               }
@@ -338,6 +342,7 @@
                   {
                     "group": [
                       "node:*",
+                      "node:*/**",
                       "fs",
                       "fs/*",
                       "path",
@@ -681,6 +686,7 @@
       "path": "./infra/biome/no-null.grit",
       "includes": ["src/domain/**", "src/server/modules/*/services/**"]
     },
+    { "path": "./infra/biome/inline-types.grit", "includes": ["src/**"] },
     { "path": "./infra/biome/parsed-json.grit", "includes": ["src/**"] },
     {
       "path": "./infra/biome/route-params.grit",

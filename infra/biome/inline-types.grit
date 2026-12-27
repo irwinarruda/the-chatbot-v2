@@ -1,0 +1,8 @@
+language js
+
+TsImportType() as $type where {
+  register_diagnostic(
+    span = $type,
+    message = "Import the type at the top of the file, where the import rules see it."
+  )
+}
