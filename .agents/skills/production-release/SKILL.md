@@ -5,7 +5,7 @@ description: Test the current working tree against production, release or roll b
 
 # Production release
 
-`bun run production:release` does the work and refuses the wrong order: `inspect`, `deploy`, `migrations status|up`, `promote`, `rollback`, `status`. It deploys this exact working tree, committed or not, as a candidate without a domain, and promotes only that candidate. No commit or push is needed. Three things it cannot decide for you.
+`bun run production:release` does the work: `inspect`, `deploy`, `migrations status|up`, `promote`, `rollback`, `status`. It deploys this exact working tree, committed or not, as a candidate without a domain, and promotes only that candidate. No commit or push is needed. It does not check that a `database-change` was migrated before `promote`: run `migrations status` first. Three things it cannot decide for you.
 
 ## What the user authorized
 
@@ -25,7 +25,7 @@ A change that breaks the live version at once cannot be tested first. Stop and a
 
 ## Whether it works
 
-`Ready` on Vercel proves nothing. Open the candidate in a browser, signed in with `scripts/create-browser-auth-cookie.mjs`, and use the workflow that changed; for UI, on desktop and phone. Do it again on the real domain after promoting. If you cannot, stop and say so.
+`Ready` on Vercel proves nothing. Open the candidate in a browser, signed in with `scripts/create-browser-auth-cookie.mjs`, and use the workflow that changed. The candidate is also behind Vercel's own protection: send `VERCEL_AUTOMATION_BYPASS_SECRET` in the `x-vercel-protection-bypass` header. For UI, check desktop and phone. Do it again on the real domain after promoting. If you cannot, stop and say so.
 
 Secrets come from the ignored `.env.production`. Never print one or ask for one in chat.
 

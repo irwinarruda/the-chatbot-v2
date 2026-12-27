@@ -48,8 +48,8 @@ Security work here is mostly replacing those weak signals with explicit proofs.
 
 | Order | Plan | Severity | Primary invariant |
 |---:|---|---|---|
-| 1 | [011: Verified Google OAuth linking](./011-verified-google-oauth-linking.md) | Critical | Only a challenge issued from a verified channel can bind that channel identity to Google |
-| 2 | [012: Browser session and CSRF defense](./012-browser-session-and-csrf-defense.md) | High | A browser write requires a valid revocable session and proof that the request came from this origin |
+| 1 | 011: Verified Google OAuth linking (shipped) | Critical | Only a challenge issued from a verified channel can bind that channel identity to Google |
+| 2 | 012: Browser session and CSRF defense (shipped) | High | A browser write requires a valid revocable session and proof that the request came from this origin |
 | 3 | [013: Server-enforced AI action confirmation](./013-server-enforced-ai-action-confirmation.md) | High | The model may propose a destructive action; only an action-bound user confirmation may authorize it |
 | 4 | [014: Encrypted, least-privilege Google credentials](./014-encrypted-least-privilege-google-credentials.md) | High | A database read alone must not reveal reusable OAuth tokens, and login must not grant Sheets access |
 | 5 | [015: Complete account data deletion](./015-complete-account-data-deletion.md) | High | A completed deletion leaves no user-owned database rows or media objects |

@@ -79,7 +79,6 @@ jobs:
   # did not succeed, or when any gate or guard test is missing or failing.
   # It runs even in a cancelled run, because GitHub accepts a skipped check as a
   # passing one.
-  # The one check to require in the branch protection of main: it fails when any other job did not run.
   quality:
     if: ${{ always() }}
     needs: [biome, typecheck, ui, tests, gates]
