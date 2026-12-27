@@ -77,7 +77,7 @@ export function renderReport(report: QualityReport) {
         renderStatus(gate.status),
       ]),
     ),
-    "<sub>Limits, baselines and what is not gated: `docs/quality-gates.md`. This comment is updated on every push.</sub>",
+    "<sub>Limits and baselines: `infra/quality-gates/budgets.ts`. This comment is updated on every push.</sub>",
   ]
     .filter(Boolean)
     .join("\n\n")

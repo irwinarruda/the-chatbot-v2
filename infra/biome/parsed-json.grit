@@ -1,0 +1,15 @@
+language js
+
+or {
+  `$response.json() as $type`,
+  `(await $response.json()) as $type`,
+  JsVariableDeclarator(
+    variable_annotation = TsTypeAnnotation(),
+    initializer = JsInitializerClause(expression = `await $response.json()`)
+  )
+} as $cast where {
+  register_diagnostic(
+    span = $cast,
+    message = "Parse the payload with its schema from src/contracts; never cast it."
+  )
+}

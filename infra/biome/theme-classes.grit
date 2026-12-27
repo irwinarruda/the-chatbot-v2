@@ -1,0 +1,27 @@
+language js
+
+or {
+  JsxString(),
+  JsStringLiteralExpression(),
+  JsTemplateChunkElement()
+} as $classes where {
+  or {
+    and {
+      $classes <: r"(?s)(?:|.*[\s\"':])dark:[a-z].*",
+      $message = "The theme roles already follow dark and light; there is no dark: variant."
+    },
+    and {
+      $classes <: r"(?s)(?:|.*[\s\"':])text-primary(?:[\s\"'/].*|)",
+      $message = "Brand text is text-brand-text; primary is a fill and fails contrast as text."
+    },
+    and {
+      $classes <: r"(?s)(?:|.*[\s\"':])bg-(?:success|warning|info|destructive|brand)/\d.*",
+      $message = "A tinted background fails contrast; use bg-<status>-soft with text-<status>, or bg-brand-soft with text-brand-text."
+    },
+    and {
+      $classes <: r"(?s)(?:|.*[\s\"':])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|shadow|caret)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:[-\s\"'/].*|)",
+      $message = "Tailwind's palette is switched off, so this class renders nothing; use a theme role."
+    }
+  },
+  register_diagnostic(span = $classes, message = $message)
+}

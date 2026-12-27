@@ -1,0 +1,8 @@
+language js
+
+`import.meta.env` as $env where {
+  register_diagnostic(
+    span = $env,
+    message = "Only src/server/production.ts reads the environment."
+  )
+}

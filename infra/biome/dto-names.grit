@@ -1,0 +1,15 @@
+language js
+
+or {
+  TsIdentifierBinding() as $name where { $name <: r".*Dto" },
+  `export const $name = $schema` where {
+    $filename <: r".*src/contracts/.*",
+    $schema <: r"(?s)z\s*\.(?:object|strictObject|looseObject|union|discriminatedUnion|intersection|array|record).*",
+    not $name <: r".*DTO"
+  }
+} where {
+  register_diagnostic(
+    span = $name,
+    message = "A type or schema that crosses a boundary ends in DTO."
+  )
+}

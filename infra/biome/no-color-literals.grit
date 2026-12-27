@@ -1,0 +1,13 @@
+language js
+
+or {
+  JsxString(),
+  JsStringLiteralExpression(),
+  JsTemplateChunkElement()
+} as $text where {
+  $text <: r"(?s)[\"']?#[0-9a-fA-F]{3,8}[\"']?|.*(?:\[#[0-9a-fA-F]{3,8}|(?:rgb|hsl)a?\(|okl(?:ch|ab)\().*",
+  register_diagnostic(
+    span = $text,
+    message = "Colors come from the theme roles in src/client/shared/styles/tailwind.css."
+  )
+}

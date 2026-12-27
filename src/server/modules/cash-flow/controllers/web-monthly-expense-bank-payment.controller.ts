@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { PayMonthlyExpenseRequestDTO } from "~/contracts/http/cash-flow/monthly-expense";
 import { toMonthlyExpenseResponse } from "~/contracts/http/cash-flow/monthly-expense-mapper";
 import { ValidationException } from "~/domain/shared/domain-errors";
@@ -24,7 +25,7 @@ export const Route = createFileRoute(
           await getServer().services.monthlyExpensePayments.payFromAccount(
             context.webAuth.userId,
             phoneNumber,
-            params.expenseId,
+            z.uuid().parse(params.expenseId),
             body,
           );
         return Http.json({ expense: toMonthlyExpenseResponse(expense) });

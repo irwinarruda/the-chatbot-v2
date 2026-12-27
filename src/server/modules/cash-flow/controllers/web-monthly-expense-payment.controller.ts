@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { SetMonthlyExpensePaidRequestDTO } from "~/contracts/http/cash-flow/monthly-expense";
 import { toMonthlyExpenseResponse } from "~/contracts/http/cash-flow/monthly-expense-mapper";
 import { getServer } from "~/server/production";
@@ -17,7 +18,7 @@ export const Route = createFileRoute(
         );
         const expense = await service.setMonthlyExpensePaid(
           context.webAuth.userId,
-          params.expenseId,
+          z.uuid().parse(params.expenseId),
           body.isPaid,
           body.month,
         );

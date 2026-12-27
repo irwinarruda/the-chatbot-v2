@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import {
   NoteItemResponseDTO,
   SaveNoteRequestDTO,
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/api/v1/web/notes/$noteId")({
         const noteService = getServer().services.notes;
         const note = await noteService.getNoteById(
           context.webAuth.userId,
-          params.noteId,
+          z.uuid().parse(params.noteId),
         );
         return Http.json(
           NoteItemResponseDTO.parse({ note: toNoteResponse(note) }),
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/api/v1/web/notes/$noteId")({
         const body = SaveNoteRequestDTO.parse(await parseJsonRequest(request));
         const note = await noteService.updateNote({
           idUser: context.webAuth.userId,
-          id: params.noteId,
+          id: z.uuid().parse(params.noteId),
           name: body.name,
           markdown: body.markdown,
         });
@@ -36,7 +37,10 @@ export const Route = createFileRoute("/api/v1/web/notes/$noteId")({
       },
       async DELETE({ context, params }) {
         const noteService = getServer().services.notes;
-        await noteService.deleteNote(context.webAuth.userId, params.noteId);
+        await noteService.deleteNote(
+          context.webAuth.userId,
+          z.uuid().parse(params.noteId),
+        );
         return Http.ok();
       },
     },

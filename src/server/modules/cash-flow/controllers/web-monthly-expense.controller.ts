@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { UpdateMonthlyExpenseRequestDTO } from "~/contracts/http/cash-flow/monthly-expense";
 import { toMonthlyExpenseResponse } from "~/contracts/http/cash-flow/monthly-expense-mapper";
 import { getServer } from "~/server/production";
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/api/v1/web/monthly-expenses/$expenseId")(
           );
           const expense = await service.updateMonthlyExpense({
             idUser: context.webAuth.userId,
-            id: params.expenseId,
+            id: z.uuid().parse(params.expenseId),
             name: body.name,
             expectedAmount: body.expectedAmount ?? undefined,
             clearExpectedAmount: body.expectedAmount === null,
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/api/v1/web/monthly-expenses/$expenseId")(
           const service = getServer().services.monthlyExpenses;
           await service.archiveMonthlyExpense(
             context.webAuth.userId,
-            params.expenseId,
+            z.uuid().parse(params.expenseId),
           );
           return Http.ok();
         },

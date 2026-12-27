@@ -46,7 +46,7 @@ Google sign-in guards the web workspaces and brings you back to the page you ask
 | **Cash flow** | **Monthly bills (light)** |
 | <img src="docs/assets/cash-flow.png" alt="Net balance with this month's in and out, account balances, search and the latest transactions from the finance spreadsheet" width="380"> | <img src="docs/assets/bills.png" alt="November's bills: money left to pay, progress, totals and the checklist with due-in labels and Pay buttons, in Barro Kaolin, the light theme" width="380"> |
 
-Every picture here comes from `bun run screenshots`, which runs the web app on demo data and retakes them all at once. See `.agents/skills/readme-screenshots`.
+Every picture here comes from `bun run screenshots`, which runs the web app on demo data and retakes them all at once. The pictures are listed in [`scenes.ts`](./src/client/mock/scenes.ts).
 
 ### Why it exists
 
@@ -62,7 +62,7 @@ The first version was written in C# and .NET 9 ([irwinarruda/the-chatbot](https:
 
 ## How it works
 
-The layout follows [favo-cli](https://github.com/irwinarruda/favo-cli): a pure core shared by both sides, a backend split into modules, and an MVVM web client. `tests/architecture.test.ts` enforces it, and the skills in `.agents/skills` explain it.
+The layout follows [favo-cli](https://github.com/irwinarruda/favo-cli): a pure core shared by both sides, a backend split into modules, and an MVVM web client. `biome.json` and the small GritQL rules in `infra/biome` enforce it.
 
 ```text
 WhatsApp webhook        TanStack web app
@@ -107,7 +107,7 @@ src/
   routes.ts              # URL table for pages and controllers
 
 infra/                   # Migrations and operational scripts
-tests/                   # domain/ contracts/ server/ client/ integration/ and architecture.test.ts
+tests/                   # domain/ contracts/ server/ client/ integration/ infra/
 ```
 
 ### Stack
@@ -176,9 +176,9 @@ Keep real credentials in the ignored mode-specific files. Never add production s
 | `bun run test:ui` | Run the separate jsdom React UI suite. |
 | `bun run typecheck` | Run TypeScript without emitting files. |
 | `bun run check` | Run Biome formatting and lint checks. |
-| `bun run gates` | Build the app and check its size and package limits ([quality gates](./docs/quality-gates.md)). |
+| `bun run gates` | Build the app and check its size and package limits; the limits are in [`budgets.ts`](./infra/quality-gates/budgets.ts). |
 
-Migration, credential, provider smoke-test, and production delivery commands remain available in [`package.json`](./package.json) and the project agent instructions; they are intentionally kept out of the everyday setup path.
+Migration, credential, provider smoke-test, and production delivery commands remain available in [`package.json`](./package.json); they are intentionally kept out of the everyday setup path.
 
 ## AI models and credentials
 
@@ -216,11 +216,11 @@ Then log in: create an upload token on the Artifacts page, press the copy button
 
 ## Testing
 
-- The main Vitest suite runs serially, with a 30-second timeout, against a real PostgreSQL test database the project scripts prepare.
+- The main Vitest suite runs serially, with a 60-second timeout, against a real PostgreSQL test database the project scripts prepare.
 - Entity, DTO and provider-independent service tests stay deterministic and free of infrastructure where they can.
 - PostgreSQL integration tests own database, migration, transaction, hydration and concurrency behavior.
 - UI tests run separately under jsdom with `bun run test:ui`.
-- Architecture tests protect module ownership and the direction of dependencies.
+- Biome protects module ownership and the direction of dependencies, and `tests/infra/biome-rules.test.ts` proves each rule rejects a bad file.
 - Test gateways keep Google, Meta, storage, speech and AI calls out of ordinary CI runs.
 
 ## Status

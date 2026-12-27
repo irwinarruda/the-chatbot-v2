@@ -1,0 +1,8 @@
+language js
+
+JsNullLiteralExpression() as $null where {
+  register_diagnostic(
+    span = $null,
+    message = "Use undefined. Only SQL and external protocols use null, converted at that boundary."
+  )
+}
