@@ -48,7 +48,7 @@ After a change that makes the app smaller, lower the baseline too, or the gain c
 `ci.yaml` runs on every pull request and on pushes to `main`; a branch without a pull request runs nothing. A new push cancels the older run of the same pull request.
 
 - `biome`, `typecheck`, `ui`, `tests` and `gates` run side by side with a read-only token, and leave their results as JSON.
-- `quality` reads those results, checks the behavior guards, writes the report and fails if anything is missing or red. **This is the one check to require in the branch protection of `main`.**
-- `comment` is the only job that may write to the pull request. It runs no code from the repository: it finds its earlier comment by a hidden marker and edits it, or creates it. A pull request from a fork gets a read-only token, so there the report stays in the summary of the `quality` job.
+- `quality` reads those results, checks the behavior guards, writes the report and fails if anything is missing or red. It runs even when the run is cancelled, because GitHub accepts a skipped check as a passing one. **This is the one check to require in the branch protection of `main`.**
+- `comment` is the only job that may write to the pull request. It runs no code from the repository: it finds its earlier comment by a hidden marker and edits it, or creates it. A run for a commit that is no longer the newest leaves the comment alone. A pull request from a fork gets a read-only token, so there this job is skipped and the report stays in the summary of the `quality` job.
 
 `bun run gates:report` renders the same report on your machine from whatever is in `quality-report/`. Without the CI job results it reports the core checks as not run.

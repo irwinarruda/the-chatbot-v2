@@ -20,7 +20,7 @@ interface Page {
 }
 
 const PageSource = /^src\/client\/routes\/(.+)\.tsx\?tsr-split=component$/;
-const ServerStartImportDepth = 2;
+const AppStartFiles = ["router", "start"];
 
 export function measureBundle(
   report: BundleReport,
@@ -52,11 +52,8 @@ export function measureBundle(
   const stylesheets = listFiles(publicDirectory).filter((file) =>
     file.endsWith(".css"),
   );
-  const start = loadedTogether(
-    server,
-    entriesOf(server, "nitro"),
-    ServerStartImportDepth,
-  );
+  const start = loadedAtServerStart(server);
+  const nodeModules = measureNodeModules(serverDirectory);
 
   return {
     sizes: {
@@ -67,14 +64,17 @@ export function measureBundle(
       "client-css": { bytes: sum(stylesheets.map(sizeOf)) },
       "server-boot-js": weighServer(start.chunks),
       "server-total-js": weighServer(server),
-      "server-node-modules": measureNodeModules(serverDirectory),
+      "server-node-modules": nodeModules,
     },
     packages: {
       "client-server-code": packagesOf(client),
       "client-editor-on-demand": packagesOf(
         pages.flatMap(({ chunks }) => chunks),
       ),
-      "server-google-clients": packagesOf(server),
+      "server-google-clients": [
+        ...packagesOf(server),
+        ...Object.keys(nodeModules.packages),
+      ],
       "server-compiler-on-demand": [
         ...packagesOf(start.chunks),
         ...start.external,
@@ -125,6 +125,23 @@ function loadedTogether(
   };
 }
 
+function loadedAtServerStart(server: BundleChunk[]) {
+  const entries = entriesOf(server, "nitro");
+  const appFiles = AppStartFiles.map((name) => {
+    const built = new RegExp(`/ssr/assets/${name}-[\\w-]{8}\\.js$`);
+    return server.find(({ source }) => built.test(source ?? ""));
+  });
+  for (let depth = 0; depth < server.length; depth++) {
+    const start = loadedTogether(server, entries, depth);
+    if (appFiles.every((file) => file && start.chunks.includes(file))) {
+      return start;
+    }
+  }
+  throw new Error(
+    `The server entry never loads the app's ${AppStartFiles.join(" and ")} files. If Nitro or TanStack Start changed how the server starts, update AppStartFiles in infra/quality-gates/bundle.ts.`,
+  );
+}
+
 function readPages(client: BundleChunk[], entry: BundleChunk[]): Page[] {
   const routes = new Map(
     client.flatMap((chunk) => {
@@ -157,7 +174,7 @@ function largest<T>(items: T[], measure: (item: T) => SizeMeasurement) {
     );
 }
 
-function measureNodeModules(serverDirectory: string): SizeMeasurement {
+function measureNodeModules(serverDirectory: string) {
   const directory = path.join(serverDirectory, "node_modules");
   const packages: Record<string, number> = {};
   for (const file of listFiles(directory)) {
@@ -186,10 +203,13 @@ function packageOf(id: string) {
   const [file] = id.split("?");
   const inside = file.split("node_modules/").at(-1) ?? file;
   if (inside === file) return file;
-  return inside
+  if (inside.startsWith(".nitro/")) return path.basename(inside);
+  const traced = inside.replace(/^\.nf3\//, "");
+  return traced
     .split("/")
-    .slice(0, inside.startsWith("@") ? 2 : 1)
-    .join("/");
+    .slice(0, traced.startsWith("@") ? 2 : 1)
+    .join("/")
+    .replace(/(?<=.)@[^/]*$/, "");
 }
 
 function listFiles(directory: string): string[] {

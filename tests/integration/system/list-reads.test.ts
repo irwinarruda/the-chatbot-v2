@@ -86,35 +86,49 @@ describe("list reads", () => {
       bills: () => new MonthlyExpenseRepository(database).list(user.id, month),
       kanban: async () => (await kanban.getBoard(user.id)).cards,
     };
-    const addToEveryList = async (label: string) => {
-      const idUser = user.id;
-      await orquestrator.noteService.createNote({
-        idUser,
-        name: label,
-        markdown: label,
-      });
-      await orquestrator.artifactService.publishArtifact(idUser, {
-        title: label,
-        html: `<main>${label}</main>`,
-        visibility: ArtifactVisibility.Private,
-      });
-      await orquestrator.todoService.createTodo({ idUser, name: label });
-      await orquestrator.monthlyExpenseService.createMonthlyExpense({
-        idUser,
-        name: label,
-        month,
-      });
-      const tag = await orquestrator.kanbanService.createTag({
-        idUser,
-        name: label,
-        color: "blue",
-      });
-      await orquestrator.kanbanService.createCard({
-        idUser,
-        columnId: columns[0].id,
-        title: label,
-        tagIds: [tag.id],
-      });
+    const copyEveryItem = async (copies: number) => {
+      const { sql } = orquestrator.database;
+      await sql`
+        INSERT INTO notes (id, id_user, name, markdown, created_at, updated_at)
+        SELECT gen_random_uuid(), id_user, name || n, markdown, created_at, updated_at
+        FROM notes CROSS JOIN generate_series(1, ${copies}::int) n
+      `;
+      await sql`
+        INSERT INTO artifacts (id, id_user, title, visibility, source_html, rendered_html, renderer_version, created_at, updated_at)
+        SELECT gen_random_uuid(), id_user, title || n, visibility, source_html, rendered_html, renderer_version, created_at, updated_at
+        FROM artifacts CROSS JOIN generate_series(1, ${copies}::int) n
+      `;
+      await sql`
+        INSERT INTO todos (id, id_user, name, status, created_at, updated_at)
+        SELECT gen_random_uuid(), id_user, name || n, status, created_at, updated_at
+        FROM todos CROSS JOIN generate_series(1, ${copies}::int) n
+      `;
+      await sql`
+        WITH expense AS (
+          INSERT INTO monthly_expenses (id, id_user, created_at, updated_at)
+          SELECT gen_random_uuid(), id_user, created_at, updated_at
+          FROM monthly_expenses CROSS JOIN generate_series(1, ${copies}::int)
+          RETURNING id
+        )
+        INSERT INTO monthly_expense_versions (id_monthly_expense, month, name, created_at, updated_at)
+        SELECT expense.id, month, name, created_at, updated_at
+        FROM expense CROSS JOIN monthly_expense_versions
+      `;
+      await sql`
+        WITH tag AS (
+          INSERT INTO kanban_tags (id, id_board, name, color, created_at, updated_at)
+          SELECT gen_random_uuid(), id_board, name || n, color, created_at, updated_at
+          FROM kanban_tags CROSS JOIN generate_series(1, ${copies}::int) n
+          RETURNING id
+        ), card AS (
+          INSERT INTO kanban_cards (id, id_board, id_column, title, position, created_at, updated_at)
+          SELECT gen_random_uuid(), id_board, id_column, title || n, n, created_at, updated_at
+          FROM kanban_cards CROSS JOIN generate_series(1, ${copies}::int) n
+          RETURNING id
+        )
+        INSERT INTO kanban_card_tags (id_card, id_tag)
+        SELECT card.id, tag.id FROM card CROSS JOIN tag
+      `;
     };
     const countQueries = async (expectedLength: number) => {
       const counts: Record<string, number> = {};
@@ -125,9 +139,37 @@ describe("list reads", () => {
       return counts;
     };
 
-    await addToEveryList("Item 1");
+    const idUser = user.id;
+    const label = "Item";
+    await orquestrator.noteService.createNote({
+      idUser,
+      name: label,
+      markdown: label,
+    });
+    await orquestrator.artifactService.publishArtifact(idUser, {
+      title: label,
+      html: `<main>${label}</main>`,
+      visibility: ArtifactVisibility.Private,
+    });
+    await orquestrator.todoService.createTodo({ idUser, name: label });
+    await orquestrator.monthlyExpenseService.createMonthlyExpense({
+      idUser,
+      name: label,
+      month,
+    });
+    const tag = await orquestrator.kanbanService.createTag({
+      idUser,
+      name: label,
+      color: "blue",
+    });
+    await orquestrator.kanbanService.createCard({
+      idUser,
+      columnId: columns[0].id,
+      title: label,
+      tagIds: [tag.id],
+    });
     const short = await countQueries(1);
-    for (let item = 2; item <= 6; item++) await addToEveryList(`Item ${item}`);
+    await copyEveryItem(5);
 
     expect(Object.values(short).every((count) => count > 0)).toBe(true);
     expect(await countQueries(6)).toEqual(short);

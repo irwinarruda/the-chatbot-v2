@@ -77,8 +77,10 @@ jobs:
 
   # The one check to require in branch protection: it fails when any job above
   # did not succeed, or when any gate or guard test is missing or failing.
+  # It runs even in a cancelled run, because GitHub accepts a skipped check as a
+  # passing one.
   quality:
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     needs: [biome, typecheck, ui, tests, gates]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -105,9 +107,10 @@ jobs:
             quality-report/report.json
 
   # The only job that can write to the pull request. It runs no code from the
-  # repository: it posts a file the job above produced.
+  # repository: it posts a file the job above produced. A fork gets a read-only
+  # token, so its report stays in the summary of the job above.
   comment:
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -124,28 +127,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           marker='<!-- the-chatbot-quality-gates -->'
-          if [ ! -s comment.md ]; then
-            printf '%s\n## Quality gates: ❌ Fail\n\nThe report could not be built. See the [workflow run](%s).\n' "$marker" "$RUN_URL" > comment.md
+          head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          if [ "$head" != "$COMMIT_SHA" ]; then
+            echo "::notice::The pull request is now at $head, so this older run leaves the comment alone."
+            exit 0
           fi
-          post_comment() {
-            local id
-            id=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
-              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id") || return
-            id=${id%%$'\n'*}
-            if [ -n "$id" ]; then
-              gh api --silent --method PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md
-            else
-              gh api --silent --method POST "repos/$REPO/issues/$PR/comments" -F body=@comment.md
-            fi
-          }
-          if post_comment 2> error.txt; then
-            echo "The comment is up to date."
-          elif grep -q 'HTTP 403' error.txt; then
-            echo "::notice::This run may not comment on the pull request (a fork gets a read-only token). The report is in the summary of the quality job."
+          if [ ! -s comment.md ]; then
+            printf '%s\n## Quality gates: ⚠️ No report\n\nThe report of this run is missing. The `quality` check has the result: [workflow run](%s).\n' "$marker" "$RUN_URL" > comment.md
+          fi
+          ids=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")
+          id=${ids%%$'\n'*}
+          if [ -n "$id" ]; then
+            gh api --silent --method PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md
           else
-            cat error.txt >&2
-            exit 1
+            gh api --silent --method POST "repos/$REPO/issues/$PR/comments" -F body=@comment.md
           fi

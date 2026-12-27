@@ -36,6 +36,10 @@ function page(route: string) {
   return `src/client/routes/${route}.tsx?tsr-split=component`;
 }
 
+function appFile(name: string) {
+  return `node_modules/.nitro/vite/services/ssr/assets/${name}-aaaaaaaa.js`;
+}
+
 const client = [
   chunk("assets/index-aaaaaaaa.js", {
     isEntry: true,
@@ -59,8 +63,10 @@ const client = [
 ];
 const server = [
   chunk("index.mjs", { isEntry: true, dynamicImports: ["ssr.mjs"] }),
-  chunk("ssr.mjs", { dynamicImports: ["router.mjs"] }),
+  chunk("ssr.mjs", { dynamicImports: ["router.mjs", "start.mjs"] }),
+  chunk("start.mjs", { source: appFile("start") }),
   chunk("router.mjs", {
+    source: appFile("router"),
     imports: ["google.mjs"],
     dynamicImports: ["compiler.mjs"],
   }),
@@ -85,6 +91,7 @@ const sizes: Record<string, number> = {
   "server/router.mjs": 4,
   "server/google.mjs": 8,
   "server/compiler.mjs": 16,
+  "server/start.mjs": 32,
   "server/node_modules/jsdom/index.js": 60,
   "server/node_modules/@exodus/bytes/index.js": 3,
 };
@@ -124,8 +131,67 @@ describe("bundle measurements", () => {
   test("weighs the server up to its first answer, without what it loads later", () => {
     const measured = measureBundle({ client, nitro: server }, output).sizes;
 
-    expect(measured["server-boot-js"].bytes).toBe(15);
-    expect(measured["server-total-js"].bytes).toBe(31);
+    expect(measured["server-boot-js"].bytes).toBe(47);
+    expect(measured["server-total-js"].bytes).toBe(63);
+  });
+
+  test.each([
+    [
+      "one import later",
+      [
+        chunk("index.mjs", { isEntry: true, dynamicImports: ["wrapper.mjs"] }),
+        chunk("wrapper.mjs", { dynamicImports: ["ssr.mjs"] }),
+        ...server.slice(1),
+      ],
+    ],
+    [
+      "one import sooner",
+      [
+        chunk("index.mjs", { isEntry: true, imports: ["ssr.mjs"] }),
+        ...server.slice(1),
+      ],
+    ],
+  ])("still stops at the app when the server reaches it %s", (_when, nitro) => {
+    writeFileSync(path.join(output, "server/wrapper.mjs"), "");
+    const { sizes: measured, packages } = measureBundle(
+      { client, nitro },
+      output,
+    );
+
+    expect(measured["server-boot-js"].bytes).toBe(47);
+    expect(packages["server-compiler-on-demand"]).toContain(
+      "@googleapis/sheets",
+    );
+    expect(packages["server-compiler-on-demand"]).not.toContain("jsdom");
+  });
+
+  test("names a traced package without its version and app code by its file", () => {
+    const copy = path.join(output, "server/node_modules/.nf3");
+    for (const name of [
+      "tr46@1.0.0",
+      "tr46@2.0.0",
+      "@googleapis/drive@1.0.0",
+    ]) {
+      mkdirSync(path.join(copy, name), { recursive: true });
+      writeFileSync(path.join(copy, name, "index.js"), "xx");
+    }
+    const nitro = server.map((item) =>
+      item.fileName === "start.mjs"
+        ? { ...item, modules: { [appFile("start")]: 10 } }
+        : item,
+    );
+    const measured = measureBundle({ client, nitro }, output);
+
+    expect(measured.sizes["server-node-modules"].packages).toMatchObject({
+      tr46: 4,
+      "@googleapis/drive": 2,
+    });
+    expect(measured.sizes["server-boot-js"].packages).toHaveProperty(
+      "start-aaaaaaaa.js",
+    );
+    expect(measured.packages["server-google-clients"]).toContain(
+      "@googleapis/drive",
+    );
   });
 
   test("counts a package linked from two places once", () => {
@@ -216,5 +282,14 @@ describe("bundle measurements", () => {
     expect(() =>
       measureBundle({ client: client.slice(0, 1), nitro: server }, output),
     ).toThrow("no page");
+    expect(() =>
+      measureBundle(
+        {
+          client,
+          nitro: server.filter(({ fileName }) => fileName !== "router.mjs"),
+        },
+        output,
+      ),
+    ).toThrow("never loads the app's router and start files");
   });
 });

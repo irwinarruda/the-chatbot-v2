@@ -71,7 +71,7 @@ export const PackageBoundaries = {
     name: "Server-only code in the browser",
     limit: "none",
     forbidden:
-      /^(src\/server\/(?!shared\/http\/)|(@aws-sdk|@smithy|@googleapis|@opentelemetry|@earendil-works|@anthropic-ai|@google|@vercel|@shikijs)\/|(googleapis|googleapis-common|google-auth-library|openai|postgres|pg|node-pg-migrate|jsdom|css-tree|dompurify|jose|crypto-js|marked|nitro)$)/,
+      /^(src\/server\/(?!shared\/http\/(middleware|functions)\/)|(@aws-sdk|@smithy|@googleapis|@opentelemetry|@earendil-works|@anthropic-ai|@google|@vercel|@shikijs)\/|(googleapis|googleapis-common|google-auth-library|openai|postgres|pg|node-pg-migrate|jsdom|css-tree|dompurify|jose|crypto-js|marked|nitro)$)/,
     protects: "Client size, and server rules staying on the server",
     fix: "Follow the import from the client file that reaches it, and move the shared part to src/domain or src/contracts.",
   },
@@ -92,7 +92,7 @@ export const PackageBoundaries = {
   "server-compiler-on-demand": {
     name: "Artifact compiler loaded at server start",
     limit: "none",
-    forbidden: /^(jsdom|@shikijs\/.+)$/,
+    forbidden: /^(jsdom|dompurify|@shikijs\/.+)$/,
     protects: "A cold server start: only publishing an artifact needs it",
     fix: "Reach artifact-html-compiler only through import() in the artifact service.",
   },

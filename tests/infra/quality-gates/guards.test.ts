@@ -6,9 +6,9 @@ const root = path.resolve(import.meta.dirname, "..", "..", "..");
 
 function readTitles(file: string) {
   const source = readFileSync(path.join(root, file), "utf8");
-  return [...source.matchAll(/^\s*(?:test\(|\)?\(|\]\)\()?"(.+)",/gm)]
-    .concat([...source.matchAll(/\]\)\("(.+?)",/g)])
-    .map(([, title]) => title);
+  return [
+    ...source.matchAll(/^\s*test(?:\.each\([\s\S]*?\))?\(\s*"(.+?)",/gm),
+  ].map(([, title]) => title);
 }
 
 function describesTest(pattern: string, title: string) {

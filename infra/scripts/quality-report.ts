@@ -1,14 +1,10 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { z } from "zod";
 import { evaluateGuards } from "~/infra/quality-gates/evaluate";
-import type { GateResult } from "~/infra/quality-gates/gate";
+import { GateResultSchema } from "~/infra/quality-gates/gate";
 import { BehaviorGuards } from "~/infra/quality-gates/guards";
+import { readResult } from "~/infra/quality-gates/read-result";
 import { createReport, renderReport } from "~/infra/quality-gates/report";
 import { readTestRun } from "~/infra/quality-gates/test-run";
 
@@ -22,8 +18,8 @@ const jobs: Record<string, { result: string }> = JSON.parse(
   process.env.JOBS ?? "{}",
 );
 const testRuns = {
-  ui: readOptional("ui.json", readTestRun),
-  tests: readOptional("tests.json", readTestRun),
+  ui: readResult(path.join(directory, "ui.json"), readTestRun),
+  tests: readResult(path.join(directory, "tests.json"), readTestRun),
 };
 const report = createReport({
   commit: process.env.COMMIT_SHA ?? "local",
@@ -58,7 +54,9 @@ const report = createReport({
     },
   ],
   bundleGates:
-    readOptional("gates.json", (gates) => gates as GateResult[]) ?? [],
+    readResult(path.join(directory, "gates.json"), (gates) =>
+      z.array(GateResultSchema).parse(gates),
+    ) ?? [],
   behaviorGates: evaluateGuards(BehaviorGuards, [
     ...(testRuns.ui?.tests ?? []),
     ...(testRuns.tests?.tests ?? []),
@@ -80,10 +78,4 @@ if (report.status === "fail") process.exitCode = 1;
 
 function resultOf(job: string) {
   return jobs[job]?.result ?? "not run";
-}
-
-function readOptional<T>(file: string, parse: (content: unknown) => T) {
-  const location = path.join(directory, file);
-  if (!existsSync(location)) return undefined;
-  return parse(JSON.parse(readFileSync(location, "utf8")));
 }

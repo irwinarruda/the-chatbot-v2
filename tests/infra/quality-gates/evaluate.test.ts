@@ -1,3 +1,4 @@
+import { PackageBoundaries } from "~/infra/quality-gates/budgets";
 import {
   evaluateBoundaries,
   evaluateGuards,
@@ -65,6 +66,27 @@ describe("package boundaries", () => {
     expect(
       evaluateBoundaries(boundaries, { browser: ["pg-like"] })[0].status,
     ).toBe("pass");
+  });
+});
+
+describe("package boundary patterns", () => {
+  test.each([
+    ["client-server-code", "src/server/shared/http/utils/web-auth-cookie.ts"],
+    ["client-server-code", "src/server/production.ts"],
+    ["server-compiler-on-demand", "dompurify"],
+  ] as const)("%s forbids %s", (id, name) => {
+    expect(PackageBoundaries[id].forbidden.test(name)).toBe(true);
+  });
+
+  test("the browser may hold what TanStack Start leaves of a middleware or a server function", () => {
+    const { forbidden } = PackageBoundaries["client-server-code"];
+
+    expect(forbidden.test("src/server/shared/http/middleware/auth.ts")).toBe(
+      false,
+    );
+    expect(
+      forbidden.test("src/server/shared/http/functions/load-privacy.ts"),
+    ).toBe(false);
   });
 });
 
