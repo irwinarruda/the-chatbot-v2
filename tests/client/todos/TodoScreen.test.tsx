@@ -41,6 +41,17 @@ function getRow(name: string) {
 }
 
 describe("TodoScreen", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+  });
+
   afterEach(() => {
     useApp.setState(initialState, true);
   });

@@ -191,4 +191,10 @@ export const BehaviorGuards = {
       "shows typed search text before the cards are filtered and carries it into a card opened meanwhile",
     ],
   },
+  "artifact-compiler-bun": {
+    pull: 71,
+    invariant: "Artifacts compile under Bun, not only under Node",
+    file: "tests/server/artifacts/artifact-html-compiler.test.ts",
+    tests: ["compiles a page under Bun, not only under Node"],
+  },
 } satisfies Record<string, BehaviorGuard>;

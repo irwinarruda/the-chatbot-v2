@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { JSDOM } from "jsdom";
 import { describe, expect, test } from "vitest";
 import { compileArtifactHtml } from "~/server/modules/artifacts/utils/artifact-html-compiler";
@@ -113,5 +114,24 @@ describe("compileArtifactHtml", () => {
     );
 
     expect(compiled.html).toContain('<html lang="pt-BR">');
+  });
+
+  test("compiles a page under Bun, not only under Node", () => {
+    const source = `<style>.card { color: red; }</style><main class="card"><svg viewBox="0 0 2 2"><circle r="1" /></svg><pre><code class="language-ts">const value = 1;</code></pre></main>`;
+    const script = `
+      import { compileArtifactHtml } from "~/server/modules/artifacts/utils/artifact-html-compiler";
+      const compiled = await compileArtifactHtml(${JSON.stringify(source)}, "Bun page");
+      process.stdout.write(compiled.html);
+    `;
+
+    const html = execFileSync("bun", ["-e", script], {
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+
+    expect(html).toContain("<title>Bun page</title>");
+    expect(html).toContain(".card{color:red}");
+    expect(html).toContain('<circle r="1"></circle>');
+    expect(html).toContain('class="shiki favo-honey"');
   });
 });

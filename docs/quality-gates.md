@@ -11,7 +11,7 @@ A gate must give the same answer every time for the same code. That is the only 
 | Core checks | `.github/workflows/ci.yaml` | Biome, types, UI tests, unit and integration tests, the production build |
 | Size budgets | `SizeBudgets` in `infra/quality-gates/budgets.ts` | What a browser downloads, and what a cold server loads |
 | Package boundaries | `PackageBoundaries` in the same file | Server code out of the browser, the note editor and the artifact compiler loaded on demand, only the two Google clients in use |
-| Behavior guards | `infra/quality-gates/guards.ts` | The wins of pull requests #57 to #68 |
+| Behavior guards | `infra/quality-gates/guards.ts` | The wins of pull requests #57 to #68, and artifacts compiling under Bun (#71) |
 
 `tests/architecture.test.ts` and Biome keep owning import direction and style. The boundaries here look at the built files instead, so they also catch a package that arrives through another package.
 
