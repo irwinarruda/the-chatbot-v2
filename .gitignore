@@ -12,6 +12,7 @@ dist/
 *.gen.ts
 deno.lock
 coverage
+quality-report/
 
 .DS_Store
 # Local Vercel folder

@@ -39,6 +39,8 @@
     "check:fix": "biome check --write --unsafe",
     "clean": "rm -rf node_modules .output .vercel .tanstack src/routeTree.gen.ts",
     "ci": "biome ci",
+    "gates": "bun run build && bun infra/scripts/quality-gates.ts",
+    "gates:report": "bun infra/scripts/quality-report.ts",
     "services:up": "docker compose -f infra/compose.yaml up -d",
     "services:down": "docker compose -f infra/compose.yaml down",
     "services:ready": "bun run services:up && bun infra/scripts/wait-for-postgres.ts && bun run migrate:up",
