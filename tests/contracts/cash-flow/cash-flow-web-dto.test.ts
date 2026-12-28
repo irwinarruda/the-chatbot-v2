@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { parseCashFlowDashboard } from "~/client/modules/cash-flow/app/repositories/ApiCashFlowRepository";
 import {
+  CashFlowDashboardResponseDTO,
   DeleteCashFlowTransactionRequestDTO,
   UpdateCashFlowTransactionRequestDTO,
-} from "~/contracts/http/cash-flow/cash-flow";
-import { toCashFlowDashboardResponse } from "~/contracts/http/cash-flow/cash-flow-mapper";
-import type { CashFlowDashboardDTO } from "~/domain/cash-flow/cash-flow-commands";
-import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
+} from "~/modules/cash-flow/contracts/http/cash-flow";
+import { toCashFlowDashboardResponse } from "~/modules/cash-flow/contracts/http/cash-flow-mapper";
+import type { CashFlowDashboardDTO } from "~/modules/cash-flow/domain/cash-flow-commands";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
 
 describe("Cash flow web contracts", () => {
   test("maps transaction order and types through the wire contract", () => {
@@ -49,7 +49,7 @@ describe("Cash flow web contracts", () => {
         type: CashFlowTransactionType.Earning,
       }),
     ]);
-    expect(parseCashFlowDashboard(wireResponse)).toEqual(response);
+    expect(CashFlowDashboardResponseDTO.parse(wireResponse)).toEqual(response);
   });
 
   test("identifies the transaction to delete by what the user saw", () => {

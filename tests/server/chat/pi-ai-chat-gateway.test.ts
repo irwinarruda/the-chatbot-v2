@@ -1,13 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageRole } from "~/domain/chat/message-role";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import type { AiCredentialStore } from "~/server/modules/chat/gateways/ai-credential-store";
-import {
-  type AiCredentialStoreFactory,
-  PiAiChatGateway,
-} from "~/server/modules/chat/gateways/pi.ai-chat";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import type { AiCredentialStore } from "~/modules/chat/server/gateways/ai-credential-store";
+import { PiAiChatGateway } from "~/modules/chat/server/gateways/pi.ai-chat";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 function createGateway() {
   return new PiAiChatGateway({
@@ -211,18 +208,18 @@ describe("PiAiChatGateway", () => {
     "routes GLM-5.2 through the China endpoint with %s credentials",
     async (source) => {
       const credentials: AiCredentialStore = {
-        read: async (providerId) => {
+        read: async (_idUser, providerId) => {
           if (providerId !== "zai-coding-cn") return undefined;
           return { type: "api_key", key: "stored-cn-key" };
         },
         list: async () => [{ providerId: "zai-coding-cn", type: "api_key" }],
-        modify: async (_providerId, update) => update(undefined),
+        modify: async (_idUser, _providerId, update) => update(undefined),
         delete: async () => {},
       };
-      let credentialStores: AiCredentialStoreFactory | undefined;
+      let storedCredentials: AiCredentialStore | undefined;
       let expectedKey = "environment-cn-key";
       if (source === "stored") {
-        credentialStores = { create: () => credentials };
+        storedCredentials = credentials;
         expectedKey = "stored-cn-key";
       }
       const gateway = new PiAiChatGateway(
@@ -231,7 +228,7 @@ describe("PiAiChatGateway", () => {
           apiKey: "environment-cn-key",
           model: "glm-5.2",
         },
-        credentialStores,
+        storedCredentials,
       );
       const chunk = {
         id: "test-completion",
@@ -311,7 +308,7 @@ describe("PiAiChatGateway", () => {
 
   test("exposes each model ID once across configured providers", async () => {
     const credentials: AiCredentialStore = {
-      read: async (providerId) => {
+      read: async (_idUser, providerId) => {
         if (providerId !== "openai-codex") return undefined;
         return {
           type: "oauth",
@@ -321,7 +318,7 @@ describe("PiAiChatGateway", () => {
         };
       },
       list: async () => [{ providerId: "openai-codex", type: "oauth" }],
-      modify: async (_providerId, update) =>
+      modify: async (_idUser, _providerId, update) =>
         update({
           type: "oauth",
           refresh: "refresh-token",
@@ -336,7 +333,7 @@ describe("PiAiChatGateway", () => {
         apiKey: "test",
         model: "gpt-5.4",
       },
-      { create: () => credentials },
+      credentials,
     );
 
     const models = await gateway.getAvailableModels("test-user");
@@ -431,7 +428,7 @@ describe("PiAiChatGateway", () => {
         provider: "openai-codex",
         model: "gpt-5.6-luna",
       },
-      { create: () => credentials },
+      credentials,
     );
     const failure = await gateway
       .generateText("test-user", gateway.getDefaultModel(), "system", "user")

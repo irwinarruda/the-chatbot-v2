@@ -1,53 +1,49 @@
-import type { StateCreator } from "zustand";
-import type { HydratePrefsDTO } from "~/client/shared/app/dtos/HydratePrefsDTO";
-import type { Palette } from "~/client/shared/app/entities/Prefs";
 import { container } from "~/client/shared/container";
-import type { Locale } from "~/client/shared/i18n/dictionary";
-import type { PrefsDTO } from "~/contracts/http/shared/prefs";
-import { DEFAULT_PREFS } from "~/contracts/http/shared/prefs-cookie";
+import type { ServiceCreator } from "~/client/shared/stores/app";
+import type { PrefsDTO } from "~/shared/contracts/http/prefs";
+import { DEFAULT_PREFS } from "~/shared/contracts/http/prefs-cookie";
+import { Locale, type Palette, Theme } from "~/shared/domain/prefs";
 
 export type PrefsService = {
   prefs: PrefsDTO;
   isPrefsHydrated: boolean;
-  hydratePrefs: (dto: HydratePrefsDTO) => void;
+  hydratePrefs: (prefs: PrefsDTO) => void;
   toggleTheme: () => Promise<void>;
   choosePalette: (palette: Palette) => Promise<void>;
-  toggleLocale: () => Promise<Locale>;
+  toggleLocale: () => Promise<void>;
 };
 
-export const createPrefsService: StateCreator<PrefsService> = (set, get) => ({
-  prefs: DEFAULT_PREFS,
-  isPrefsHydrated: false,
-  hydratePrefs(dto) {
-    const { isPrefsHydrated } = get();
-    if (isPrefsHydrated) return;
-    set({ prefs: dto, isPrefsHydrated: true });
-  },
-  async toggleTheme() {
-    const { prefs } = get();
-    set({
-      prefs: savePrefs({
-        ...prefs,
-        theme: prefs.theme === "light" ? "dark" : "light",
-      }),
-    });
-  },
-  async choosePalette(palette) {
-    const { prefs } = get();
-    set({ prefs: savePrefs({ ...prefs, palette }) });
-  },
-  async toggleLocale() {
-    const { prefs } = get();
-    const next = savePrefs({
-      ...prefs,
-      locale: prefs.locale === "pt-BR" ? "en" : "pt-BR",
-    });
-    set({ prefs: next });
-    return next.locale;
-  },
-});
-
-function savePrefs(prefs: PrefsDTO) {
-  container.get("PrefsGateway").persistPrefs(prefs);
-  return prefs;
-}
+export const createPrefsService: ServiceCreator<PrefsService> = (set, get) => {
+  function savePrefs(change: Partial<PrefsDTO>) {
+    const prefs = { ...get().prefs, ...change };
+    container.get("IPrefsGateway").persistPrefs(prefs);
+    set({ prefs });
+  }
+  return {
+    prefs: DEFAULT_PREFS,
+    isPrefsHydrated: false,
+    hydratePrefs(prefs) {
+      const { isPrefsHydrated } = get();
+      if (isPrefsHydrated) return;
+      set({ prefs, isPrefsHydrated: true });
+    },
+    async toggleTheme() {
+      const { prefs } = get();
+      savePrefs({
+        theme: prefs.theme === Theme.Light ? Theme.Dark : Theme.Light,
+      });
+    },
+    async choosePalette(palette) {
+      savePrefs({ palette });
+    },
+    async toggleLocale() {
+      const { prefs } = get();
+      savePrefs({
+        locale:
+          prefs.locale === Locale.Portuguese
+            ? Locale.English
+            : Locale.Portuguese,
+      });
+    },
+  };
+};

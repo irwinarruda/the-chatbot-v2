@@ -22,29 +22,56 @@
     "lineEnding": "lf",
     "lineWidth": 80
   },
-  "css": { "parser": { "tailwindDirectives": true } },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
       "suspicious": {
-        "noExplicitAny": "off",
+        "noConstEnum": "error",
         "noDeprecatedImports": "error",
-        "noConstEnum": "error"
+        "noImportCycles": "error",
+        "noVar": "error"
       },
-      "correctness": { "useExhaustiveDependencies": "off" },
-      "complexity": { "noStaticOnlyClass": "off" },
+      "correctness": {
+        "useExhaustiveDependencies": "off"
+      },
+      "complexity": {
+        "noStaticOnlyClass": "off"
+      },
       "style": {
-        "useNodejsImportProtocol": "off",
         "noDescendingSpecificity": "off",
-        "noEnum": "error"
+        "noEnum": "error",
+        "noNestedTernary": "error",
+        "useNodejsImportProtocol": "error"
       },
-      "security": { "noDangerouslySetInnerHtml": "off" }
+      "security": {
+        "noDangerouslySetInnerHtml": "off"
+      },
+      "performance": {
+        "noBarrelFile": "error",
+        "noReExportAll": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": {
+          "level": "error",
+          "fix": "none"
+        },
+        "noMisusedPromises": "error"
+      }
     }
   },
   "assist": {
     "enabled": true,
-    "actions": { "source": { "preset": "recommended" } }
+    "actions": {
+      "source": {
+        "preset": "recommended"
+      }
+    }
   },
   "javascript": {
     "formatter": {
@@ -54,87 +81,36 @@
       "arrowParentheses": "always"
     }
   },
-  "json": { "parser": { "allowComments": true } },
+  "json": {
+    "parser": {
+      "allowComments": true
+    }
+  },
   "overrides": [
-    {
-      "includes": ["src/**", "tests/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/*.{ts,tsx}"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": ["~/client/mock/**"],
-                    "message": "Demo data never reaches production code."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/**/*.ts"],
-      "linter": { "rules": { "style": { "noNestedTernary": "error" } } }
-    },
     {
       "includes": ["src/**"],
       "linter": {
         "rules": {
-          "performance": { "noBarrelFile": "error", "noReExportAll": "error" }
-        }
-      }
-    },
-    {
-      "includes": ["src/domain/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
+          "nursery": {
+            "useConsistentFunctionStyle": {
               "level": "error",
               "options": {
-                "patterns": [
-                  {
-                    "group": ["**", "!zod", "!uuid", "!~/domain/**", "!./*"],
-                    "message": "The domain imports only zod, uuid and itself."
-                  }
-                ]
+                "style": "declaration"
               }
             },
-            "noRestrictedGlobals": {
+            "useConsistentBooleanName": {
               "level": "error",
               "options": {
-                "deniedGlobals": {
-                  "process": "This layer is pure.",
-                  "Bun": "This layer is pure."
-                }
+                "prefixes": {
+                  "matches": true
+                },
+                "ignore": [
+                  "open",
+                  "nextOpen",
+                  "onRefineNote",
+                  "reconcileNotes",
+                  "reconcileTodos"
+                ]
               }
             }
           }
@@ -142,7 +118,7 @@
       }
     },
     {
-      "includes": ["src/contracts/**"],
+      "includes": ["src/{modules/*,shared}/domain/**"],
       "linter": {
         "rules": {
           "style": {
@@ -154,15 +130,53 @@
                     "group": [
                       "**",
                       "!zod",
-                      "!~/domain/**",
-                      "!~/contracts/**",
+                      "!uuid",
+                      "!~/modules/*/domain/**",
+                      "!~/shared/domain/**",
+                      "!./*"
+                    ],
+                    "message": "The domain imports only zod, uuid and itself."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/{modules/*,shared}/contracts/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!zod",
+                      "!~/modules/*/domain/**",
+                      "!~/shared/domain/**",
+                      "!~/modules/*/contracts/**",
+                      "!~/shared/contracts/**",
                       "!./*"
                     ],
                     "message": "Contracts import only zod, the domain and themselves."
                   }
                 ]
               }
-            },
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/{modules/*,shared}/{domain,contracts}/**"],
+      "linter": {
+        "rules": {
+          "style": {
             "noRestrictedGlobals": {
               "level": "error",
               "options": {
@@ -177,7 +191,10 @@
       }
     },
     {
-      "includes": ["src/{domain,contracts,server}/**"],
+      "includes": [
+        "src/{modules/*,shared}/{domain,contracts}/**",
+        "src/{server,modules/*/server}/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -193,37 +210,23 @@
       }
     },
     {
-      "includes": ["src/server/**"],
+      "includes": ["src/{server,modules/*/server}/**"],
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": ["~/client/**"],
-                    "message": "The server never imports the client."
-                  },
-                  {
-                    "group": ["~/server/production"],
-                    "message": "Only controllers, middleware and server functions reach the production graph; everything else gets its dependencies in the constructor."
-                  }
-                ]
-              }
-            },
             "noProcessEnv": "error"
           },
-          "suspicious": { "noConsole": "error" }
+          "suspicious": {
+            "noConsole": "error"
+          }
         }
       }
     },
     {
-      "includes": ["src/server/shared/http/{middleware,functions}/**"],
+      "includes": [
+        "src/{server,modules/*/server}/**",
+        "!src/server/shared/http/{middleware,functions}/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -232,12 +235,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": ["~/client/**"],
-                    "message": "The server never imports the client."
+                    "group": ["~/server/production"],
+                    "message": "Only controllers, middleware and server functions reach the production graph; everything else gets its dependencies in the constructor."
                   }
                 ]
               }
@@ -256,15 +255,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": ["~/client/**"],
-                    "message": "The server never imports the client."
-                  },
-                  {
-                    "group": ["**/gateways/test.*"],
+                    "group": ["**/gateways/{fixed,memory,scripted}.*"],
                     "message": "Production never wires a test double."
                   },
                   {
@@ -280,14 +271,26 @@
     },
     {
       "includes": ["src/server/production.ts"],
-      "linter": { "rules": { "style": { "noProcessEnv": "off" } } }
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
     },
     {
       "includes": ["src/server/shared/gateways/console.logger.ts"],
-      "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
     },
     {
-      "includes": ["src/server/modules/*/controllers/**"],
+      "includes": ["src/modules/*/server/controllers/**"],
       "linter": {
         "rules": {
           "style": {
@@ -297,11 +300,12 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
                       "~/**",
-                      "!~/domain/**",
-                      "!~/contracts/**",
-                      "!~/server/modules/*/services/*",
+                      "!~/modules/*/domain/**",
+                      "!~/shared/domain/**",
+                      "!~/modules/*/contracts/**",
+                      "!~/shared/contracts/**",
+                      "!~/modules/*/server/services/*",
                       "!~/server/shared/**",
                       "!~/server/production"
                     ],
@@ -315,7 +319,7 @@
       }
     },
     {
-      "includes": ["src/server/modules/*/services/**"],
+      "includes": ["src/modules/*/server/services/**"],
       "linter": {
         "rules": {
           "style": {
@@ -325,31 +329,23 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
                       "~/**",
-                      "!~/domain/**",
-                      "!~/contracts/**",
-                      "!~/server/modules/*/{services,repositories,gateways,utils}/*",
+                      "!~/modules/*/domain/**",
+                      "!~/shared/domain/**",
+                      "!~/modules/*/contracts/**",
+                      "!~/shared/contracts/**",
+                      "!~/modules/*/server/{services,repositories,gateways,utils}/*",
                       "!~/server/shared/{config,errors,gateways}/*",
                       "!~/server/shared/database/database"
                     ],
                     "message": "A service imports services, repositories, gateway interfaces, utils, the database gateway, shared config, errors and gateways, domain and contracts."
                   },
                   {
-                    "group": ["~/server/modules/*/gateways/*.*"],
+                    "group": ["~/modules/*/server/gateways/*.*"],
                     "message": "Depend on the gateway interface, not on an implementation."
                   },
                   {
-                    "group": [
-                      "node:*",
-                      "node:*/**",
-                      "fs",
-                      "fs/*",
-                      "path",
-                      "crypto",
-                      "postgres",
-                      "pg"
-                    ],
+                    "group": ["node:*", "node:*/**", "postgres", "pg"],
                     "message": "A service has no I/O of its own; put it behind a gateway."
                   }
                 ]
@@ -360,7 +356,7 @@
       }
     },
     {
-      "includes": ["src/server/modules/*/repositories/**"],
+      "includes": ["src/modules/*/server/repositories/**"],
       "linter": {
         "rules": {
           "style": {
@@ -370,18 +366,19 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
                       "~/**",
-                      "!~/domain/**",
-                      "!~/contracts/**",
-                      "!~/server/modules/*/{gateways,utils}/*",
+                      "!~/modules/*/domain/**",
+                      "!~/shared/domain/**",
+                      "!~/modules/*/contracts/**",
+                      "!~/shared/contracts/**",
+                      "!~/modules/*/server/{gateways,utils}/*",
                       "!~/server/shared/config/*",
                       "!~/server/shared/database/database"
                     ],
                     "message": "A repository imports gateway interfaces, utils, the database gateway, shared config, domain and contracts."
                   },
                   {
-                    "group": ["~/server/modules/*/gateways/*.*"],
+                    "group": ["~/modules/*/server/gateways/*.*"],
                     "message": "Depend on the gateway interface, not on an implementation."
                   }
                 ]
@@ -392,7 +389,7 @@
       }
     },
     {
-      "includes": ["src/server/modules/*/gateways/**"],
+      "includes": ["src/modules/*/server/gateways/**"],
       "linter": {
         "rules": {
           "style": {
@@ -402,11 +399,12 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
                       "~/**",
-                      "!~/domain/**",
-                      "!~/contracts/**",
-                      "!~/server/modules/*/{gateways,utils}/*",
+                      "!~/modules/*/domain/**",
+                      "!~/shared/domain/**",
+                      "!~/modules/*/contracts/**",
+                      "!~/shared/contracts/**",
+                      "!~/modules/*/server/{gateways,utils}/*",
                       "!~/server/shared/{config,errors}/*",
                       "!~/server/shared/database/database"
                     ],
@@ -420,7 +418,7 @@
       }
     },
     {
-      "includes": ["src/server/modules/*/utils/**"],
+      "includes": ["src/modules/*/server/utils/**"],
       "linter": {
         "rules": {
           "style": {
@@ -430,11 +428,12 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
                       "~/**",
-                      "!~/domain/**",
-                      "!~/contracts/**",
-                      "!~/server/modules/*/utils/*",
+                      "!~/modules/*/domain/**",
+                      "!~/shared/domain/**",
+                      "!~/modules/*/contracts/**",
+                      "!~/shared/contracts/**",
+                      "!~/modules/*/server/utils/*",
                       "!~/server/shared/{config,errors}/*"
                     ],
                     "message": "A util imports utils, shared config and errors, domain and contracts."
@@ -447,66 +446,17 @@
       }
     },
     {
-      "includes": ["src/client/**"],
+      "includes": ["src/{client,modules/*/client}/**"],
       "linter": {
         "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": ["~/client/mock/**"],
-                    "message": "Demo data never reaches production code."
-                  },
-                  {
-                    "group": [
-                      "~/server/**",
-                      "!~/server/shared/http/functions/*"
-                    ],
-                    "message": "The client reaches the server through HTTP or shared/http/functions."
-                  }
-                ]
-              }
-            }
-          },
-          "suspicious": { "noAlert": "error" }
-        }
-      }
-    },
-    {
-      "includes": ["src/client/mock/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": [
-                      "~/server/**",
-                      "!~/server/shared/http/functions/*"
-                    ],
-                    "message": "The client reaches the server through HTTP or shared/http/functions."
-                  }
-                ]
-              }
-            }
+          "suspicious": {
+            "noAlert": "error"
           }
         }
       }
     },
     {
-      "includes": ["src/client/**/app/**"],
+      "includes": ["src/{client,modules/*/client}/**/app/**"],
       "linter": {
         "rules": {
           "style": {
@@ -514,21 +464,6 @@
               "level": "error",
               "options": {
                 "patterns": [
-                  {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": ["~/client/mock/**"],
-                    "message": "Demo data never reaches production code."
-                  },
-                  {
-                    "group": [
-                      "~/server/**",
-                      "!~/server/shared/http/functions/*"
-                    ],
-                    "message": "The client reaches the server through HTTP or shared/http/functions."
-                  },
                   {
                     "group": [
                       "react",
@@ -537,18 +472,22 @@
                       "react-dom/**",
                       "@tanstack/**",
                       "~/client/**/screens/**",
+                      "~/modules/*/client/**/screens/**",
                       "~/client/**/components/**",
-                      "~/client/routes/**"
+                      "~/modules/*/client/**/components/**",
+                      "~/client/routes/**",
+                      "~/modules/*/client/routes/**"
                     ],
                     "message": "Everything under app/ is free of React, TanStack and views."
                   },
                   {
                     "group": ["~/client/shared/stores/**"],
+                    "importNamePattern": "useApp",
                     "message": "A service reads the rest of the store from get()."
                   },
                   {
                     "group": [
-                      "~/client/modules/*/app/{repositories,gateways}/{Api,Browser,Cookie,Storage}*",
+                      "~/modules/*/client/app/{repositories,gateways}/{Api,Browser,Cookie,Storage}*",
                       "~/client/shared/app/gateways/{Browser,Cookie,Storage}*"
                     ],
                     "message": "Depend on the port; the container picks the adapter."
@@ -562,8 +501,8 @@
     },
     {
       "includes": [
-        "src/client/routes/**",
-        "src/client/**/{screens,components}/**"
+        "src/{client,modules/*/client}/routes/**",
+        "src/{client,modules/*/client}/**/{screens,components}/**"
       ],
       "linter": {
         "rules": {
@@ -573,23 +512,9 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../**"],
-                    "message": "Use ~/ across folders and ./ inside one."
-                  },
-                  {
-                    "group": ["~/client/mock/**"],
-                    "message": "Demo data never reaches production code."
-                  },
-                  {
-                    "group": [
-                      "~/server/**",
-                      "!~/server/shared/http/functions/*"
-                    ],
-                    "message": "The client reaches the server through HTTP or shared/http/functions."
-                  },
-                  {
                     "group": [
                       "~/client/**/app/{repositories,gateways}/**",
+                      "~/modules/*/client/**/app/{repositories,gateways}/**",
                       "~/client/{shared,libs}/container",
                       "~/client/{shared,libs}/container/**"
                     ],
@@ -604,7 +529,7 @@
     },
     {
       "includes": [
-        "src/client/**/{screens,components}/**",
+        "src/{client,modules/*/client}/**/{screens,components}/**",
         "!src/client/shared/components/ui/**"
       ],
       "linter": {
@@ -626,8 +551,8 @@
     },
     {
       "includes": [
-        "src/client/**/app/{services,repositories,gateways}/**",
-        "src/client/modules/*/components/**",
+        "src/{client,modules/*/client}/**/app/{services,repositories,gateways}/**",
+        "src/modules/*/client/components/**",
         "src/client/shared/components/{*,terminal/*}.tsx"
       ],
       "linter": {
@@ -651,7 +576,9 @@
           "style": {
             "useFilenamingConvention": {
               "level": "error",
-              "options": { "match": "[0-9]{13}_[a-z0-9-]+.js" }
+              "options": {
+                "match": "[0-9]{13}_[a-z0-9-]+.js"
+              }
             }
           }
         }
@@ -661,52 +588,79 @@
   "plugins": [
     {
       "path": "./infra/biome/module-levels.grit",
-      "includes": ["src/server/modules/**"]
+      "includes": ["src/modules/**"]
+    },
+    {
+      "path": "./infra/biome/boundaries.grit",
+      "includes": ["src/**", "tests/**"]
     },
     {
       "path": "./infra/biome/gateway-port.grit",
       "includes": [
-        "src/server/**/gateways/*.*.ts",
-        "!**/pi.{message-mapper,assistant-progress,assistant-response,credential-store}.ts",
-        "!**/google.auth-scopes.ts"
+        "src/{server,modules/*/server}/**/gateways/*.*.ts",
+        "!**/pi.credential-store.ts"
       ]
     },
     {
       "path": "./infra/biome/no-sql.grit",
-      "includes": ["src/server/modules/*/{controllers,services,utils}/**"]
+      "includes": [
+        "src/modules/*/server/{controllers,gateways,services,utils}/**"
+      ]
     },
     {
       "path": "./infra/biome/no-import-meta-env.grit",
       "includes": [
-        "src/{domain,contracts,server}/**",
+        "src/{modules/*,shared}/{domain,contracts}/**",
+        "src/{server,modules/*/server}/**",
         "!src/server/production.ts"
       ]
     },
     {
       "path": "./infra/biome/no-null.grit",
-      "includes": ["src/domain/**", "src/server/modules/*/services/**"]
+      "includes": [
+        "src/{modules/*,shared}/{domain,contracts}/**",
+        "src/modules/*/server/{services,gateways,utils}/**",
+        "src/{client,modules/*/client}/**/app/**"
+      ]
     },
-    { "path": "./infra/biome/inline-types.grit", "includes": ["src/**"] },
-    { "path": "./infra/biome/parsed-json.grit", "includes": ["src/**"] },
+    {
+      "path": "./infra/biome/closed-sets.grit",
+      "includes": [
+        "src/{modules/*,shared}/{domain,contracts}/**",
+        "src/{server,modules/*/server}/**",
+        "src/{client,modules/*/client}/**/app/**"
+      ]
+    },
+    {
+      "path": "./infra/biome/inline-types.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./infra/biome/parsed-json.grit",
+      "includes": ["src/**"]
+    },
     {
       "path": "./infra/biome/route-params.grit",
-      "includes": ["src/server/modules/*/controllers/*.controller.ts"]
+      "includes": ["src/modules/*/server/controllers/*.controller.ts"]
     },
-    { "path": "./infra/biome/dto-names.grit", "includes": ["src/**"] },
+    {
+      "path": "./infra/biome/dto-names.grit",
+      "includes": ["src/**"]
+    },
     {
       "path": "./infra/biome/no-color-literals.grit",
-      "includes": ["src/client/**/*.{ts,tsx}"]
+      "includes": ["src/{client,modules/*/client}/**/*.{ts,tsx}"]
     },
     {
       "path": "./infra/biome/theme-classes.grit",
       "includes": [
-        "src/client/**/*.{ts,tsx}",
+        "src/{client,modules/*/client}/**/*.{ts,tsx}",
         "!src/client/shared/components/ui/**"
       ]
     },
     {
       "path": "./infra/biome/narrow-store.grit",
-      "includes": ["src/client/**/{screens,components}/**"]
+      "includes": ["src/{client,modules/*/client}/**/{screens,components}/**"]
     },
     {
       "path": "./infra/biome/placement.grit",
@@ -714,22 +668,23 @@
         "src/**/*.{ts,tsx}",
         "tests/**/*.{ts,tsx}",
         "!src/{global.d,router,routes,routeTree.gen,start}.{ts,tsx}",
-        "!src/domain/*/*.ts",
-        "!src/contracts/{http,tools}/*/*.ts",
+        "!src/{modules/*,shared}/domain/*.ts",
+        "!src/{modules/*,shared}/contracts/{http,tools}/*.ts",
         "!src/server/{server,production}.ts",
         "!src/server/shared/{config,database,errors,gateways}/*.ts",
         "!src/server/shared/http/{functions,middleware,utils}/*.ts",
-        "!src/server/modules/*/controllers/*.{controller,tools}.ts",
-        "!src/server/modules/*/services/*.service.ts",
-        "!src/server/modules/*/repositories/*.repository.ts",
-        "!src/server/modules/*/{gateways,utils}/*.ts",
+        "!src/modules/*/server/controllers/*.{controller,tools}.ts",
+        "!src/modules/*/server/services/*.service.ts",
+        "!src/modules/*/server/repositories/*.repository.ts",
+        "!src/modules/*/server/{gateways,utils}/*.ts",
         "!src/client/{routes,mock,libs}/**",
+        "!src/modules/*/client/routes/**",
         "!src/client/shared/{components,container,error,hooks,i18n,stores,utils}/**",
-        "!src/client/shared/app/{services,gateways,entities,dtos}/*.ts",
-        "!src/client/modules/*/app/{services,repositories,gateways,entities,dtos,utils}/*.ts",
-        "!src/client/modules/*/parsers/*.ts",
-        "!src/client/modules/*/components/*.{ts,tsx}",
-        "!src/client/modules/*/screens/*Screen/*.{ts,tsx}",
+        "!src/client/shared/app/{services,gateways,entities}/*.ts",
+        "!src/modules/*/client/app/{services,repositories,gateways,entities,utils}/*.ts",
+        "!src/modules/*/client/parsers/*.ts",
+        "!src/modules/*/client/components/*.{ts,tsx}",
+        "!src/modules/*/client/screens/*Screen/*.{ts,tsx}",
         "!tests/{domain,contracts,server,client,integration}/*/*.test.ts",
         "!tests/client/*/*.test.tsx",
         "!tests/infra/**",

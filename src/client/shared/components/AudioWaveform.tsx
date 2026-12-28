@@ -5,43 +5,21 @@ import { Button } from "~/client/shared/components/ui/button";
 import { Skeleton } from "~/client/shared/components/ui/skeleton";
 import { useDictionary } from "~/client/shared/hooks/useDictionary";
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
+import { formatClock } from "~/client/shared/utils/formatClock";
 
-interface AudioWaveformProps {
-  src: string;
-}
-
-function readCanvasColorsFromTheme(element: HTMLElement) {
-  const styles = getComputedStyle(element);
-  const brand = styles.getPropertyValue("--brand").trim();
-  return {
-    waveColor: styles.getPropertyValue("--faint").trim(),
-    progressColor: brand,
-    cursorColor: brand,
-  };
-}
-
-export function AudioWaveform({ src }: AudioWaveformProps) {
+export function AudioWaveform({ src }: { src: string }) {
   const dictionary = useDictionary();
   const { theme, palette } = usePrefs();
-  const [container, setContainer] = useState<HTMLDivElement | undefined>(
-    undefined,
-  );
-  const [wavesurfer, setWavesurfer] = useState<WaveSurfer | undefined>(
-    undefined,
-  );
+  const [container, setContainer] = useState<HTMLDivElement>();
+  const [wavesurfer, setWavesurfer] = useState<WaveSurfer>();
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const onTogglePlayPause = () => {
-    wavesurfer?.playPause();
-  };
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${s.toString().padStart(2, "0")}`;
-  };
+  function onTogglePlayPause() {
+    void wavesurfer?.playPause();
+  }
 
   useEffect(() => {
     if (!container) return;
@@ -100,16 +78,26 @@ export function AudioWaveform({ src }: AudioWaveformProps) {
             ref={(node) => setContainer(node ?? undefined)}
             className="absolute inset-0 w-full overflow-hidden"
           />
-          {!isReady ? (
+          {!isReady && (
             <Skeleton className="absolute inset-0 rounded-md bg-muted/70" />
-          ) : null}
+          )}
         </div>
         <span className="font-mono text-2xs text-muted-foreground tabular-nums tracking-wide">
           {isReady
-            ? `${formatTime(currentTime)} / ${formatTime(duration)}`
+            ? `${formatClock(currentTime)} / ${formatClock(duration)}`
             : "--:--"}
         </span>
       </div>
     </div>
   );
+}
+
+function readCanvasColorsFromTheme(element: HTMLElement) {
+  const styles = getComputedStyle(element);
+  const brand = styles.getPropertyValue("--brand").trim();
+  return {
+    waveColor: styles.getPropertyValue("--faint").trim(),
+    progressColor: brand,
+    cursorColor: brand,
+  };
 }

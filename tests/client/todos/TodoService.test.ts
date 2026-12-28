@@ -1,15 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import { computed } from "zustand-computed-state";
-import type { apiTodoRepository } from "~/client/modules/todos/app/repositories/ApiTodoRepository";
-import {
-  createTodoService,
-  type TodoService,
-} from "~/client/modules/todos/app/services/TodoService";
 import { container } from "~/client/shared/container";
 import { ApiError } from "~/client/shared/error/ApiError";
-import type { TodoDTO } from "~/contracts/http/todos/todo";
+import type { ITodoRepository } from "~/modules/todos/client/app/repositories/ITodoRepository";
+import { createTodoService } from "~/modules/todos/client/app/services/TodoService";
+import type { TodoDTO } from "~/modules/todos/contracts/http/todo";
 import { createDeferred } from "~/tests/support/create-deferred";
+import { createServiceStore } from "~/tests/support/create-service-store";
 
 const firstTodo: TodoDTO = {
   id: "first",
@@ -23,15 +19,11 @@ const secondTodo: TodoDTO = { ...firstTodo, id: "second", name: "Second" };
 
 function createService() {
   return {
-    listTodos: vi.fn<typeof apiTodoRepository.listTodos>(async () => []),
-    getTodo: vi.fn<typeof apiTodoRepository.getTodo>(async () => firstTodo),
-    createTodo: vi.fn<typeof apiTodoRepository.createTodo>(
-      async () => firstTodo,
-    ),
-    updateTodo: vi.fn<typeof apiTodoRepository.updateTodo>(
-      async () => firstTodo,
-    ),
-    deleteTodo: vi.fn<typeof apiTodoRepository.deleteTodo>(async () => {}),
+    listTodos: vi.fn<ITodoRepository["listTodos"]>(async () => []),
+    getTodo: vi.fn<ITodoRepository["getTodo"]>(async () => firstTodo),
+    createTodo: vi.fn<ITodoRepository["createTodo"]>(async () => firstTodo),
+    updateTodo: vi.fn<ITodoRepository["updateTodo"]>(async () => firstTodo),
+    deleteTodo: vi.fn<ITodoRepository["deleteTodo"]>(async () => {}),
   };
 }
 
@@ -42,8 +34,8 @@ describe("todoSlice", () => {
     service.listTodos
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce([secondTodo]);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     const first = store.getState().bootstrapTodos({ q: "first" });
     await store.getState().bootstrapTodos({ q: "second" });
     pending.reject(new Error("Old request failed"));
@@ -60,8 +52,8 @@ describe("todoSlice", () => {
     service.listTodos
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     const firstLoad = store.getState().bootstrapTodos({ q: "first" });
     const secondLoad = store.getState().bootstrapTodos({ q: "second" });
     first.resolve([firstTodo]);
@@ -77,8 +69,8 @@ describe("todoSlice", () => {
     const pending = createDeferred<TodoDTO>();
     const service = createService();
     service.getTodo.mockReturnValueOnce(pending.promise);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     store.setState({ todos: [secondTodo], selectedTodo: firstTodo });
     const firstLoad = store.getState().loadTodo(firstTodo.id);
     expect(store.getState().selectedTodo).toBeUndefined();
@@ -92,8 +84,8 @@ describe("todoSlice", () => {
     const pending = createDeferred<TodoDTO>();
     const service = createService();
     service.updateTodo.mockReturnValueOnce(pending.promise);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     store.setState({ todos: [firstTodo, secondTodo], selectedTodo: firstTodo });
     const saving = store
       .getState()
@@ -111,8 +103,8 @@ describe("todoSlice", () => {
     const service = createService();
     service.deleteTodo.mockReturnValueOnce(deletion.promise);
     service.createTodo.mockReturnValueOnce(creation.promise);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     store.setState({ todos: [firstTodo] });
     const old = store.getState().deleteTodo(firstTodo.id);
     store.getState().resetTodos();
@@ -132,8 +124,8 @@ describe("todoSlice", () => {
     const list = createDeferred<TodoDTO[]>();
     const service = createService();
     service.listTodos.mockReturnValueOnce(list.promise);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     store.setState({ todos: [firstTodo] });
     const loading = store.getState().bootstrapTodos();
     await store.getState().deleteTodo(firstTodo.id);
@@ -154,8 +146,8 @@ describe("Todo list and write ordering", () => {
         .mockReturnValueOnce(list.promise)
         .mockResolvedValue([firstTodo, secondTodo]);
       service.createTodo.mockReturnValueOnce(write.promise);
-      container.register("TodoRepository", service);
-      const store = create<TodoService>()(computed(createTodoService));
+      container.register("ITodoRepository", service);
+      const store = createServiceStore(createTodoService);
       const loading = store.getState().bootstrapTodos();
       const creating = store
         .getState()
@@ -186,8 +178,8 @@ describe("Todo list and write ordering", () => {
     const service = createService();
     service.createTodo.mockReturnValueOnce(write.promise);
     service.listTodos.mockResolvedValue([secondTodo]);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     const creating = store
       .getState()
       .createTodo({ name: "First", description: "", status: "Pending" });
@@ -206,8 +198,8 @@ describe("Todo list and write ordering", () => {
       .mockResolvedValueOnce([firstTodo])
       .mockReturnValueOnce(again.promise)
       .mockResolvedValueOnce([secondTodo]);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     await store.getState().bootstrapTodos();
     const refresh = store.getState().bootstrapTodos();
     expect(store.getState().todos).toEqual([firstTodo]);
@@ -232,8 +224,8 @@ describe("Todo list and write ordering", () => {
     service.updateTodo
       .mockResolvedValueOnce(saved[0])
       .mockResolvedValueOnce(saved[1]);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     store.setState({ todos: [firstTodo, secondTodo] });
     const refresh = store.getState().bootstrapTodos();
 
@@ -255,8 +247,8 @@ describe("Todo list and write ordering", () => {
     service.listTodos
       .mockResolvedValueOnce([firstTodo])
       .mockReturnValueOnce(pending.promise);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     await store.getState().bootstrapTodos({ q: "first" });
     const refresh = store.getState().bootstrapTodos({ q: "second" });
     expect(store.getState().todos).toEqual([]);
@@ -270,8 +262,8 @@ describe("Todo list and write ordering", () => {
     const service = createService();
     service.listTodos.mockResolvedValue([firstTodo]);
     service.getTodo.mockResolvedValue(changed);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     await store.getState().bootstrapTodos();
 
     const opened = store.getState().loadTodo(firstTodo.id);
@@ -290,8 +282,8 @@ describe("Todo list and write ordering", () => {
       .mockResolvedValueOnce([firstTodo])
       .mockRejectedValueOnce(new Error("Offline"));
     service.getTodo.mockResolvedValue(changed);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     await store.getState().bootstrapTodos();
     await store.getState().bootstrapTodos();
 
@@ -302,8 +294,8 @@ describe("Todo list and write ordering", () => {
   test("does not redraw the todos when fetching them again brings the same data", async () => {
     const service = createService();
     service.listTodos.mockImplementation(async () => [{ ...firstTodo }]);
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     await store.getState().bootstrapTodos();
     const { todos } = store.getState();
     await store.getState().bootstrapTodos();
@@ -319,8 +311,8 @@ describe("Todo list and write ordering", () => {
       .mockRejectedValueOnce(new Error("Offline"))
       .mockResolvedValueOnce(firstTodo)
       .mockRejectedValueOnce(new Error("Offline"));
-    container.register("TodoRepository", service);
-    const store = create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", service);
+    const store = createServiceStore(createTodoService);
     await store.getState().bootstrapTodos();
     await store.getState().bootstrapTodos();
     expect(store.getState().hasSelectedTodoError).toBe(false);
@@ -344,8 +336,8 @@ describe("Ticking todos", () => {
   const tickedSecond: TodoDTO = { ...secondTodo, status: "Completed" };
 
   function createTickStore(repository: ReturnType<typeof createService>) {
-    container.register("TodoRepository", repository);
-    return create<TodoService>()(computed(createTodoService));
+    container.register("ITodoRepository", repository);
+    return createServiceStore(createTodoService);
   }
 
   test("shows every tick at once and saves each one without waiting for the others", async () => {

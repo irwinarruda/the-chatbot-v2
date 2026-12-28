@@ -1,12 +1,12 @@
 import { vi } from "vitest";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import { TransactionClassifierService } from "~/server/modules/cash-flow/services/transaction-classifier.service";
-import type { AiModelSelectionDTO } from "~/server/modules/chat/gateways/ai-chat";
-import { TestAiChatGateway } from "~/server/modules/chat/gateways/test.ai-chat";
+import { TransactionClassifierService } from "~/modules/cash-flow/server/services/transaction-classifier.service";
+import type { AiModelSelectionDTO } from "~/modules/chat/domain/ai-chat";
+import { ScriptedAiChatGateway } from "~/modules/chat/server/gateways/scripted.ai-chat";
 import { LogSeverity } from "~/server/shared/gateways/logger";
-import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
+import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
-class AnsweringAiChatGateway extends TestAiChatGateway {
+class AnsweringAiChatGateway extends ScriptedAiChatGateway {
   constructor(private answer: (signal?: AbortSignal) => Promise<string>) {
     super();
   }
@@ -23,7 +23,7 @@ class AnsweringAiChatGateway extends TestAiChatGateway {
 }
 
 function classify(answer: (signal?: AbortSignal) => Promise<string>) {
-  const logger = new TestLoggerGateway();
+  const logger = new MemoryLoggerGateway();
   const classifier = new TransactionClassifierService(
     new AnsweringAiChatGateway(answer),
     logger,

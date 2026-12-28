@@ -1,4 +1,4 @@
-import { ApiErrorResponseDTO } from "~/contracts/http/shared/api-error";
+import { ApiErrorResponseDTO } from "~/shared/contracts/http/api-error";
 
 export class ApiError extends Error {
   constructor(

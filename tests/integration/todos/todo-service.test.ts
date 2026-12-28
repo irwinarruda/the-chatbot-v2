@@ -1,8 +1,8 @@
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import { TodoStatus } from "~/domain/todos/todo-status";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { TodoStatus } from "~/modules/todos/domain/todo-status";
 import { NotFoundException } from "~/server/shared/errors/application-errors";
+import { ValidationException } from "~/shared/domain/domain-errors";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 describe("TodoService", () => {
@@ -132,12 +132,12 @@ describe("TodoService", () => {
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       audioBuffer: Buffer.from("audio-content"),
       mimeType: "audio/mp4; codecs=mp4a.40.2",
     });
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );

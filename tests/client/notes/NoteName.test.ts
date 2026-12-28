@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getAvailableNoteName } from "~/client/modules/notes/parsers/NoteName";
+import { getAvailableNoteName } from "~/modules/notes/client/parsers/NoteName";
 
 describe("getAvailableNoteName", () => {
   test("uses the base name while no note has it", () => {

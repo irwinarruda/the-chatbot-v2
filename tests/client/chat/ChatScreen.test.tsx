@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { ChatScreen } from "~/client/modules/chat/screens/ChatScreen";
+import { ChatScreen } from "~/modules/chat/client/screens/ChatScreen";
 
 const virtualizerHarness = vi.hoisted(() => ({
   options: undefined as

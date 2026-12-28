@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { normalizeWebLoginRedirect } from "~/contracts/http/identity/web-login-navigation";
-import { Cookie } from "./cookie";
+import { normalizeWebLoginRedirect } from "~/modules/identity/contracts/http/web-login-navigation";
+import { Cookie, isSecureRequest } from "./cookie";
 
 const LOCAL_WEB_LOGIN_STATE_COOKIE_NAME = "web_login_state";
 const SECURE_WEB_LOGIN_STATE_COOKIE_NAME = "__Host-web_login_state";
@@ -22,7 +22,6 @@ export function setWebLoginCookies(
   const options = {
     maxAge: WEB_LOGIN_COOKIE_MAX_AGE_SECONDS,
     secure: isSecureRequest(request),
-    sameSite: "Lax" as const,
   };
   Cookie.set(headers, webLoginStateCookieName(request), state, options);
   Cookie.set(
@@ -39,7 +38,6 @@ export function deleteWebLoginCookies(
 ): void {
   const options = {
     secure: isSecureRequest(request),
-    sameSite: "Lax" as const,
   };
   Cookie.delete(headers, webLoginStateCookieName(request), options);
   Cookie.delete(headers, webLoginRedirectCookieName(request), options);
@@ -90,8 +88,4 @@ function webLoginStateCookieName(request: Request): string {
 function webLoginRedirectCookieName(request: Request): string {
   if (isSecureRequest(request)) return SECURE_WEB_LOGIN_REDIRECT_COOKIE_NAME;
   return LOCAL_WEB_LOGIN_REDIRECT_COOKIE_NAME;
-}
-
-function isSecureRequest(request: Request): boolean {
-  return new URL(request.url).protocol === "https:";
 }

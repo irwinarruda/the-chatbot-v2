@@ -1,12 +1,12 @@
 import {
   createAiContextCompactionPolicy,
   selectCompactableTurns,
-} from "~/domain/chat/ai-context-compaction-policy";
-import { Message } from "~/domain/chat/message";
-import { MessageAudience } from "~/domain/chat/message-audience";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageRole } from "~/domain/chat/message-role";
-import { ValidationException } from "~/domain/shared/domain-errors";
+} from "~/modules/chat/domain/ai-context-compaction-policy";
+import { Message } from "~/modules/chat/domain/message";
+import { MessageAudience } from "~/modules/chat/domain/message-audience";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("AiContextCompactionPolicy", () => {
   test("derives bounded trigger and target budgets from the model window", () => {

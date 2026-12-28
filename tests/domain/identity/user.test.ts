@@ -1,7 +1,7 @@
-import { CredentialType } from "~/domain/identity/credential-type";
-import { Credential } from "~/domain/identity/credentials";
-import { User } from "~/domain/identity/user";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { CredentialType } from "~/modules/identity/domain/credential-type";
+import { Credential } from "~/modules/identity/domain/credentials";
+import { User } from "~/modules/identity/domain/user";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("User", () => {
   test("User validates inputs, manages google credentials, and serializes", () => {

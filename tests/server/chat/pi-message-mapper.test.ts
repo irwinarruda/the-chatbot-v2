@@ -1,10 +1,10 @@
 import type { Model } from "@earendil-works/pi-ai";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageRole } from "~/domain/chat/message-role";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import type { AiChatContextMessageDTO } from "~/server/modules/chat/gateways/ai-chat";
-import { PiMessageMapper } from "~/server/modules/chat/gateways/pi.message-mapper";
+import type { AiChatContextMessageDTO } from "~/modules/chat/domain/ai-chat";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import { mapPiMessages } from "~/modules/chat/server/utils/pi-message-mapper";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 const model: Model<"openai-completions"> = {
   id: "test-model",
@@ -30,7 +30,7 @@ function contextMessages(
 
 describe("PiMessageMapper", () => {
   test("maps text, options replies, and audio transcripts in order", () => {
-    const messages = PiMessageMapper.map(
+    const messages = mapPiMessages(
       contextMessages([
         {
           role: MessageRole.User,
@@ -87,7 +87,7 @@ describe("PiMessageMapper", () => {
       finishReason: "toolUse",
       timestamp: 1,
     };
-    const messages = PiMessageMapper.map(
+    const messages = mapPiMessages(
       contextMessages([
         {
           role: MessageRole.Assistant,
@@ -147,7 +147,7 @@ describe("PiMessageMapper", () => {
   });
 
   test("groups assistant tool calls and resolves result tool names", () => {
-    const messages = PiMessageMapper.map(
+    const messages = mapPiMessages(
       contextMessages([
         {
           role: MessageRole.Assistant,
@@ -220,7 +220,7 @@ describe("PiMessageMapper", () => {
 
   test("sends JSON-compatible tool arguments and result details", () => {
     const paidAt = new Date("2026-10-01T12:00:00.000Z");
-    const messages = PiMessageMapper.map(
+    const messages = mapPiMessages(
       contextMessages([
         {
           role: MessageRole.Assistant,
@@ -284,7 +284,7 @@ describe("PiMessageMapper", () => {
       },
       timestamp: 100,
     };
-    const messages = PiMessageMapper.map(
+    const messages = mapPiMessages(
       contextMessages([
         {
           role: MessageRole.Assistant,
@@ -349,7 +349,7 @@ describe("PiMessageMapper", () => {
 
   test("rejects results without an earlier canonical tool call", () => {
     expect(() =>
-      PiMessageMapper.map(
+      mapPiMessages(
         contextMessages([
           {
             role: MessageRole.Tool,

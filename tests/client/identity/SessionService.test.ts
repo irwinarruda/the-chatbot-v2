@@ -1,17 +1,23 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import {
-  createSessionService,
-  type SessionService,
-} from "~/client/modules/identity/app/services/SessionService";
-import { apiNoteRepository } from "~/client/modules/notes/app/repositories/ApiNoteRepository";
 import { container } from "~/client/shared/container";
 import { bootstrapAppContainer } from "~/client/shared/container/app";
 import { ApiError } from "~/client/shared/error/ApiError";
 import { useApp } from "~/client/shared/stores/app";
-import type { CurrentUserDTO } from "~/contracts/http/identity/identity";
-import type { NoteDTO } from "~/contracts/http/notes/note";
+import { createSessionService } from "~/modules/identity/client/app/services/SessionService";
+import type { CurrentUserDTO } from "~/modules/identity/contracts/http/identity";
+import type { NoteDTO } from "~/modules/notes/contracts/http/note";
 import { createDeferred } from "~/tests/support/create-deferred";
+import {
+  createResetsBesidesChat,
+  createServiceStore,
+} from "~/tests/support/create-service-store";
+
+function createSessionStore(resetChat = vi.fn()) {
+  return createServiceStore(createSessionService, () => ({
+    ...createResetsBesidesChat(),
+    resetChat,
+  }));
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -20,13 +26,13 @@ afterEach(() => {
 
 describe("sessionSlice", () => {
   test("asks the session repository whether the web app is signed in", async () => {
-    container.register("SessionRepository", {
+    container.register("ISessionRepository", {
       hasWebAccess: async () => false,
       getCurrentUser: vi.fn(),
       logout: vi.fn(),
       cancelPendingRequests: vi.fn(),
     });
-    const store = create<SessionService>()(createSessionService(vi.fn()));
+    const store = createSessionStore();
     expect(await store.getState().hasWebAccess()).toBe(false);
   });
 
@@ -40,8 +46,8 @@ describe("sessionSlice", () => {
       logout: () => logout.promise,
       cancelPendingRequests: vi.fn(),
     };
-    container.register("SessionRepository", service);
-    const store = create<SessionService>()(createSessionService(reset));
+    container.register("ISessionRepository", service);
+    const store = createSessionStore(reset);
     const loading = store.getState().bootstrapSession();
     const leaving = store.getState().logout();
     expect(reset).toHaveBeenCalledOnce();
@@ -61,7 +67,7 @@ describe("sessionSlice", () => {
 
   test("failed logout remains retryable without restoring feature data", async () => {
     const reset = vi.fn();
-    container.register("SessionRepository", {
+    container.register("ISessionRepository", {
       hasWebAccess: async () => true,
       async getCurrentUser() {
         return { id: "user", name: "User", phoneNumber: "5511999999999" };
@@ -71,7 +77,7 @@ describe("sessionSlice", () => {
       },
       cancelPendingRequests() {},
     });
-    const store = create<SessionService>()(createSessionService(reset));
+    const store = createSessionStore(reset);
     await expect(store.getState().logout()).rejects.toMatchObject({
       statusCode: 503,
     });
@@ -80,11 +86,14 @@ describe("sessionSlice", () => {
   });
 
   test("an API 401 resets every composed feature and ignores pending note writes", async () => {
-    bootstrapAppContainer();
+    bootstrapAppContainer({
+      onUnauthorized: useApp.getState().expireSession,
+    });
     const pending = createDeferred<NoteDTO>();
-    vi.spyOn(apiNoteRepository, "createNote").mockReturnValueOnce(
-      pending.promise,
-    );
+    vi.spyOn(
+      container.get("INoteRepository"),
+      "createNote",
+    ).mockReturnValueOnce(pending.promise);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 401 })),
@@ -121,13 +130,13 @@ describe("sessionSlice", () => {
 
   test("asks for access again on every check until a signed-in screen confirms it", async () => {
     const hasWebAccess = vi.fn(async () => true);
-    container.register("SessionRepository", {
+    container.register("ISessionRepository", {
       hasWebAccess,
       getCurrentUser: vi.fn(),
       logout: vi.fn(async () => {}),
       cancelPendingRequests: vi.fn(),
     });
-    const store = create<SessionService>()(createSessionService(vi.fn()));
+    const store = createSessionStore();
     await store.getState().hasWebAccess();
     await store.getState().hasWebAccess();
     expect(hasWebAccess).toHaveBeenCalledTimes(2);
@@ -140,13 +149,13 @@ describe("sessionSlice", () => {
   test.each(["expireSession", "logout"] as const)(
     "forgets the confirmed access on %s",
     async (leave) => {
-      container.register("SessionRepository", {
+      container.register("ISessionRepository", {
         hasWebAccess: async () => false,
         getCurrentUser: vi.fn(),
         logout: vi.fn(async () => {}),
         cancelPendingRequests: vi.fn(),
       });
-      const store = create<SessionService>()(createSessionService(vi.fn()));
+      const store = createSessionStore();
       store.getState().confirmWebAccess();
       expect(await store.getState().hasWebAccess()).toBe(true);
       await store.getState()[leave]();

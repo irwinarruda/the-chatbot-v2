@@ -2,10 +2,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MouseEvent, ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { apiNoteRepository } from "~/client/modules/notes/app/repositories/ApiNoteRepository";
-import { NotesScreen } from "~/client/modules/notes/screens/NotesScreen";
+import { container } from "~/client/shared/container";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
-import type { NoteDTO } from "~/contracts/http/notes/note";
+import { NotesScreen } from "~/modules/notes/client/screens/NotesScreen";
+import type { NoteDTO } from "~/modules/notes/contracts/http/note";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const navigateMock = vi.fn();
@@ -60,7 +60,9 @@ describe("NotesScreen", () => {
   beforeEach(() => {
     navigateMock.mockReset();
     routerMock.latestLocation.pathname = "/notes";
-    vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([]);
+    vi.spyOn(container.get("INoteRepository"), "listNotes").mockResolvedValue(
+      [],
+    );
   });
 
   test("keeps every typed letter while the navigation is pending and searches once", async () => {
@@ -113,7 +115,7 @@ describe("NotesScreen", () => {
   });
 
   test("keeps the text just typed in the search when a new note opens", async () => {
-    vi.spyOn(apiNoteRepository, "createNote").mockResolvedValue({
+    vi.spyOn(container.get("INoteRepository"), "createNote").mockResolvedValue({
       id: lisbonTrip.id,
       name: t.untitledNote,
       markdown: "",
@@ -141,7 +143,7 @@ describe("NotesScreen", () => {
     "opens a new note when the search changed from $before to $typed lands during the create",
     async ({ before, typed }) => {
       const created = createDeferred<NoteDTO>();
-      vi.spyOn(apiNoteRepository, "createNote").mockReturnValue(
+      vi.spyOn(container.get("INoteRepository"), "createNote").mockReturnValue(
         created.promise,
       );
       const { rerender } = render(<NotesScreen search={{ q: before }} />);
@@ -173,9 +175,11 @@ describe("NotesScreen", () => {
   );
 
   test("asks for the complete note as soon as its row is tapped", async () => {
-    vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([lisbonTrip]);
+    vi.spyOn(container.get("INoteRepository"), "listNotes").mockResolvedValue([
+      lisbonTrip,
+    ]);
     const getNote = vi
-      .spyOn(apiNoteRepository, "getNote")
+      .spyOn(container.get("INoteRepository"), "getNote")
       .mockReturnValue(new Promise(() => {}));
     render(<NotesScreen search={{}} />);
 
@@ -186,9 +190,11 @@ describe("NotesScreen", () => {
   });
 
   test("keeps no copy of a note that opens in another tab", async () => {
-    vi.spyOn(apiNoteRepository, "listNotes").mockResolvedValue([lisbonTrip]);
+    vi.spyOn(container.get("INoteRepository"), "listNotes").mockResolvedValue([
+      lisbonTrip,
+    ]);
     const getNote = vi
-      .spyOn(apiNoteRepository, "getNote")
+      .spyOn(container.get("INoteRepository"), "getNote")
       .mockReturnValue(new Promise(() => {}));
     render(<NotesScreen search={{}} />);
     const row = await screen.findByText("Lisbon trip");

@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   isSupportedMcpProtocolVersion,
   JsonRpcRequestDTO,
-} from "~/contracts/http/mcp/json-rpc";
-import { ChatbotOperationToolDTO } from "~/contracts/tools/mcp/chatbot-operation";
+} from "~/modules/mcp/contracts/http/json-rpc";
+import { ChatbotOperationToolDTO } from "~/modules/mcp/contracts/tools/chatbot-operation";
 
 describe("MCP JSON-RPC contracts", () => {
   test("accepts a request and a notification", () => {

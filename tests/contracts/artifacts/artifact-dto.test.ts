@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   ArtifactIdDTO,
   PublishArtifactRequestDTO,
-} from "~/contracts/http/artifacts/artifact";
+} from "~/modules/artifacts/contracts/http/artifact";
 
 describe("artifact contracts", () => {
   test("defaults new artifacts to private without trimming HTML", () => {

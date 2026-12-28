@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { audioExtensionFor } from "~/server/modules/chat/utils/audio-extension";
+import { audioExtensionFor } from "~/modules/chat/server/utils/audio-extension";
 
 describe("audioExtensionFor", () => {
   test("maps known audio types and falls back to a binary extension", () => {

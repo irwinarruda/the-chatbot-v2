@@ -1,15 +1,15 @@
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { waitUntil } from "@vercel/functions";
-import { GoogleCashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/google.cash-flow-spreadsheet";
-import { LocalWebMessagingGateway } from "~/server/modules/chat/gateways/local.web-messaging";
-import { MetaWhatsAppMessagingGateway } from "~/server/modules/chat/gateways/meta.whatsapp-messaging";
-import { OpenAiSpeechToTextGateway } from "~/server/modules/chat/gateways/openai.speech-to-text";
-import { PiAiChatGateway } from "~/server/modules/chat/gateways/pi.ai-chat";
-import { PostgresAiCredentialStore } from "~/server/modules/chat/gateways/postgres.ai-credential-store";
-import { R2StorageGateway } from "~/server/modules/chat/gateways/r2.storage";
-import { AiCredentialEncryption } from "~/server/modules/chat/utils/ai-credential-encryption";
-import { GoogleAuthGateway } from "~/server/modules/identity/gateways/google.auth";
-import { NodePgMigrationsGateway } from "~/server/modules/system/gateways/node-pg.migrations";
+import { GoogleCashFlowSpreadsheetGateway } from "~/modules/cash-flow/server/gateways/google.cash-flow-spreadsheet";
+import { LocalWebMessagingGateway } from "~/modules/chat/server/gateways/local.web-messaging";
+import { MetaWhatsAppMessagingGateway } from "~/modules/chat/server/gateways/meta.whatsapp-messaging";
+import { OpenAiSpeechToTextGateway } from "~/modules/chat/server/gateways/openai.speech-to-text";
+import { PiAiChatGateway } from "~/modules/chat/server/gateways/pi.ai-chat";
+import { R2StorageGateway } from "~/modules/chat/server/gateways/r2.storage";
+import { AiCredentialRepository } from "~/modules/chat/server/repositories/ai-credential.repository";
+import { AiCredentialEncryption } from "~/modules/chat/server/utils/ai-credential-encryption";
+import { GoogleAuthGateway } from "~/modules/identity/server/gateways/google.auth";
+import { NodePgMigrationsGateway } from "~/modules/system/server/gateways/node-pg.migrations";
 import { createServer, type Server } from "~/server/server";
 import { loadConfig } from "~/server/shared/config/config";
 import { Database } from "~/server/shared/database/postgres.database";
@@ -28,21 +28,17 @@ export function getServer(): Server {
 function createProductionServer(): Server {
   const config = loadConfig(process.env);
   const database = new Database(config.database.connectionString);
-  const aiCredentialEncryption = new AiCredentialEncryption(
-    config.credentialEncryption.key,
-  );
   return createServer(
     config,
     {
       database,
-      aiChat: new PiAiChatGateway(config.ai, {
-        create: (idUser) =>
-          new PostgresAiCredentialStore(
-            database,
-            aiCredentialEncryption,
-            idUser,
-          ),
-      }),
+      aiChat: new PiAiChatGateway(
+        config.ai,
+        new AiCredentialRepository(
+          database,
+          new AiCredentialEncryption(config.credentialEncryption.key),
+        ),
+      ),
       cashFlowSpreadsheet: new GoogleCashFlowSpreadsheetGateway(
         config.google,
         config.googleSheets,
@@ -57,6 +53,6 @@ function createProductionServer(): Server {
       webMessaging: new LocalWebMessagingGateway(),
       whatsAppMessaging: new MetaWhatsAppMessagingGateway(config.whatsApp),
     },
-    { isDevelopment: import.meta.env.DEV },
+    { isDevelopment: import.meta.env.DEV, clock: () => new Date() },
   );
 }

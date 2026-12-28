@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { KanbanBoard } from "~/domain/kanban/kanban-board";
+import { KanbanBoard } from "~/modules/kanban/domain/kanban-board";
 import {
   KanbanCard,
   MAX_KANBAN_CARD_DESCRIPTION_LENGTH,
-} from "~/domain/kanban/kanban-card";
-import { KanbanColumn } from "~/domain/kanban/kanban-column";
-import { KanbanTag } from "~/domain/kanban/kanban-tag";
-import { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
-import { ValidationException } from "~/domain/shared/domain-errors";
+} from "~/modules/kanban/domain/kanban-card";
+import { KanbanColumn } from "~/modules/kanban/domain/kanban-column";
+import { KanbanTag } from "~/modules/kanban/domain/kanban-tag";
+import { KanbanTagColor } from "~/modules/kanban/domain/kanban-tag-color";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 const boardId = "22222222-2222-4222-8222-222222222222";

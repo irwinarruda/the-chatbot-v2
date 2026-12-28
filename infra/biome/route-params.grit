@@ -2,14 +2,10 @@ language js
 
 `params.$name` as $param where {
   not $param <: within `$schema.parse($value)`,
-  not $param <: within or {
-    `$param === $other`,
-    `$param !== $other`,
-    `$other === $param`,
-    `$other !== $param`
-  },
+  not $param <: within `handle($_, $_)`,
+  not $param <: within `handleWithPhone($_, $_)`,
   register_diagnostic(
     span = $param,
-    message = "Parse the URL parameter with its schema first. A malformed id must answer 400, not reach the database and answer 500."
+    message = "Serve the endpoint with handle(), which parses its URL parameters, or parse this one first. A malformed id must answer 400, not reach the database and answer 500."
   )
 }

@@ -1,6 +1,6 @@
-import { User } from "~/domain/identity/user";
-import { UserRepository } from "~/server/modules/identity/repositories/user.repository";
-import { GoogleCredentialEncryptionService } from "~/server/modules/identity/utils/google-credential-encryption";
+import { User } from "~/modules/identity/domain/user";
+import { UserRepository } from "~/modules/identity/server/repositories/user.repository";
+import { GoogleCredentialEncryptionService } from "~/modules/identity/server/utils/google-credential-encryption";
 import { Database } from "~/server/shared/database/postgres.database";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -28,10 +28,8 @@ describe("UserRepository", () => {
       const lookups = [
         () => users.findById(user.id),
         () => users.findByPhoneNumber("5511984444444"),
-        () => users.findByBsuid("BR.abc"),
         () => users.findByEmail("User@example.com"),
         () => users.findByChannelAddress("BR.abc"),
-        async () => (await users.list()).find(({ id }) => id === user.id),
         () =>
           database.transaction((sql) =>
             users.findByEmail("user@example.com", sql),

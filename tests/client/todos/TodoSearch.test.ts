@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   normalizeTodoSearch,
   toTodoRouteSearch,
-} from "~/client/modules/todos/parsers/TodoSearch";
+} from "~/modules/todos/client/parsers/TodoSearch";
 
 describe("TodoSearch", () => {
   test("defaults to pending todos", () => {

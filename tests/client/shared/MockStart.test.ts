@@ -22,17 +22,24 @@ function routePaths(
 describe("mock start", () => {
   const all = routePaths(routes as RouteNode);
 
+  const controllers = all.filter(({ file }) => /\/server\//.test(file));
+  const pages = all.filter(({ file }) => /(^|\/)client\/routes\//.test(file));
+
+  test("knows every route as a controller or a page", () => {
+    expect(controllers.length).toBeGreaterThan(0);
+    expect(pages.length).toBeGreaterThan(0);
+    expect(controllers.length + pages.length).toBe(all.length);
+  });
+
   test("answers every server route without building the backend", () => {
-    const missed = all
-      .filter(({ file }) => file.startsWith("server/"))
+    const missed = controllers
       .filter(({ path }) => !isServerPath(`${path}/`))
       .map(({ path }) => path);
     expect(missed).toEqual([]);
   });
 
   test("serves every page route", () => {
-    const blocked = all
-      .filter(({ file }) => file.startsWith("client/"))
+    const blocked = pages
       .filter(({ path }) => isServerPath(`${path}/`))
       .map(({ path }) => path);
     expect(blocked).toEqual([]);

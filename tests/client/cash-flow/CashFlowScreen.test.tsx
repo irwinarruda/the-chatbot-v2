@@ -2,11 +2,11 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { CashFlowScreen } from "~/client/modules/cash-flow/screens/CashFlowScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
-import type { CashFlowTransactionResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
-import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
+import { CashFlowScreen } from "~/modules/cash-flow/client/screens/CashFlowScreen";
+import type { CashFlowTransactionResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: (props: { children?: ReactNode }) => <a href="/">{props.children}</a>,

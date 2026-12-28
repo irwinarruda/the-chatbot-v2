@@ -1,4 +1,4 @@
-import { resolve } from "path";
+import { resolve } from "node:path";
 import postgres from "postgres";
 import { loadModeEnv, resolveMode } from "../../plugins/env";
 

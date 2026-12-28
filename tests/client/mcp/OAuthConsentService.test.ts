@@ -1,12 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import type { OAuthConsentRepository } from "~/client/modules/mcp/app/repositories/OAuthConsentRepository";
-import {
-  createOAuthConsentService,
-  type OAuthConsentService,
-} from "~/client/modules/mcp/app/services/OAuthConsentService";
 import { container } from "~/client/shared/container";
 import { ApiError } from "~/client/shared/error/ApiError";
+import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/IOAuthConsentRepository";
+import { createOAuthConsentService } from "~/modules/mcp/client/app/services/OAuthConsentService";
+import { createServiceStore } from "~/tests/support/create-service-store";
 
 const prompt = {
   clientName: "Cursor",
@@ -14,16 +11,16 @@ const prompt = {
   userEmail: "irwin@example.com",
 };
 
-function createStore(overrides: Partial<OAuthConsentRepository> = {}) {
-  const repository: OAuthConsentRepository = {
+function createStore(overrides: Partial<IOAuthConsentRepository> = {}) {
+  const repository: IOAuthConsentRepository = {
     getPrompt: vi.fn(async () => prompt),
     decide: vi.fn(async () => ({ redirectUrl: "https://cursor.com/cb" })),
     ...overrides,
   };
-  container.register("OAuthConsentRepository", repository);
+  container.register("IOAuthConsentRepository", repository);
   return {
     repository,
-    store: create<OAuthConsentService>()(createOAuthConsentService),
+    store: createServiceStore(createOAuthConsentService),
   };
 }
 

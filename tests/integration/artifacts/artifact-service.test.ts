@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
-import { ArtifactRepository } from "~/server/modules/artifacts/repositories/artifact.repository";
-import { ArtifactUploadTokenRepository } from "~/server/modules/artifacts/repositories/artifact-upload-token.repository";
-import { ArtifactService } from "~/server/modules/artifacts/services/artifact.service";
-import { compileArtifactHtml } from "~/server/modules/artifacts/utils/artifact-html-compiler";
+import { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
+import { ArtifactRepository } from "~/modules/artifacts/server/repositories/artifact.repository";
+import { ArtifactUploadTokenRepository } from "~/modules/artifacts/server/repositories/artifact-upload-token.repository";
+import { ArtifactService } from "~/modules/artifacts/server/services/artifact.service";
+import { compileArtifactHtml } from "~/modules/artifacts/server/utils/artifact-html-compiler";
 import {
   ConflictException,
   NotFoundException,
@@ -137,6 +137,7 @@ describe("ArtifactService", () => {
         await compilationReleased;
         return compileArtifactHtml(sourceHtml, title);
       },
+      () => new Date(),
     );
     const staleReplacement = delayedService.replaceArtifact(
       uploaderId,

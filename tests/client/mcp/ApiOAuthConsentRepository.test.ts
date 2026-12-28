@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { apiOAuthConsentRepository } from "~/client/modules/mcp/app/repositories/ApiOAuthConsentRepository";
+import { ApiClient } from "~/client/shared/app/gateways/ApiClient";
+import { ApiOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/ApiOAuthConsentRepository";
+
+const apiOAuthConsentRepository = new ApiOAuthConsentRepository(
+  new ApiClient(vi.fn()),
+);
 
 const query =
   "response_type=code&client_id=d8749e8c-57a9-4b9c-b6f7-392238f63312&state=1e3";

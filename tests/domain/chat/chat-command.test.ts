@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseChatCommand } from "~/domain/chat/chat-command";
+import { parseChatCommand } from "~/modules/chat/domain/chat-command";
 
 describe("ChatCommandParser", () => {
   test("keeps effort commands compatible", () => {

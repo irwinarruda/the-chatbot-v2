@@ -1,4 +1,4 @@
-import { User } from "~/domain/identity/user";
+import { User } from "~/modules/identity/domain/user";
 import { UnauthorizedException } from "~/server/shared/errors/application-errors";
 import { requireWebAccess } from "~/server/shared/http/functions/require-web-access";
 import { authMiddleware } from "~/server/shared/http/middleware/auth";
@@ -76,7 +76,7 @@ async function callApi(token: string) {
 async function signIn() {
   await orquestrator.clearDatabase();
   const user = new User("Irwin Arruda", "5511984444444", "user@example.com");
-  await orquestrator.authService.createUser(user);
+  await orquestrator.userRepository.create(user);
   return { user, token: await orquestrator.authService.createWebToken(user) };
 }
 

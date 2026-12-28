@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { resolvePrefs } from "~/contracts/http/shared/prefs-cookie";
 import { PostLoader } from "~/server/shared/http/utils/post-loader";
+import { resolvePrefs } from "~/shared/contracts/http/prefs-cookie";
 
 export const loadPrivacyContent = createServerFn({ method: "GET" }).handler(
   async () => {

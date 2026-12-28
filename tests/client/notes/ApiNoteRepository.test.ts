@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { apiNoteRepository } from "~/client/modules/notes/app/repositories/ApiNoteRepository";
+import { ApiClient } from "~/client/shared/app/gateways/ApiClient";
+import { ApiNoteRepository } from "~/modules/notes/client/app/repositories/ApiNoteRepository";
+
+const apiNoteRepository = new ApiNoteRepository(new ApiClient(vi.fn()));
 
 const noteId = "d8749e8c-57a9-4b9c-b6f7-392238f63312";
 const markdown = "# Idea\n\n[Read later](https://example.com)\n";

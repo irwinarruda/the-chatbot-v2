@@ -1,5 +1,5 @@
-import type { StateCreator } from "zustand";
 import { container } from "~/client/shared/container";
+import type { ServiceCreator } from "~/client/shared/stores/app";
 
 export type PrivacyService = {
   isMoneyHidden: boolean;
@@ -8,7 +8,7 @@ export type PrivacyService = {
   toggleMoneyVisibility: () => void;
 };
 
-export const createPrivacyService: StateCreator<PrivacyService> = (
+export const createPrivacyService: ServiceCreator<PrivacyService> = (
   set,
   get,
 ) => ({
@@ -19,20 +19,19 @@ export const createPrivacyService: StateCreator<PrivacyService> = (
     if (isMoneyPrivacyHydrated) return;
     set({
       isMoneyHidden: container
-        .get("MonetaryPrivacyGateway")
+        .get("IMonetaryPrivacyGateway")
         .resolveIsMoneyHidden(),
       isMoneyPrivacyHydrated: true,
     });
   },
   toggleMoneyVisibility() {
     const { isMoneyHidden, isMoneyPrivacyHydrated } = get();
-    const privacyGateway = container.get("MonetaryPrivacyGateway");
-    let currentValue = isMoneyHidden;
+    const privacyGateway = container.get("IMonetaryPrivacyGateway");
+    let isHidden = isMoneyHidden;
     if (!isMoneyPrivacyHydrated) {
-      currentValue = privacyGateway.resolveIsMoneyHidden();
+      isHidden = privacyGateway.resolveIsMoneyHidden();
     }
-    const nextValue = !currentValue;
-    privacyGateway.persistIsMoneyHidden(nextValue);
-    set({ isMoneyHidden: nextValue, isMoneyPrivacyHydrated: true });
+    privacyGateway.persistIsMoneyHidden(!isHidden);
+    set({ isMoneyHidden: !isHidden, isMoneyPrivacyHydrated: true });
   },
 });

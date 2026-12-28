@@ -1,24 +1,19 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import { computed } from "zustand-computed-state";
-import type { ChatRepository } from "~/client/modules/chat/app/repositories/ChatRepository";
-import {
-  type ChatService,
-  createChatService,
-} from "~/client/modules/chat/app/services/ChatService";
-import type { SessionService } from "~/client/modules/identity/app/services/SessionService";
 import { container } from "~/client/shared/container";
-import type { ChatMessageDTO, WebChatDTO } from "~/contracts/http/chat/chat";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
+import type { IChatRepository } from "~/modules/chat/client/app/repositories/IChatRepository";
+import { createChatService } from "~/modules/chat/client/app/services/ChatService";
+import type {
+  ChatMessageDTO,
+  WebChatDTO,
+} from "~/modules/chat/contracts/http/chat";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
 import { createDeferred } from "~/tests/support/create-deferred";
-
-type TestChatState = ChatService &
-  Pick<SessionService, "currentUser" | "bootstrapSession">;
+import { createServiceStore } from "~/tests/support/create-service-store";
 
 const pageTurns = 2;
 const currentModel = { provider: "openai-codex", model: "gpt-5.6-sol" };
 
-class PagedChatRepository implements ChatRepository {
+class PagedChatRepository implements IChatRepository {
   turns: ChatMessageDTO[][] = [];
   reads: (number | undefined)[] = [];
   chatId = crypto.randomUUID();
@@ -98,14 +93,11 @@ async function openChat(turnCount: number) {
   for (let turn = 1; turn <= turnCount; turn += 1) {
     repository.addTurn(`Question ${turn}`);
   }
-  container.register("ChatRepository", repository);
-  const store = create<TestChatState>()(
-    computed((...args) => ({
-      ...createChatService(...args),
-      currentUser: { id: "user", name: "Irwin", phoneNumber: "5511999999999" },
-      bootstrapSession: async () => "ok" as const,
-    })),
-  );
+  container.register("IChatRepository", repository);
+  const store = createServiceStore(createChatService, () => ({
+    currentUser: { id: "user", name: "Irwin", phoneNumber: "5511999999999" },
+    bootstrapSession: async () => "ok" as const,
+  }));
   await store.getState().bootstrapChat();
   repository.reads = [];
   function texts() {

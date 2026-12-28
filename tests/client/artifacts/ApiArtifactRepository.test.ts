@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { apiArtifactRepository } from "~/client/modules/artifacts/app/repositories/ApiArtifactRepository";
-import { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
+import { ApiClient } from "~/client/shared/app/gateways/ApiClient";
+import { ApiArtifactRepository } from "~/modules/artifacts/client/app/repositories/ApiArtifactRepository";
+import { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
+
+const apiArtifactRepository = new ApiArtifactRepository(new ApiClient(vi.fn()));
 
 const artifactId = "d8749e8c-57a9-4b9c-b6f7-392238f63312";
 const timestamp = "2026-08-16T12:00:00.000Z";

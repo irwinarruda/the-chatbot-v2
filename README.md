@@ -62,7 +62,7 @@ The first version was written in C# and .NET 9 ([irwinarruda/the-chatbot](https:
 
 ## How it works
 
-The layout follows [favo-cli](https://github.com/irwinarruda/favo-cli): a pure core shared by both sides, a backend split into modules, and an MVVM web client. `biome.json` and the small GritQL rules in `infra/biome` enforce it.
+The layout follows [favo-cli](https://github.com/irwinarruda/favo-cli): a pure core shared by both sides, a backend of controllers, services, repositories and gateways, and an MVVM web client. Here the four layers live inside each feature, so a change to todos happens in one folder. `biome.json` and the small GritQL rules in `infra/biome` enforce it.
 
 ```text
 WhatsApp webhook        TanStack web app
@@ -82,28 +82,32 @@ PostgreSQL   Google / Meta / Pi / OpenAI / R2
 ```
 
 - **The domain is pure.** Entities own their rules and transitions, and import nothing but zod and uuid.
-- **Contracts are the shared language.** Zod schemas for every HTTP payload, SSE event and AI tool input, parsed on both sides.
+- **Contracts are the shared language.** Zod schemas for every HTTP payload, SSE event and AI tool input. An endpoint is one object with its method, path and the schemas of its parameters, query, body and answer: the controller serves it with `handle(endpoint, …)` and the browser calls it with `client.call(endpoint, …)`, so the two sides cannot drift. The chat's streamed answers, artifact uploads and OAuth speak their own protocols and stay outside it. A tool is declared once too, and says there whether it is external.
 - **Services hold the rules; repositories hold the SQL.** A service never runs a query or reads the environment.
-- **Gateways wrap everything external.** Every provider has an interface, a real implementation and a test double side by side.
-- **Modules import downward.** `system` → `identity` → `chat` → `accounts`, `artifacts`, `cash-flow`, `notes`, `todos`. A flow that changes two modules lives in the higher one.
-- **Wiring is explicit.** `src/server/server.ts` builds every service by hand from the gateways it gets; `src/server/production.ts` builds the real ones and is the only reader of the environment.
+- **Gateways wrap everything external.** Every provider has an interface, a real implementation and a double named after what it does (`fixed`, `memory`, `scripted`), side by side. The web client does the same: `ITodoRepository`, `ApiTodoRepository` and `TestTodoRepository` share a folder.
+- **Modules import downward, in every layer.** `system` ← `identity` ← `chat` ← the features ← `mcp` and `home`. A flow that changes two modules lives in the higher one.
+- **The browser never gets server code.** `client/` reaches `server/` over HTTP, and lint, the build and a gate on the built files all check it.
+- **Wiring is explicit.** `src/server/server.ts` builds every service by hand from the gateways it gets; `src/server/production.ts` builds the real ones and is the only reader of the environment. `src/client/shared/container` does it for the browser: `app.ts` for the app, `dev.ts` for `dev:mock`.
 - **Both front doors share one core.** WhatsApp and web chat run the same messaging flow; only how the reply is delivered differs.
 
 ```text
 src/
-  domain/<area>/         # Entities, value objects, rules and shared vocabulary
-  contracts/
-    http/<area>/         # Request, response and event schemas, plus mappers
-    tools/<area>/        # AI tool input schemas
-  server/
+  modules/<feature>/     # One feature, top to bottom
+    domain/              # Entities, value objects, rules and shared vocabulary
+    contracts/
+      http/              # Endpoints and the schemas they carry
+      tools/             # One file per AI tool: name, description, input
+    server/              # controllers/ services/ repositories/ gateways/ utils/
+    client/              # app/ (services, repositories, gateways), parsers/, screens/, components/, routes/
+  shared/                # Domain errors and contracts that no feature owns
+  server/                # Backend host
     server.ts            # Composition root
     production.ts        # Real gateways and the environment
     shared/              # Config, database, errors, HTTP middleware
-    modules/<module>/    # controllers/ services/ repositories/ gateways/ utils/
-  client/
-    routes/              # TanStack page routes
-    shared/              # Store, theme, shadcn primitives, app shell, i18n
-    modules/<module>/    # app/ (services, repositories, gateways), parsers/, screens/, components/
+  client/                # Web host
+    shared/              # Store, container, theme, shadcn primitives, app shell, i18n
+    mock/                # Demo data and entries of dev:mock
+    routes/              # Root layout and the pages no feature owns
   routes.ts              # URL table for pages and controllers
 
 infra/                   # Migrations and operational scripts

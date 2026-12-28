@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { NOTE_EXCERPT_LENGTH } from "~/modules/notes/domain/note";
 import { NotFoundException } from "~/server/shared/errors/application-errors";
+import { ValidationException } from "~/shared/domain/domain-errors";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 describe("NoteService", () => {

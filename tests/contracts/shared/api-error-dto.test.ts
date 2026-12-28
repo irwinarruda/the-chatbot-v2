@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { ApiErrorResponseDTO } from "~/contracts/http/shared/api-error";
-import { ValidationException } from "~/domain/shared/domain-errors";
 import { createApiErrorResponse } from "~/server/shared/http/utils/api-error-response";
+import { ApiErrorResponseDTO } from "~/shared/contracts/http/api-error";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("API error contract", () => {
   test("serialized API errors preserve camelCase and map to the client contract", async () => {

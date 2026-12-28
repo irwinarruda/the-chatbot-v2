@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { MonthlyExpense } from "~/domain/cash-flow/monthly-expense";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { MonthlyExpense } from "~/modules/cash-flow/domain/monthly-expense";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("MonthlyExpense", () => {
   test("normalizes valid recurring bill details", () => {

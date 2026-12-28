@@ -1,6 +1,6 @@
 import { createMiddleware } from "@tanstack/react-start";
-import type { WebAuthTokenPayloadDTO } from "~/contracts/http/identity/identity";
-import type { User } from "~/domain/identity/user";
+import type { WebAuthTokenPayloadDTO } from "~/modules/identity/contracts/http/identity";
+import type { User } from "~/modules/identity/domain/user";
 import { getServer } from "~/server/production";
 import { getWebAuthToken } from "~/server/shared/http/utils/web-auth-cookie";
 

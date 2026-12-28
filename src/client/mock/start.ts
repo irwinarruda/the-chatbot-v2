@@ -1,6 +1,6 @@
 import { createMiddleware, createStart } from "@tanstack/react-start";
-import type { WebAuthTokenPayloadDTO } from "~/contracts/http/identity/identity";
-import { resolvePrefs } from "~/contracts/http/shared/prefs-cookie";
+import type { WebAuthTokenPayloadDTO } from "~/modules/identity/contracts/http/identity";
+import { resolvePrefs } from "~/shared/contracts/http/prefs-cookie";
 
 export const ServerPathPrefixes = ["/api/", "/g/", "/.well-known/"];
 

@@ -1,5 +1,5 @@
-import { KanbanCardPlacement } from "~/domain/kanban/kanban-commands";
-import { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
+import { KanbanCardPlacement } from "~/modules/kanban/domain/kanban-commands";
+import { KanbanTagColor } from "~/modules/kanban/domain/kanban-tag-color";
 import {
   ConflictException,
   NotFoundException,

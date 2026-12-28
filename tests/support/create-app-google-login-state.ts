@@ -1,4 +1,4 @@
-import type { AuthService } from "~/server/modules/identity/services/auth.service";
+import type { AuthService } from "~/modules/identity/server/services/auth.service";
 
 export async function createAppGoogleLoginChallenge(
   authService: AuthService,

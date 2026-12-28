@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { normalizeCashFlowConnectSearch } from "~/client/modules/cash-flow/parsers/CashFlowConnectSearch";
+import { normalizeCashFlowConnectSearch } from "~/modules/cash-flow/client/parsers/CashFlowConnectSearch";
 
 describe("normalizeCashFlowConnectSearch", () => {
   test("keeps the spreadsheet the link asks to connect", () => {

@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { mockDb, resetMockDb } from "~/client/mock/db";
 import { Scenes } from "~/client/mock/scenes";
-import { ArtifactViewerResponseDTO } from "~/contracts/http/artifacts/artifact";
-import { CashFlowDashboardResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
-import { MonthlyExpenseResponseDTO } from "~/contracts/http/cash-flow/monthly-expense";
-import { ChatMessagesResponseDTO } from "~/contracts/http/chat/chat";
-import { CurrentUserResponseDTO } from "~/contracts/http/identity/identity";
-import { KanbanBoardResponseDTO } from "~/contracts/http/kanban/kanban";
-import { NoteResponseDTO } from "~/contracts/http/notes/note";
-import { TodoResponseDTO } from "~/contracts/http/todos/todo";
+import { ArtifactViewerResponseDTO } from "~/modules/artifacts/contracts/http/artifact";
+import { CashFlowDashboardResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
+import { MonthlyExpenseResponseDTO } from "~/modules/cash-flow/contracts/http/monthly-expense";
+import { ChatMessagesResponseDTO } from "~/modules/chat/contracts/http/chat";
+import { CurrentUserResponseDTO } from "~/modules/identity/contracts/http/identity";
+import { KanbanBoardResponseDTO } from "~/modules/kanban/contracts/http/kanban";
+import { NoteResponseDTO } from "~/modules/notes/contracts/http/note";
+import { TodoResponseDTO } from "~/modules/todos/contracts/http/todo";
 import { routes } from "~/routes";
 
 describe("demo data", () => {

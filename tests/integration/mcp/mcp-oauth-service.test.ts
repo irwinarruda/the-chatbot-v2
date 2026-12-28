@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { OAuthAuthorizationRequestDTO } from "~/contracts/http/mcp/oauth";
-import { McpOAuthRepository } from "~/server/modules/mcp/repositories/mcp-oauth.repository";
-import { OAuthException } from "~/server/modules/mcp/services/mcp-oauth.service";
+import type { OAuthAuthorizationRequestDTO } from "~/modules/mcp/contracts/http/oauth";
+import { McpOAuthRepository } from "~/modules/mcp/server/repositories/mcp-oauth.repository";
+import { OAuthException } from "~/modules/mcp/server/services/mcp-oauth.service";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 const redirectUri = "https://grok.example/oauth/callback";

@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { KanbanCardDetailScreen } from "~/client/modules/kanban/screens/KanbanCardDetailScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
+import { KanbanCardDetailScreen } from "~/modules/kanban/client/screens/KanbanCardDetailScreen";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const navigateMock = vi.hoisted(() => vi.fn());

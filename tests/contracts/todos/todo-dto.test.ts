@@ -1,15 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { parseTodo } from "~/client/modules/todos/app/repositories/ApiTodoRepository";
-import { toTodoDueDateInputValue } from "~/client/modules/todos/parsers/TodoDueDate";
+import { toTodoDueDateInputValue } from "~/modules/todos/client/parsers/TodoDueDate";
 import {
   CreateTodoRequestDTO,
   SaveTodoRequestDTO,
-} from "~/contracts/http/todos/todo";
-import {
-  toTodoDueDate,
-  toTodoResponse,
-} from "~/contracts/http/todos/todo-mapper";
-import { Todo } from "~/domain/todos/todo";
+  TodoResponseDTO,
+} from "~/modules/todos/contracts/http/todo";
+import { Todo } from "~/modules/todos/domain/todo";
+import { calendarDate } from "~/shared/domain/calendar-date";
 
 describe("Todo contracts", () => {
   test("serialized API todos are mapped to the client contract", () => {
@@ -18,7 +15,7 @@ describe("Todo contracts", () => {
       name: "Ship it",
       dueDate: new Date("2026-07-14T12:00:00.000Z"),
     });
-    const response = toTodoResponse(todo);
+    const response = TodoResponseDTO.parse(todo.toJSON());
     const wireResponse = JSON.parse(JSON.stringify(response));
 
     expect(wireResponse).toMatchObject({
@@ -26,9 +23,9 @@ describe("Todo contracts", () => {
       createdAt: response.createdAt,
       updatedAt: response.updatedAt,
     });
-    expect(parseTodo(wireResponse)).toEqual(response);
+    expect(TodoResponseDTO.parse(wireResponse)).toEqual(response);
     expect(() =>
-      parseTodo({ ...wireResponse, dueDate: "2026-07-14" }),
+      TodoResponseDTO.parse({ ...wireResponse, dueDate: "2026-07-14" }),
     ).toThrow();
     expect(toTodoDueDateInputValue(response.dueDate)).toBe("2026-07-14");
   });
@@ -53,7 +50,7 @@ describe("Todo contracts", () => {
   });
 
   test("calendar dates map to stable UTC storage and form values", () => {
-    const dueDate = toTodoDueDate("2026-07-14");
+    const dueDate = calendarDate("2026-07-14");
 
     expect(dueDate.toISOString()).toBe("2026-07-14T12:00:00.000Z");
     expect(toTodoDueDateInputValue(dueDate.toISOString())).toBe("2026-07-14");

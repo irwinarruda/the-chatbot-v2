@@ -1,33 +1,33 @@
-import type { ArtifactRepository } from "~/client/modules/artifacts/app/repositories/ArtifactRepository";
-import type { SpreadsheetPickerGateway } from "~/client/modules/cash-flow/app/gateways/SpreadsheetPickerGateway";
-import type { CashFlowRepository } from "~/client/modules/cash-flow/app/repositories/CashFlowRepository";
-import type { MonthlyExpenseRepository } from "~/client/modules/cash-flow/app/repositories/MonthlyExpenseRepository";
-import type { AudioInputGateway } from "~/client/modules/chat/app/gateways/AudioInputGateway";
-import type { AudioRecordingGateway } from "~/client/modules/chat/app/gateways/AudioRecordingGateway";
-import type { ChatRepository } from "~/client/modules/chat/app/repositories/ChatRepository";
-import type { SessionRepository } from "~/client/modules/identity/app/repositories/SessionRepository";
-import type { KanbanRepository } from "~/client/modules/kanban/app/repositories/KanbanRepository";
-import type { OAuthConsentRepository } from "~/client/modules/mcp/app/repositories/OAuthConsentRepository";
-import type { NoteRepository } from "~/client/modules/notes/app/repositories/NoteRepository";
-import type { TodoRepository } from "~/client/modules/todos/app/repositories/TodoRepository";
-import type { MonetaryPrivacyGateway } from "~/client/shared/app/gateways/MonetaryPrivacyGateway";
-import type { PrefsGateway } from "~/client/shared/app/gateways/PrefsGateway";
+import type { IMonetaryPrivacyGateway } from "~/client/shared/app/gateways/IMonetaryPrivacyGateway";
+import type { IPrefsGateway } from "~/client/shared/app/gateways/IPrefsGateway";
+import type { IArtifactRepository } from "~/modules/artifacts/client/app/repositories/IArtifactRepository";
+import type { ISpreadsheetPickerGateway } from "~/modules/cash-flow/client/app/gateways/ISpreadsheetPickerGateway";
+import type { ICashFlowRepository } from "~/modules/cash-flow/client/app/repositories/ICashFlowRepository";
+import type { IMonthlyExpenseRepository } from "~/modules/cash-flow/client/app/repositories/IMonthlyExpenseRepository";
+import type { IAudioInputGateway } from "~/modules/chat/client/app/gateways/IAudioInputGateway";
+import type { IAudioRecordingGateway } from "~/modules/chat/client/app/gateways/IAudioRecordingGateway";
+import type { IChatRepository } from "~/modules/chat/client/app/repositories/IChatRepository";
+import type { ISessionRepository } from "~/modules/identity/client/app/repositories/ISessionRepository";
+import type { IKanbanRepository } from "~/modules/kanban/client/app/repositories/IKanbanRepository";
+import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/IOAuthConsentRepository";
+import type { INoteRepository } from "~/modules/notes/client/app/repositories/INoteRepository";
+import type { ITodoRepository } from "~/modules/todos/client/app/repositories/ITodoRepository";
 
 export interface InjectableItems {
-  SessionRepository: SessionRepository;
-  PrefsGateway: PrefsGateway;
-  MonetaryPrivacyGateway: MonetaryPrivacyGateway;
-  CashFlowRepository: CashFlowRepository;
-  SpreadsheetPickerGateway: SpreadsheetPickerGateway;
-  MonthlyExpenseRepository: MonthlyExpenseRepository;
-  ChatRepository: ChatRepository;
-  AudioInputGateway: AudioInputGateway;
-  AudioRecordingGateway: AudioRecordingGateway;
-  NoteRepository: NoteRepository;
-  TodoRepository: TodoRepository;
-  KanbanRepository: KanbanRepository;
-  ArtifactRepository: ArtifactRepository;
-  OAuthConsentRepository: OAuthConsentRepository;
+  ISessionRepository: ISessionRepository;
+  IPrefsGateway: IPrefsGateway;
+  IMonetaryPrivacyGateway: IMonetaryPrivacyGateway;
+  ICashFlowRepository: ICashFlowRepository;
+  ISpreadsheetPickerGateway: ISpreadsheetPickerGateway;
+  IMonthlyExpenseRepository: IMonthlyExpenseRepository;
+  IChatRepository: IChatRepository;
+  IAudioInputGateway: IAudioInputGateway;
+  IAudioRecordingGateway: IAudioRecordingGateway;
+  INoteRepository: INoteRepository;
+  ITodoRepository: ITodoRepository;
+  IKanbanRepository: IKanbanRepository;
+  IArtifactRepository: IArtifactRepository;
+  IOAuthConsentRepository: IOAuthConsentRepository;
 }
 
 export function createContainer() {

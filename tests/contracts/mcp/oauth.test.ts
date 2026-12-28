@@ -3,7 +3,7 @@ import {
   OAuthAuthorizationRequestDTO,
   OAuthClientRegistrationRequestDTO,
   OAuthTokenRequestDTO,
-} from "~/contracts/http/mcp/oauth";
+} from "~/modules/mcp/contracts/http/oauth";
 import {
   toAuthorizationServerMetadataResponse,
   toOAuthConsentDecisionResponse,
@@ -11,7 +11,7 @@ import {
   toOAuthConsentPromptResponse,
   toProtectedResourceMetadataResponse,
   toProtectedResourceMetadataUrl,
-} from "~/contracts/http/mcp/oauth-mapper";
+} from "~/modules/mcp/contracts/http/oauth-mapper";
 
 const authorization = {
   response_type: "code",

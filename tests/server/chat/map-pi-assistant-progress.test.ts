@@ -3,8 +3,8 @@ import type {
   AssistantMessageEvent,
 } from "@earendil-works/pi-ai";
 import { describe, expect, test } from "vitest";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { mapPiAssistantProgress } from "~/server/modules/chat/gateways/pi.assistant-progress";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { mapPiAssistantProgress } from "~/modules/chat/server/utils/pi-assistant-progress";
 
 function createAssistantMessage(): AssistantMessage {
   return {

@@ -33,7 +33,8 @@ function chunk(fileName: string, options: ChunkOptions = {}) {
 }
 
 function page(route: string) {
-  return `src/client/routes/${route}.tsx?tsr-split=component`;
+  const [feature] = route.split("/");
+  return `src/modules/${feature}/client/routes/${route}.tsx?tsr-split=component`;
 }
 
 function appFile(name: string) {
@@ -214,7 +215,7 @@ describe("bundle measurements", () => {
       evaluateBoundaries(PackageBoundaries, packages).map(
         ({ status }) => status,
       ),
-    ).toEqual(["pass", "pass", "pass", "pass"]);
+    ).toEqual(["pass", "pass", "pass", "pass", "pass"]);
   });
 
   test.each([

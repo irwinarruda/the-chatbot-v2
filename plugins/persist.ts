@@ -1,5 +1,5 @@
-import { cpSync, existsSync, readdirSync } from "fs";
-import path from "path";
+import { cpSync, existsSync, readdirSync } from "node:fs";
+import path from "node:path";
 import type { Plugin } from "vite";
 
 export type PersistAsset = {

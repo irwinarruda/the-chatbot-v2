@@ -1,30 +1,28 @@
 import { v4 as uuidv4 } from "uuid";
 import { vi } from "vitest";
-import { createAiContextCompactionPolicy } from "~/domain/chat/ai-context-compaction-policy";
-import { Chat } from "~/domain/chat/chat";
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { ConversationSummary } from "~/domain/chat/conversation-summary";
-import { Message, type ToolResultContent } from "~/domain/chat/message";
-import { MessageAudience } from "~/domain/chat/message-audience";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageLocale } from "~/domain/chat/message-locale";
-import { MessageRole } from "~/domain/chat/message-role";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { User } from "~/domain/identity/user";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import type {
-  AiChatContextMessageDTO,
-  AiChatGateway,
-} from "~/server/modules/chat/gateways/ai-chat";
-import { TestWhatsAppMessagingGateway } from "~/server/modules/chat/gateways/test.whatsapp-messaging";
-import { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
+import type { AiChatContextMessageDTO } from "~/modules/chat/domain/ai-chat";
+import { createAiContextCompactionPolicy } from "~/modules/chat/domain/ai-context-compaction-policy";
+import { Chat } from "~/modules/chat/domain/chat";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import { ConversationSummary } from "~/modules/chat/domain/conversation-summary";
+import { Message, type ToolResultContent } from "~/modules/chat/domain/message";
+import { MessageAudience } from "~/modules/chat/domain/message-audience";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageLocale } from "~/modules/chat/domain/message-locale";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import type { AiChatGateway } from "~/modules/chat/server/gateways/ai-chat";
+import { ScriptedWhatsAppMessagingGateway } from "~/modules/chat/server/gateways/scripted.whatsapp-messaging";
+import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
 import {
   MessageLoader,
   MessageTemplate,
-} from "~/server/modules/chat/utils/message-loader";
+} from "~/modules/chat/server/utils/message-loader";
+import { User } from "~/modules/identity/domain/user";
 import { UnauthorizedException } from "~/server/shared/errors/application-errors";
 import { LogSeverity } from "~/server/shared/gateways/logger";
+import { ValidationException } from "~/shared/domain/domain-errors";
 import { createAppGoogleLoginState } from "~/tests/support/create-app-google-login-state";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -46,7 +44,9 @@ function estimateCurrentRequest(chat: Chat, channelAddress: string): number {
         timestamp: message.createdAt.getTime(),
       };
       if (!message.generationId) return contextMessage;
-      const generation = chat.getGeneration(message.generationId);
+      const generation = chat.generations.find(
+        ({ id }) => id === message.generationId,
+      );
       if (!generation) return contextMessage;
       contextMessage.generation = {
         id: generation.id,
@@ -112,19 +112,17 @@ const delay = 10;
 describe("MessagingService", () => {
   test("sendMessage", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     const user = await orquestrator.createUser({ phoneNumber });
-    let chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    let chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeUndefined();
     await orquestrator.messagingService.receiveWhatsAppMessage(
       createReceiveMessage("User 1"),
       "sig",
     );
     await new Promise((r) => setTimeout(r, delay));
-    chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     expect(chat?.idUser).toBe(user.id);
     expect(chat?.messages.length).toBe(2);
@@ -136,26 +134,23 @@ describe("MessagingService", () => {
     expect(responseMessage?.role).toBe(MessageRole.Assistant);
     expect(responseMessage?.turnId).toBe(userMessage?.id);
     await orquestrator.deliveryService.sendTextMessage(phoneNumber, "Bot 1");
-    chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     expect(chat?.messages.length).toBe(3);
   });
 
   test("receiveMessage", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
-    let chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    let chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeUndefined();
     await orquestrator.messagingService.receiveWhatsAppMessage(
       createReceiveMessage("First message"),
       "sig",
     );
     await new Promise((r) => setTimeout(r, delay));
-    chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     expect(chat?.idUser).toBeUndefined();
     expect(chat?.whatsAppAddress).toBe(phoneNumber);
@@ -182,8 +177,7 @@ describe("MessagingService", () => {
     );
     await new Promise((r) => setTimeout(r, delay));
     const channelMessageId = userMessage?.channelMessageId;
-    chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     expect(chat?.idUser).toBe(user.id);
     expect(chat?.whatsAppAddress).toBe(phoneNumber);
@@ -197,7 +191,7 @@ describe("MessagingService", () => {
 
   test("anotherChatShouldBeCreatedWhenUserIsDeleted", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     await orquestrator.messagingService.receiveWhatsAppMessage(
@@ -205,21 +199,18 @@ describe("MessagingService", () => {
       "sig",
     );
     await new Promise((r) => setTimeout(r, delay));
-    let chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    let chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     expect(chat?.messages.length).toBe(2);
     await orquestrator.deleteUser(phoneNumber);
-    chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeUndefined();
     await orquestrator.messagingService.receiveWhatsAppMessage(
       createReceiveMessage("New message 2"),
       "sig",
     );
     await new Promise((r) => setTimeout(r, delay));
-    chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     expect(chat?.messages[0]).toBeDefined();
     expect(chat?.messages[0]?.text).toBe("New message 2");
@@ -227,14 +218,13 @@ describe("MessagingService", () => {
 
   test("shouldNotReceiveMessageIfNumberIsNotAllowed", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.messagingService.receiveWhatsAppMessage(
       createReceiveMessage("Message never reaches"),
       "sig",
     );
     await new Promise((r) => setTimeout(r, delay));
-    let chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    let chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeUndefined();
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.messagingService.receiveWhatsAppMessage(
@@ -242,14 +232,13 @@ describe("MessagingService", () => {
       "sig",
     );
     await new Promise((r) => setTimeout(r, delay));
-    chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
   });
 
   test("compaction does not trigger while the context fits the budget", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     for (let i = 0; i < 10; i++) {
@@ -260,8 +249,7 @@ describe("MessagingService", () => {
       await new Promise((r) => setTimeout(r, delay));
     }
     await new Promise((r) => setTimeout(r, 100));
-    const chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    const chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     expect(chat?.messages.length).toBe(20);
     expect(chat?.summary).toBeUndefined();
@@ -270,7 +258,7 @@ describe("MessagingService", () => {
 
   test("compaction batches old turns before the hard budget is reached", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     for (let i = 0; i < 10; i++) {
@@ -280,8 +268,7 @@ describe("MessagingService", () => {
       );
       await new Promise((r) => setTimeout(r, delay));
     }
-    let chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    let chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeDefined();
     const aiGateway = orquestrator.aiGateway;
     const originalContextWindowTokens = aiGateway.contextWindowTokens;
@@ -296,8 +283,7 @@ describe("MessagingService", () => {
         "sig",
       );
       await new Promise((r) => setTimeout(r, delay * 5));
-      chat =
-        await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+      chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
       expect(chat?.summary).toBeDefined();
       expect(chat?.summary?.userProfile.join(" ")).toContain("Summary of");
       expect(chat?.summary?.durableFacts).toEqual([]);
@@ -328,21 +314,21 @@ describe("MessagingService", () => {
     const webAddress = user.email ?? "";
     const aiGateway = orquestrator.aiGateway;
     for (let i = 0; i < 10; i++) {
-      await orquestrator.messagingService.receiveWebMessage(webAddress, {
+      await orquestrator.receiveWebMessage(webAddress, {
         text: `Message ${i}`,
       });
     }
     const initialRequestCount = aiGateway.requests.length;
     const initialSummaryCalls = aiGateway.summaryCalls;
 
-    await orquestrator.messagingService.receiveWebMessage(
+    await orquestrator.receiveWebMessage(
       webAddress,
       { text: "/compact" },
       undefined,
       MessageLocale.En,
     );
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -384,14 +370,14 @@ describe("MessagingService", () => {
     const webAddress = user.email ?? "";
     const initialSummaryCalls = orquestrator.aiGateway.summaryCalls;
 
-    await orquestrator.messagingService.receiveWebMessage(
+    await orquestrator.receiveWebMessage(
       webAddress,
       { text: "/compact" },
       undefined,
       MessageLocale.En,
     );
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -404,7 +390,7 @@ describe("MessagingService", () => {
 
   test("proactive compaction failure falls back without truncating history", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     for (let i = 0; i < 10; i++) {
@@ -414,8 +400,7 @@ describe("MessagingService", () => {
       );
       await new Promise((r) => setTimeout(r, delay));
     }
-    let chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    let chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     const aiGateway = orquestrator.aiGateway;
     const originalContextWindowTokens = aiGateway.contextWindowTokens;
     aiGateway.contextWindowTokens = contextWindowForCompaction(
@@ -430,8 +415,7 @@ describe("MessagingService", () => {
         "sig",
       );
       await new Promise((r) => setTimeout(r, delay * 5));
-      chat =
-        await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+      chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
       expect(aiGateway.summaryCalls).toBeGreaterThan(0);
       expect(chat?.summary).toBeUndefined();
       expect(aiGateway.requests).toHaveLength(requestCount + 1);
@@ -454,7 +438,7 @@ describe("MessagingService", () => {
 
   test("mandatory compaction failure stops without truncating history", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     for (let i = 0; i < 10; i++) {
@@ -464,8 +448,7 @@ describe("MessagingService", () => {
       );
       await new Promise((r) => setTimeout(r, delay));
     }
-    let chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    let chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     const aiGateway = orquestrator.aiGateway;
     const originalContextWindowTokens = aiGateway.contextWindowTokens;
     aiGateway.contextWindowTokens = contextWindowForMandatoryCompaction(
@@ -480,8 +463,7 @@ describe("MessagingService", () => {
         "sig",
       );
       await new Promise((r) => setTimeout(r, delay * 5));
-      chat =
-        await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+      chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
       expect(chat?.summary).toBeUndefined();
       expect(chat?.messages).toHaveLength(22);
       expect(aiGateway.requests).toHaveLength(requestCount);
@@ -524,7 +506,7 @@ describe("MessagingService", () => {
         finishReason: "tool_calls",
       },
     ];
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "list my todos",
     });
     const oversized: ToolResultContent = {
@@ -543,10 +525,9 @@ describe("MessagingService", () => {
     aiGateway.contextWindowTokens = 256_000;
     const initialSummaryCalls = aiGateway.summaryCalls;
     try {
-      const page = await orquestrator.messagingService.receiveWebMessage(
-        webAddress,
-        { text: "are you there?" },
-      );
+      const page = await orquestrator.receiveWebMessage(webAddress, {
+        text: "are you there?",
+      });
       const chat = page?.chat;
       expect(chat?.messages.at(-1)?.text).toBe("Response to: are you there?");
       expect(aiGateway.summaryCalls).toBe(initialSummaryCalls);
@@ -558,11 +539,10 @@ describe("MessagingService", () => {
         callId: "call-1",
         outcome: { data: { incomplete: expect.any(String) } },
       });
-      const stored =
-        await orquestrator.messagingService.getChatByChannelAddress(
-          webAddress,
-          ChatChannel.Web,
-        );
+      const stored = await orquestrator.chatRepository.findByChannelAddress(
+        webAddress,
+        ChatChannel.Web,
+      );
       expect(
         stored?.messages.find(({ role }) => role === MessageRole.Tool)?.content,
       ).toEqual(oversized);
@@ -581,12 +561,9 @@ describe("MessagingService", () => {
 
     const incomingWebAddress = webAddress.toUpperCase();
 
-    const page = await orquestrator.messagingService.receiveWebMessage(
-      incomingWebAddress,
-      {
-        text: "Hello from web",
-      },
-    );
+    const page = await orquestrator.receiveWebMessage(incomingWebAddress, {
+      text: "Hello from web",
+    });
     const chat = page?.chat;
     expect(chat).toBeDefined();
     expect(chat?.channel).toBe(ChatChannel.Web);
@@ -608,11 +585,11 @@ describe("MessagingService", () => {
     const aiGateway = orquestrator.aiGateway;
     const initialRequestCount = aiGateway.requests.length;
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "/effort high",
     });
 
-    let chat = await orquestrator.messagingService.getChatByChannelAddress(
+    let chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -653,11 +630,11 @@ describe("MessagingService", () => {
         finishReason: "stop",
       },
     ];
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "Think carefully",
     });
 
-    chat = await orquestrator.messagingService.getChatByChannelAddress(
+    chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -691,7 +668,7 @@ describe("MessagingService", () => {
       },
     });
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "Use the answer without replaying its hidden trace",
     });
 
@@ -707,7 +684,7 @@ describe("MessagingService", () => {
 
   test("WhatsApp effort commands use the shared command path", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     const initialRequestCount = orquestrator.aiGateway.requests.length;
@@ -717,8 +694,7 @@ describe("MessagingService", () => {
       "sig",
     );
 
-    const chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    const chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(orquestrator.aiGateway.requests).toHaveLength(initialRequestCount);
     expect(chat?.reasoningEffort).toBe(ReasoningEffort.Low);
     expect(chat?.messages[0]?.content.type).toBe(MessageContentType.Command);
@@ -732,14 +708,14 @@ describe("MessagingService", () => {
     });
     const webAddress = user.email ?? "";
 
-    await orquestrator.messagingService.receiveWebMessage(
+    await orquestrator.receiveWebMessage(
       webAddress,
       { text: "/effort" },
       undefined,
       MessageLocale.En,
     );
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -764,29 +740,29 @@ describe("MessagingService", () => {
       const webAddress = user.email ?? "";
       const initialRequestCount = aiGateway.requests.length;
 
-      await orquestrator.messagingService.receiveWebMessage(webAddress, {
+      await orquestrator.receiveWebMessage(webAddress, {
         text: "/effort high",
       });
-      await orquestrator.messagingService.receiveWebMessage(
+      await orquestrator.receiveWebMessage(
         webAddress,
         { text: "/model" },
         undefined,
         MessageLocale.En,
       );
-      await orquestrator.messagingService.receiveWebMessage(
+      await orquestrator.receiveWebMessage(
         webAddress,
         { text: "/model nope" },
         undefined,
         MessageLocale.En,
       );
-      await orquestrator.messagingService.receiveWebMessage(
+      await orquestrator.receiveWebMessage(
         webAddress,
         { text: "/model codex-test" },
         undefined,
         MessageLocale.En,
       );
 
-      let chat = await orquestrator.messagingService.getChatByChannelAddress(
+      let chat = await orquestrator.chatRepository.findByChannelAddress(
         webAddress,
         ChatChannel.Web,
       );
@@ -808,11 +784,11 @@ describe("MessagingService", () => {
         model_id: "codex-test",
       });
 
-      await orquestrator.messagingService.receiveWebMessage(webAddress, {
+      await orquestrator.receiveWebMessage(webAddress, {
         text: "Use the selected model",
       });
       expect(aiGateway.requests.at(-1)?.model).toEqual(codexModel);
-      chat = await orquestrator.messagingService.getChatByChannelAddress(
+      chat = await orquestrator.chatRepository.findByChannelAddress(
         webAddress,
         ChatChannel.Web,
       );
@@ -837,14 +813,14 @@ describe("MessagingService", () => {
       });
       const webAddress = user.email ?? "";
 
-      await orquestrator.messagingService.receiveWebMessage(
+      await orquestrator.receiveWebMessage(
         webAddress,
         { text: "/model shared-model" },
         undefined,
         MessageLocale.En,
       );
 
-      const chat = await orquestrator.messagingService.getChatByChannelAddress(
+      const chat = await orquestrator.chatRepository.findByChannelAddress(
         webAddress,
         ChatChannel.Web,
       );
@@ -881,14 +857,14 @@ describe("MessagingService", () => {
       });
       const webAddress = user.email ?? "";
 
-      await orquestrator.messagingService.receiveWebMessage(
+      await orquestrator.receiveWebMessage(
         webAddress,
         { text: "/model glm-5.3" },
         undefined,
         MessageLocale.En,
       );
 
-      const chat = await orquestrator.messagingService.getChatByChannelAddress(
+      const chat = await orquestrator.chatRepository.findByChannelAddress(
         webAddress,
         ChatChannel.Web,
       );
@@ -919,12 +895,12 @@ describe("MessagingService", () => {
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       buttonReply: "Yes",
     });
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -940,11 +916,11 @@ describe("MessagingService", () => {
       phoneNumber: "5511912345678",
     });
     const webAddress = user.email ?? "";
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "web message",
     });
     await new Promise((r) => setTimeout(r, delay));
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -954,7 +930,7 @@ describe("MessagingService", () => {
 
   test("receiveWebMessage rejects invalid payloads through the gateway", async () => {
     await expect(
-      orquestrator.messagingService.receiveWebMessage("5511912345678", {
+      orquestrator.receiveWebMessage("5511912345678", {
         text: 123,
       }),
     ).rejects.toThrow(ValidationException);
@@ -962,7 +938,7 @@ describe("MessagingService", () => {
 
   test("Google sign-in links the WhatsApp chat and confirms it", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
 
     await orquestrator.messagingService.receiveWhatsAppMessage(
@@ -978,7 +954,7 @@ describe("MessagingService", () => {
     const user = await orquestrator.authService.getUserByEmail(
       "savegooglecredentials@example.com",
     );
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       user?.email ?? "",
       ChatChannel.Web,
     );
@@ -988,15 +964,14 @@ describe("MessagingService", () => {
     expect(chat?.messages[2]?.text).toBe(
       MessageLoader.getMessage(MessageTemplate.SignedIn),
     );
-    await orquestrator.messagingService.receiveWebMessage(user?.email ?? "", {
+    await orquestrator.receiveWebMessage(user?.email ?? "", {
       text: "Web follow-up",
     });
     await new Promise((r) => setTimeout(r, delay));
-    const updatedChat =
-      await orquestrator.messagingService.getChatByChannelAddress(
-        user?.email ?? "",
-        ChatChannel.Web,
-      );
+    const updatedChat = await orquestrator.chatRepository.findByChannelAddress(
+      user?.email ?? "",
+      ChatChannel.Web,
+    );
     expect(updatedChat?.id).toBe(chat?.id);
     expect(updatedChat?.messages[3]?.text).toBe("Web follow-up");
     expect(updatedChat?.messages[4]?.text).toBe("Response to: Web follow-up");
@@ -1006,22 +981,21 @@ describe("MessagingService", () => {
       "sig",
     );
     await new Promise((r) => setTimeout(r, delay));
-    const whatsAppChat =
-      await orquestrator.messagingService.getChatByChannelAddress(
-        phoneNumber,
-        ChatChannel.WhatsApp,
-      );
+    const whatsAppChat = await orquestrator.chatRepository.findByChannelAddress(
+      phoneNumber,
+      ChatChannel.WhatsApp,
+    );
     expect(whatsAppChat?.id).toBe(chat?.id);
     expect(whatsAppChat?.messages[5]?.text).toBe("WhatsApp follow-up");
   });
 
   test("web Google sign-in links existing user chats", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     const email = "savegooglecredentials@example.com";
     const user = new User("Web Sync User", phoneNumber, email);
     user.createGoogleCredential("access", "refresh", 3600);
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.messagingService.listenToMessage({
       fromAddress: phoneNumber,
@@ -1029,16 +1003,14 @@ describe("MessagingService", () => {
       channel: ChatChannel.WhatsApp,
       text: "existing chat",
     });
-    const chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    const chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
 
     await orquestrator.accountsService.completeWebGoogleSignIn("rightCode");
 
-    const syncedChat =
-      await orquestrator.messagingService.getChatByChannelAddress(
-        email,
-        ChatChannel.Web,
-      );
+    const syncedChat = await orquestrator.chatRepository.findByChannelAddress(
+      email,
+      ChatChannel.Web,
+    );
     expect(syncedChat?.id).toBe(chat?.id);
     expect(syncedChat?.webAddress).toBe(email);
   });
@@ -1046,12 +1018,12 @@ describe("MessagingService", () => {
   test("sendTextMessage persists messages for Web recipients", async () => {
     await orquestrator.clearDatabase();
     const user = await orquestrator.createUser({
-      phoneNumber: TestWhatsAppMessagingGateway.phoneNumber,
+      phoneNumber: ScriptedWhatsAppMessagingGateway.phoneNumber,
     });
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "seed web chat",
     });
     await new Promise((r) => setTimeout(r, delay));
@@ -1061,7 +1033,7 @@ describe("MessagingService", () => {
       "Forced web",
     );
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1085,7 +1057,7 @@ describe("MessagingService", () => {
 
   test("receiveWhatsAppMessage ignores payloads when the gateway returns nothing", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
 
     const gateway = orquestrator.whatsAppMessagingGateway;
@@ -1097,8 +1069,7 @@ describe("MessagingService", () => {
       "sig",
     );
 
-    const chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    const chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat).toBeUndefined();
 
     gateway.receiveWhatsAppMessage = receiveWhatsAppMessage;
@@ -1112,13 +1083,10 @@ describe("MessagingService", () => {
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
 
-    const page = await orquestrator.messagingService.receiveWebMessage(
-      webAddress,
-      {
-        audioBuffer: Buffer.from("audio-content"),
-        mimeType: "audio/mp4; codecs=mp4a.40.2",
-      },
-    );
+    const page = await orquestrator.receiveWebMessage(webAddress, {
+      audioBuffer: Buffer.from("audio-content"),
+      mimeType: "audio/mp4; codecs=mp4a.40.2",
+    });
     const chat = page?.chat;
     expect(chat?.messages).toHaveLength(3);
     expect(chat?.messages[0]?.content.type).toBe(MessageContentType.Audio);
@@ -1173,12 +1141,12 @@ describe("MessagingService", () => {
   test("sendButtonReplyMessage persists messages for Web recipients", async () => {
     await orquestrator.clearDatabase();
     const user = await orquestrator.createUser({
-      phoneNumber: TestWhatsAppMessagingGateway.phoneNumber,
+      phoneNumber: ScriptedWhatsAppMessagingGateway.phoneNumber,
     });
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "seed",
     });
     await new Promise((r) => setTimeout(r, delay));
@@ -1189,7 +1157,7 @@ describe("MessagingService", () => {
       ["Yes", "No"],
     );
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1219,7 +1187,7 @@ describe("MessagingService", () => {
 
   test("deleteChat hides the chat and validateWebhook rejects invalid tokens", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     await orquestrator.messagingService.receiveWhatsAppMessage(
@@ -1230,7 +1198,7 @@ describe("MessagingService", () => {
 
     await orquestrator.accountsService.deleteChat(phoneNumber);
     expect(
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber),
+      await orquestrator.getChatByPhoneNumber(phoneNumber),
     ).toBeUndefined();
 
     const gateway = orquestrator.whatsAppMessagingGateway;
@@ -1267,12 +1235,9 @@ describe("MessagingService", () => {
       },
     ];
 
-    const page = await orquestrator.messagingService.receiveWebMessage(
-      webAddress,
-      {
-        text: "Need choices",
-      },
-    );
+    const page = await orquestrator.receiveWebMessage(webAddress, {
+      text: "Need choices",
+    });
     const chat = page?.chat;
     expect(chat?.messages.at(-1)).toMatchObject({
       text: "Choose",
@@ -1307,12 +1272,12 @@ describe("MessagingService", () => {
       },
     ];
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "list my todos",
     });
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1386,10 +1351,9 @@ describe("MessagingService", () => {
         }),
     );
     try {
-      const page = await orquestrator.messagingService.receiveWebMessage(
-        webAddress,
-        { text: "hello" },
-      );
+      const page = await orquestrator.receiveWebMessage(webAddress, {
+        text: "hello",
+      });
       const chat = page?.chat;
       expect(chat?.messages).toHaveLength(2);
       expect(chat?.messages.at(-1)?.text).toContain("Algo deu errado");
@@ -1435,10 +1399,9 @@ describe("MessagingService", () => {
         },
         { toolCalls: [], finishReason: "stop" },
       ];
-      const page = await orquestrator.messagingService.receiveWebMessage(
-        user.email ?? "",
-        { text: "do it" },
-      );
+      const page = await orquestrator.receiveWebMessage(user.email ?? "", {
+        text: "do it",
+      });
       const chat = page?.chat;
       expect(chat?.messages.at(-1)?.text).toContain(
         MessageLoader.getMessage(expected).trim(),
@@ -1482,10 +1445,9 @@ describe("MessagingService", () => {
         return createMessage.call(this, message, sql);
       });
     try {
-      const page = await orquestrator.messagingService.receiveWebMessage(
-        user.email ?? "",
-        { text: "do it" },
-      );
+      const page = await orquestrator.receiveWebMessage(user.email ?? "", {
+        text: "do it",
+      });
       const chat = page?.chat;
       expect(failed).toBe(true);
       expect(chat?.messages.at(-1)?.text).toContain(
@@ -1523,7 +1485,7 @@ describe("MessagingService", () => {
     ];
     const progress: Array<{ type: string; [key: string]: unknown }> = [];
 
-    await orquestrator.messagingService.receiveWebMessage(
+    await orquestrator.receiveWebMessage(
       webAddress,
       {
         text: "show my pending todos",
@@ -1587,12 +1549,12 @@ describe("MessagingService", () => {
       },
     ];
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "break the tools",
     });
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1645,12 +1607,12 @@ describe("MessagingService", () => {
       },
     ];
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "paguei a academia",
     });
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1723,12 +1685,12 @@ describe("MessagingService", () => {
     ];
 
     try {
-      await orquestrator.messagingService.receiveWebMessage(webAddress, {
+      await orquestrator.receiveWebMessage(webAddress, {
         text: "add 50",
       });
       await new Promise((r) => setTimeout(r, delay));
 
-      const chat = await orquestrator.messagingService.getChatByChannelAddress(
+      const chat = await orquestrator.chatRepository.findByChannelAddress(
         webAddress,
         ChatChannel.Web,
       );
@@ -1776,12 +1738,12 @@ describe("MessagingService", () => {
       },
     ];
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "list everything",
     });
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1825,12 +1787,12 @@ describe("MessagingService", () => {
       }),
     );
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "never finish",
     });
     await new Promise((r) => setTimeout(r, delay * 5));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1867,12 +1829,12 @@ describe("MessagingService", () => {
       },
     ];
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "remember to buy milk",
     });
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1911,12 +1873,12 @@ describe("MessagingService", () => {
       },
     ];
 
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "Save my idea for a Markdown notes editor",
     });
     await new Promise((resolve) => setTimeout(resolve, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );
@@ -1937,7 +1899,7 @@ describe("MessagingService", () => {
 
   test("listenToMessage falls back to an empty text payload for unknown shapes", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
 
     await orquestrator.messagingService.listenToMessage({
@@ -1947,14 +1909,13 @@ describe("MessagingService", () => {
     } as never);
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    const chat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(chat?.messages[0]?.text).toBe("");
   });
 
   test("sendSignedInMessage persists signed-in copy for an existing chat", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
     await orquestrator.messagingService.listenToMessage({
@@ -1966,8 +1927,7 @@ describe("MessagingService", () => {
 
     await orquestrator.deliveryService.sendSignedInMessage(phoneNumber);
 
-    const savedChat =
-      await orquestrator.messagingService.getChatByPhoneNumber(phoneNumber);
+    const savedChat = await orquestrator.getChatByPhoneNumber(phoneNumber);
     expect(savedChat?.messages[0]?.text).toBe("seed");
     expect(savedChat?.messages.at(-1)?.text).toContain(
       "Conectado com o Google",
@@ -1976,8 +1936,8 @@ describe("MessagingService", () => {
 
   test("dual-ID webhook keeps phone-valued whatsapp_address", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
-    const bsuid = TestWhatsAppMessagingGateway.bsuid;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
+    const bsuid = ScriptedWhatsAppMessagingGateway.bsuid;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
 
@@ -1991,13 +1951,13 @@ describe("MessagingService", () => {
     );
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       phoneNumber,
       ChatChannel.WhatsApp,
     );
     expect(chat?.whatsAppAddress).toBe(phoneNumber);
     expect(
-      await orquestrator.messagingService.getChatByChannelAddress(
+      await orquestrator.chatRepository.findByChannelAddress(
         bsuid,
         ChatChannel.WhatsApp,
       ),
@@ -2019,7 +1979,7 @@ describe("MessagingService", () => {
 
   test("deleteUserByChatChannelAddress deletes a dual-ID phone chat", async () => {
     await orquestrator.clearDatabase();
-    const phoneNumber = TestWhatsAppMessagingGateway.phoneNumber;
+    const phoneNumber = ScriptedWhatsAppMessagingGateway.phoneNumber;
     await orquestrator.addAllowedNumber(phoneNumber);
     await orquestrator.createUser({ phoneNumber });
 
@@ -2034,7 +1994,7 @@ describe("MessagingService", () => {
     await new Promise((r) => setTimeout(r, delay));
 
     expect(
-      await orquestrator.messagingService.getChatByChannelAddress(
+      await orquestrator.chatRepository.findByChannelAddress(
         phoneNumber,
         ChatChannel.WhatsApp,
       ),
@@ -2046,7 +2006,7 @@ describe("MessagingService", () => {
       await orquestrator.authService.getUserByPhoneNumber(phoneNumber),
     ).toBeUndefined();
     expect(
-      await orquestrator.messagingService.getChatByChannelAddress(
+      await orquestrator.chatRepository.findByChannelAddress(
         phoneNumber,
         ChatChannel.WhatsApp,
       ),
@@ -2060,13 +2020,13 @@ describe("MessagingService", () => {
     });
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "web lookup",
     });
     await new Promise((r) => setTimeout(r, delay));
 
     const chat =
-      await orquestrator.messagingService.getChatByChannelAddress(webAddress);
+      await orquestrator.chatRepository.findByChannelAddress(webAddress);
     expect(chat?.channel).toBe(ChatChannel.Web);
     expect(chat?.webAddress).toBe(webAddress);
   });
@@ -2078,7 +2038,7 @@ describe("MessagingService", () => {
     });
     const webAddress = user.email ?? "";
     await orquestrator.addAllowedWebId(webAddress);
-    await orquestrator.messagingService.receiveWebMessage(webAddress, {
+    await orquestrator.receiveWebMessage(webAddress, {
       text: "delete me",
     });
     await new Promise((r) => setTimeout(r, delay));
@@ -2089,13 +2049,13 @@ describe("MessagingService", () => {
       await orquestrator.authService.getUserByEmail(webAddress),
     ).toBeUndefined();
     expect(
-      await orquestrator.messagingService.getChatByChannelAddress(webAddress),
+      await orquestrator.chatRepository.findByChannelAddress(webAddress),
     ).toBeUndefined();
   });
 
   test("isAllowedChannelAddress accepts BSUID-valued allowlist rows", async () => {
     await orquestrator.clearDatabase();
-    const bsuid = TestWhatsAppMessagingGateway.bsuid;
+    const bsuid = ScriptedWhatsAppMessagingGateway.bsuid;
     await orquestrator.addAllowedWhatsAppId(bsuid);
 
     await orquestrator.messagingService.receiveWhatsAppMessage(
@@ -2104,7 +2064,7 @@ describe("MessagingService", () => {
     );
     await new Promise((r) => setTimeout(r, delay));
 
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       bsuid,
       ChatChannel.WhatsApp,
     );
@@ -2113,7 +2073,7 @@ describe("MessagingService", () => {
 
   test("BSUID provider APIs find chats without phone normalization", async () => {
     await orquestrator.clearDatabase();
-    const bsuid = TestWhatsAppMessagingGateway.bsuid;
+    const bsuid = ScriptedWhatsAppMessagingGateway.bsuid;
     await orquestrator.addAllowedWhatsAppId(bsuid);
     await orquestrator.createUser({ bsuid });
 
@@ -2127,7 +2087,7 @@ describe("MessagingService", () => {
     expect(transcripts).toHaveLength(0);
 
     await orquestrator.accountsService.deleteChat(bsuid);
-    const chat = await orquestrator.messagingService.getChatByChannelAddress(
+    const chat = await orquestrator.chatRepository.findByChannelAddress(
       bsuid,
       ChatChannel.WhatsApp,
     );

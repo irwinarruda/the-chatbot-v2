@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { ZodError } from "zod";
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { Message } from "~/domain/chat/message";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import { Message } from "~/modules/chat/domain/message";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 async function createHistory() {
@@ -51,7 +51,7 @@ describe("ChatRepository", () => {
   });
 
   test("restores persisted usage and provider diagnostics without losing their contents", async () => {
-    const { messaging, chat, generation } = await createHistory();
+    const { history, chat, generation } = await createHistory();
     const usage = {
       input: 12,
       output: 3,
@@ -73,7 +73,7 @@ describe("ChatRepository", () => {
       WHERE id = ${generation.id}
     `;
 
-    const restored = await messaging.getChatByChannelAddress(
+    const restored = await history.findByChannelAddress(
       chat.getChannelAddress(),
       ChatChannel.Web,
     );
@@ -89,7 +89,7 @@ describe("ChatRepository", () => {
   ])(
     "rejects malformed persisted $field at restoration",
     async ({ field, value }) => {
-      const { messaging, chat, generation } = await createHistory();
+      const { history, chat, generation } = await createHistory();
       const { database } = orquestrator;
       await database.sql`
       UPDATE ai_generations SET ${database.sql(field)} = ${database.json(value)}
@@ -97,16 +97,13 @@ describe("ChatRepository", () => {
     `;
 
       await expect(
-        messaging.getChatByChannelAddress(
-          chat.getChannelAddress(),
-          ChatChannel.Web,
-        ),
+        history.findByChannelAddress(chat.getChannelAddress(), ChatChannel.Web),
       ).rejects.toThrow(ZodError);
     },
   );
 
   test("rejects malformed persisted conversation memory", async () => {
-    const { messaging, chat } = await createHistory();
+    const { history, chat } = await createHistory();
     const { database } = orquestrator;
     await database.sql`
       UPDATE chats SET conversation_summary = ${database.json({
@@ -118,15 +115,12 @@ describe("ChatRepository", () => {
     `;
 
     await expect(
-      messaging.getChatByChannelAddress(
-        chat.getChannelAddress(),
-        ChatChannel.Web,
-      ),
+      history.findByChannelAddress(chat.getChannelAddress(), ChatChannel.Web),
     ).rejects.toThrow(ZodError);
   });
 
   test("pages hold whole turns, each in one page, newest first", async () => {
-    const { history, messaging, chat } = await createHistory();
+    const { history, chat } = await createHistory();
     const { database } = orquestrator;
     const webAddress = chat.getChannelAddress();
     await database.sql`
@@ -148,7 +142,7 @@ describe("ChatRepository", () => {
       WHERE n < 6 OR part.role = 'User'
       ORDER BY part.position
     `;
-    const whole = await messaging.getChatByChannelAddress(
+    const whole = await history.findByChannelAddress(
       webAddress,
       ChatChannel.Web,
     );

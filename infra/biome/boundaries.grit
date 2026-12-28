@@ -1,0 +1,36 @@
+language js
+
+// The bans that hold everywhere, written once. Plugins add up across the
+// overrides of biome.json, while the options of a native rule replace each other.
+or { JsModuleSource(), JsImportCallExpression() } as $source where {
+  or {
+    and {
+      $source <: r"(?s)(?:.*\()?\s*[\"']\.\./.*",
+      $message = "Use ~/ across folders and ./ inside one."
+    },
+    and {
+      $filename <: r".*src/(?:modules/[^/]+/)?server/.*",
+      $source <: r"(?s).*[\"']~/(?:modules/[^/]+/)?client/.*",
+      $message = "The server never imports the client."
+    },
+    and {
+      $filename <: r".*src/(?:modules/[^/]+/)?client/.*",
+      $source <: r"(?s).*[\"']~/(?:modules/[^/]+/)?server/.*",
+      not $source <: r"(?s).*[\"']~/server/shared/http/functions/.*",
+      $message = "The client reaches the server through HTTP or shared/http/functions."
+    },
+    and {
+      $filename <: r".*src/.*",
+      not $filename <: r".*src/(?:client/mock/|client/shared/container/dev\.ts|modules/[^/]+/client/app/(?:repositories|gateways)/Test).*",
+      $source <: r"(?s).*[\"']~/(?:client/(?:mock/|shared/container/dev[\"'])|modules/[^/]+/client/app/(?:repositories|gateways)/Test).*",
+      $message = "Demo data and test doubles never reach production code."
+    },
+    and {
+      $filename <: r".*src/(?:client/shared/container|modules/[^/]+/client/app/(?:repositories|gateways))/.*",
+      not $filename <: r".*/Test[^/]*",
+      $source <: r"(?s).*[\"']\./(?:Test[^/]*|dev)[\"'].*",
+      $message = "Demo data and test doubles never reach production code."
+    }
+  },
+  register_diagnostic(span = $source, message = $message)
+}

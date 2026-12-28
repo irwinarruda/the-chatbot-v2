@@ -1,5 +1,5 @@
-import { DatabaseStatusRepository } from "~/server/modules/system/repositories/database-status.repository";
-import { StatusService } from "~/server/modules/system/services/status.service";
+import { DatabaseStatusRepository } from "~/modules/system/server/repositories/database-status.repository";
+import { StatusService } from "~/modules/system/server/services/status.service";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 describe("StatusService", () => {

@@ -1,20 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { Prefs } from "~/client/shared/app/entities/Prefs";
 import { AppShell } from "~/client/shared/components/terminal/AppShell";
 import { TerminalFooter } from "~/client/shared/components/terminal/TerminalFooter";
 import { useDictionary } from "~/client/shared/hooks/useDictionary";
-import { getDictionary } from "~/client/shared/i18n/dictionary";
+import { getRouteDictionary } from "~/client/shared/i18n/dictionary";
 import { loadPrivacyContent } from "~/server/shared/http/functions/load-privacy";
 
 export const Route = createFileRoute("/privacy")({
   component: PrivacyRoute,
   head: ({ match }) => ({
-    meta: [
-      {
-        title: getDictionary((match.context as Partial<Prefs>).locale).meta
-          .privacyTitle,
-      },
-    ],
+    meta: [{ title: getRouteDictionary(match).meta.privacyTitle }],
   }),
   loader: () => loadPrivacyContent(),
 });

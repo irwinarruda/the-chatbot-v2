@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { PackageBoundaries } from "~/infra/quality-gates/budgets";
 import {
   evaluateBoundaries,
@@ -73,9 +74,37 @@ describe("package boundary patterns", () => {
   test.each([
     ["client-server-code", "src/server/shared/http/utils/web-auth-cookie.ts"],
     ["client-server-code", "src/server/production.ts"],
+    ["client-server-code", "src/modules/todos/server/services/todo.service.ts"],
+    ["production-demo-code", "src/client/mock/db.ts"],
+    ["production-demo-code", "src/client/shared/container/dev.ts"],
     ["server-compiler-on-demand", "dompurify"],
   ] as const)("%s forbids %s", (id, name) => {
     expect(PackageBoundaries[id].forbidden.test(name)).toBe(true);
+  });
+
+  test("the server code it forbids is where the repository keeps it", () => {
+    const { forbidden } = PackageBoundaries["client-server-code"];
+    const kept = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .map((file) => `src/${file}`)
+      .filter((file) => /\/server\/.*\.service\.ts$/.test(file));
+
+    expect(kept.length).toBeGreaterThan(10);
+    expect(kept.filter((file) => !forbidden.test(file))).toEqual([]);
+  });
+
+  test("the doubles it forbids are where the repository keeps them", () => {
+    const { forbidden } = PackageBoundaries["production-demo-code"];
+    const doubles = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .map((file) => `src/${file}`)
+      .filter((file) => file.endsWith(".ts"))
+      .filter((file) =>
+        /class (Test|Fixed|Memory|Scripted)\w+\s+implements/.test(
+          readFileSync(file, "utf8"),
+        ),
+      );
+
+    expect(doubles.length).toBeGreaterThan(10);
+    expect(doubles.filter((file) => !forbidden.test(file))).toEqual([]);
   });
 
   test("the browser may hold what TanStack Start leaves of a middleware or a server function", () => {

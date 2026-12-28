@@ -1,7 +1,7 @@
-import type { Palette } from "~/client/shared/app/entities/Prefs";
 import { cn } from "~/client/shared/components/ui/lib/utils";
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { useApp } from "~/client/shared/stores/app";
+import type { Palette } from "~/shared/domain/prefs";
 import { TerminalChromeButton } from "./TerminalChromeButton";
 
 type PalettePickerLabels = Record<Palette, string> & { label: string };

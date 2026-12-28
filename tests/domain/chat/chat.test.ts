@@ -1,12 +1,12 @@
-import { Chat } from "~/domain/chat/chat";
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { ConversationSummary } from "~/domain/chat/conversation-summary";
-import { MessageAudience } from "~/domain/chat/message-audience";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageRole } from "~/domain/chat/message-role";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { Chat } from "~/modules/chat/domain/chat";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import { ConversationSummary } from "~/modules/chat/domain/conversation-summary";
+import { MessageAudience } from "~/modules/chat/domain/message-audience";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("Chat", () => {
   test("Chat handles channel addresses, audiences, tool invariants, and serialization", () => {

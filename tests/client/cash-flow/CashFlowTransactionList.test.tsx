@@ -1,9 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import { CashFlowTransactionList } from "~/client/modules/cash-flow/screens/CashFlowScreen/CashFlowTransactionList";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
-import type { CashFlowTransactionResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
-import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
+import { CashFlowTransactionList } from "~/modules/cash-flow/client/screens/CashFlowScreen/CashFlowTransactionList";
+import type { CashFlowTransactionResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
 
 function createTransactions(count: number): CashFlowTransactionResponseDTO[] {
   return Array.from({ length: count }, (_, position) => ({

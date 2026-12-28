@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { Chat } from "~/domain/chat/chat";
-import type { Message } from "~/domain/chat/message";
-import { TodoStatus } from "~/domain/todos/todo-status";
-import type { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
-import { TodoRepository } from "~/server/modules/todos/repositories/todo.repository";
-import { TodoService } from "~/server/modules/todos/services/todo.service";
+import { Chat } from "~/modules/chat/domain/chat";
+import type { Message } from "~/modules/chat/domain/message";
+import type { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
+import { TodoStatus } from "~/modules/todos/domain/todo-status";
+import { TodoRepository } from "~/modules/todos/server/repositories/todo.repository";
+import { TodoService } from "~/modules/todos/server/services/todo.service";
 import type {
   DatabaseGateway,
   DatabaseGatewaySql,

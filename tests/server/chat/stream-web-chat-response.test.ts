@@ -1,25 +1,28 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { ChatPageDTO } from "~/domain/chat/chat-page";
-import { MessageLocale } from "~/domain/chat/message-locale";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
-import { streamWebChatResponse } from "~/server/modules/chat/controllers/stream-web-chat-response.controller";
+import type { ChatPageDTO } from "~/modules/chat/domain/chat-page";
+import { MessageLocale } from "~/modules/chat/domain/message-locale";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import { streamWebChatResponse } from "~/modules/chat/server/controllers/stream-web-chat-response.controller";
 import { LogSeverity } from "~/server/shared/gateways/logger";
-import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
+import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const currentModel = { provider: "openai-codex", model: "gpt-5.6-sol" };
+
+const aiModels = {
+  async getModelConfiguration() {
+    return {
+      currentModel,
+      availableModels: [currentModel],
+      supportedReasoningEfforts: [ReasoningEffort.Off],
+    };
+  },
+};
 
 function createMessaging(turn: Promise<ChatPageDTO | undefined>) {
   return {
     async receiveWebMessage() {
       return turn;
-    },
-    async getModelConfiguration() {
-      return {
-        currentModel,
-        availableModels: [currentModel],
-        supportedReasoningEfforts: [ReasoningEffort.Off],
-      };
     },
   };
 }
@@ -32,10 +35,11 @@ describe("streamWebChatResponse", () => {
     const turn = createDeferred<ChatPageDTO | undefined>();
     const response = streamWebChatResponse(
       createMessaging(turn.promise),
+      aiModels,
       "user@example.com",
       { text: "Hello", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,
-      new TestLoggerGateway(),
+      new MemoryLoggerGateway(),
     );
     const reading = response.text();
 
@@ -54,10 +58,11 @@ describe("streamWebChatResponse", () => {
     vi.useFakeTimers();
     const response = streamWebChatResponse(
       createMessaging(Promise.resolve(undefined)),
+      aiModels,
       "user@example.com",
       { text: "Hello", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,
-      new TestLoggerGateway(),
+      new MemoryLoggerGateway(),
     );
 
     await response.text();
@@ -70,10 +75,11 @@ describe("streamWebChatResponse", () => {
     const turn = createDeferred<ChatPageDTO | undefined>();
     const response = streamWebChatResponse(
       createMessaging(turn.promise),
+      aiModels,
       "user@example.com",
       { text: "Hello", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,
-      new TestLoggerGateway(),
+      new MemoryLoggerGateway(),
     );
 
     await response.body?.cancel();
@@ -82,9 +88,10 @@ describe("streamWebChatResponse", () => {
   });
 
   test("logs a turn that fails and tells the client it could not be completed", async () => {
-    const logger = new TestLoggerGateway();
+    const logger = new MemoryLoggerGateway();
     const response = streamWebChatResponse(
       createMessaging(Promise.reject(new Error("Database is down"))),
+      aiModels,
       "user@example.com",
       { text: "Hello", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,

@@ -1,7 +1,7 @@
-import { CreateTodosToolDTO } from "~/contracts/tools/todos/create-todos";
+import { createTodos } from "~/modules/todos/contracts/tools/create-todos";
 
 describe("CreateTodosToolDTO", () => {
   test("rejects an empty todo list", () => {
-    expect(() => CreateTodosToolDTO.parse({ todos: [] })).toThrow();
+    expect(() => createTodos.inputSchema.parse({ todos: [] })).toThrow();
   });
 });

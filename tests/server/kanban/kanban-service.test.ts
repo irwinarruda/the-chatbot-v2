@@ -1,13 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import type { KanbanBoard } from "~/domain/kanban/kanban-board";
-import type { KanbanCard } from "~/domain/kanban/kanban-card";
-import type { KanbanColumn } from "~/domain/kanban/kanban-column";
-import { KanbanCardPlacement } from "~/domain/kanban/kanban-commands";
-import type { KanbanTag } from "~/domain/kanban/kanban-tag";
-import { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import type { KanbanRepository } from "~/server/modules/kanban/repositories/kanban.repository";
-import { KanbanService } from "~/server/modules/kanban/services/kanban.service";
+import type { KanbanBoard } from "~/modules/kanban/domain/kanban-board";
+import type { KanbanCard } from "~/modules/kanban/domain/kanban-card";
+import type { KanbanColumn } from "~/modules/kanban/domain/kanban-column";
+import { KanbanCardPlacement } from "~/modules/kanban/domain/kanban-commands";
+import type { KanbanTag } from "~/modules/kanban/domain/kanban-tag";
+import { KanbanTagColor } from "~/modules/kanban/domain/kanban-tag-color";
+import type { KanbanRepository } from "~/modules/kanban/server/repositories/kanban.repository";
+import { KanbanService } from "~/modules/kanban/server/services/kanban.service";
 import type {
   DatabaseGateway,
   DatabaseGatewaySql,
@@ -16,6 +15,7 @@ import {
   ConflictException,
   NotFoundException,
 } from "~/server/shared/errors/application-errors";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 
@@ -223,6 +223,7 @@ function createService() {
   const service = new KanbanService(
     new FakeDatabase(),
     repository as unknown as KanbanRepository,
+    () => new Date(),
   );
   return { repository, service };
 }

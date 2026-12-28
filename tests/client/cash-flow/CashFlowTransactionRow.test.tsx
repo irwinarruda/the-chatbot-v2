@@ -1,10 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import { CashFlowTransactionRow } from "~/client/modules/cash-flow/screens/CashFlowScreen/CashFlowTransactionRow";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
-import type { CashFlowTransactionResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
-import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
+import { CashFlowTransactionRow } from "~/modules/cash-flow/client/screens/CashFlowScreen/CashFlowTransactionRow";
+import type { CashFlowTransactionResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
 
 const t = getDictionary("en").cashFlowPage;
 

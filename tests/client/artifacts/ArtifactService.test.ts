@@ -1,18 +1,15 @@
 import { describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import type { ArtifactRepository } from "~/client/modules/artifacts/app/repositories/ArtifactRepository";
-import {
-  type ArtifactService,
-  createArtifactService,
-} from "~/client/modules/artifacts/app/services/ArtifactService";
 import { container } from "~/client/shared/container";
 import { ApiError } from "~/client/shared/error/ApiError";
+import type { IArtifactRepository } from "~/modules/artifacts/client/app/repositories/IArtifactRepository";
+import { createArtifactService } from "~/modules/artifacts/client/app/services/ArtifactService";
 import type {
   ArtifactDTO,
   ArtifactViewerDTO,
-} from "~/contracts/http/artifacts/artifact";
-import { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
+} from "~/modules/artifacts/contracts/http/artifact";
+import { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
 import { createDeferred } from "~/tests/support/create-deferred";
+import { createServiceStore } from "~/tests/support/create-service-store";
 
 const privateArtifact: ArtifactDTO = {
   id: "8c9d6f53-5c4f-4f4e-9b2f-0d2f2d3b8c11",
@@ -27,7 +24,7 @@ function viewerOf(artifact: ArtifactDTO): ArtifactViewerDTO {
   return { ...artifact, renderedHtml: "<p>Report</p>" };
 }
 
-function createRepository(): ArtifactRepository {
+function createRepository(): IArtifactRepository {
   return {
     listArtifacts: vi.fn(async () => [privateArtifact]),
     getArtifact: vi.fn(async () => viewerOf(privateArtifact)),
@@ -46,9 +43,9 @@ function createRepository(): ArtifactRepository {
   };
 }
 
-function createStore(repository: ArtifactRepository) {
-  container.register("ArtifactRepository", repository);
-  return create<ArtifactService>()(createArtifactService);
+function createStore(repository: IArtifactRepository) {
+  container.register("IArtifactRepository", repository);
+  return createServiceStore(createArtifactService);
 }
 
 describe("ArtifactService", () => {

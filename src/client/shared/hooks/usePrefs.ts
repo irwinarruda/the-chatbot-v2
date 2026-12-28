@@ -1,8 +1,8 @@
 import { useRouteContext } from "@tanstack/react-router";
-import type { Prefs } from "~/client/shared/app/entities/Prefs";
 import { useApp } from "~/client/shared/stores/app";
+import type { PrefsDTO } from "~/shared/contracts/http/prefs";
 
-export function usePrefs(): Prefs {
+export function usePrefs(): PrefsDTO {
   const routePrefs = useRouteContext({ strict: false });
   const storePrefs = useApp((state) => state.prefs);
   const isPrefsHydrated = useApp((state) => state.isPrefsHydrated);

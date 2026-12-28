@@ -1,15 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import type { CashFlowRepository } from "~/client/modules/cash-flow/app/repositories/CashFlowRepository";
-import {
-  type CashFlowService,
-  createCashFlowService,
-} from "~/client/modules/cash-flow/app/services/CashFlowService";
 import { container } from "~/client/shared/container";
 import { ApiError } from "~/client/shared/error/ApiError";
-import type { CashFlowDashboardResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
-import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
+import type { ICashFlowRepository } from "~/modules/cash-flow/client/app/repositories/ICashFlowRepository";
+import { createCashFlowService } from "~/modules/cash-flow/client/app/services/CashFlowService";
+import type { CashFlowDashboardResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
 import { createDeferred } from "~/tests/support/create-deferred";
+import { createServiceStore } from "~/tests/support/create-service-store";
 
 function createDashboard(position: number): CashFlowDashboardResponseDTO {
   return {
@@ -41,9 +38,10 @@ const spreadsheetPort = {
 describe("cashFlowSlice", () => {
   test("refreshes authoritative spreadsheet data after every mutation", async () => {
     let loadCount = 0;
-    const service: CashFlowRepository = {
+    const service: ICashFlowRepository = {
       ...spreadsheetPort,
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       load: vi.fn(async () => createDashboard(loadCount++)),
       create: vi.fn(async () => {}),
@@ -51,8 +49,8 @@ describe("cashFlowSlice", () => {
       updateTransaction: vi.fn(async () => {}),
       deleteTransaction: vi.fn(async () => {}),
     };
-    container.register("CashFlowRepository", service);
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ICashFlowRepository", service);
+    const store = createServiceStore(createCashFlowService);
 
     await store.getState().bootstrapCashFlow();
     await store.getState().createCashFlowTransaction({
@@ -90,9 +88,10 @@ describe("cashFlowSlice", () => {
 
   test("edits a shown transaction and reloads the spreadsheet", async () => {
     let loadCount = 0;
-    const service: CashFlowRepository = {
+    const service: ICashFlowRepository = {
       ...spreadsheetPort,
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       load: vi.fn(async () => createDashboard(loadCount++)),
       async create() {},
@@ -100,8 +99,8 @@ describe("cashFlowSlice", () => {
       updateTransaction: vi.fn(async () => {}),
       async deleteTransaction() {},
     };
-    container.register("CashFlowRepository", service);
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ICashFlowRepository", service);
+    const store = createServiceStore(createCashFlowService);
     await store.getState().bootstrapCashFlow();
     const [refund] = store.getState().cashFlowDashboard.transactions;
     const edited = {
@@ -126,9 +125,10 @@ describe("cashFlowSlice", () => {
   });
 
   test("reports a failed edit without reloading", async () => {
-    const service: CashFlowRepository = {
+    const service: ICashFlowRepository = {
       ...spreadsheetPort,
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       load: vi.fn(async () => createDashboard(0)),
       async create() {},
@@ -138,8 +138,8 @@ describe("cashFlowSlice", () => {
       },
       async deleteTransaction() {},
     };
-    container.register("CashFlowRepository", service);
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ICashFlowRepository", service);
+    const store = createServiceStore(createCashFlowService);
     await store.getState().bootstrapCashFlow();
     const [refund] = store.getState().cashFlowDashboard.transactions;
 
@@ -160,9 +160,10 @@ describe("cashFlowSlice", () => {
 
   test("keeps a successful mutation distinct from a failed refresh", async () => {
     let loadCount = 0;
-    const service: CashFlowRepository = {
+    const service: ICashFlowRepository = {
       ...spreadsheetPort,
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       async load() {
         loadCount += 1;
@@ -174,8 +175,8 @@ describe("cashFlowSlice", () => {
       async updateTransaction() {},
       async deleteTransaction() {},
     };
-    container.register("CashFlowRepository", service);
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ICashFlowRepository", service);
+    const store = createServiceStore(createCashFlowService);
     await store.getState().bootstrapCashFlow();
 
     const created = await store.getState().createCashFlowTransaction({
@@ -200,9 +201,10 @@ describe("cashFlowSlice", () => {
         (description, position) => ({ ...row, description, position }),
       ),
     };
-    const service: CashFlowRepository = {
+    const service: ICashFlowRepository = {
       ...spreadsheetPort,
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       async load() {
         loadCount += 1;
@@ -214,8 +216,8 @@ describe("cashFlowSlice", () => {
       updateTransaction: vi.fn(async () => {}),
       deleteTransaction: vi.fn(async () => {}),
     };
-    container.register("CashFlowRepository", service);
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ICashFlowRepository", service);
+    const store = createServiceStore(createCashFlowService);
     await store.getState().bootstrapCashFlow();
 
     const [, dinner] = store.getState().cashFlowDashboard.transactions;
@@ -239,18 +241,19 @@ describe("cashFlowSlice", () => {
   test("reset stops a pending mutation from refreshing or clearing new loading state", async () => {
     const mutation = createDeferred<void>();
     const dashboard = createDeferred<CashFlowDashboardResponseDTO>();
-    const service: CashFlowRepository = {
+    const service: ICashFlowRepository = {
       ...spreadsheetPort,
       async create() {},
       async sync() {},
       async updateTransaction() {},
       async deleteTransaction() {},
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       deleteTransfer: () => mutation.promise,
       load: vi.fn(() => dashboard.promise),
     };
-    container.register("CashFlowRepository", service);
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ICashFlowRepository", service);
+    const store = createServiceStore(createCashFlowService);
     const old = store.getState().deleteCashFlowTransfer("transfer");
     store.getState().resetCashFlow();
     const loading = store.getState().bootstrapCashFlow();
@@ -265,21 +268,22 @@ describe("cashFlowSlice", () => {
 
   test("a late bootstrap cannot overwrite the post-mutation dashboard", async () => {
     const old = createDeferred<CashFlowDashboardResponseDTO>();
-    const service: CashFlowRepository = {
+    const service: ICashFlowRepository = {
       ...spreadsheetPort,
       async create() {},
       async sync() {},
       async updateTransaction() {},
       async deleteTransaction() {},
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       load: vi
         .fn()
         .mockReturnValueOnce(old.promise)
         .mockResolvedValueOnce(createDashboard(2)),
     };
-    container.register("CashFlowRepository", service);
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ICashFlowRepository", service);
+    const store = createServiceStore(createCashFlowService);
     const loading = store.getState().bootstrapCashFlow();
     await store.getState().deleteCashFlowTransfer("transfer");
     old.resolve(createDashboard(1));
@@ -292,7 +296,7 @@ describe("cashFlowSlice", () => {
       async () => "https://docs.google.com/spreadsheets/d/picked/edit",
     );
     const connectSpreadsheet = vi.fn(async () => {});
-    container.register("CashFlowRepository", {
+    container.register("ICashFlowRepository", {
       ...spreadsheetPort,
       async getSpreadsheetPicker() {
         return {
@@ -303,7 +307,8 @@ describe("cashFlowSlice", () => {
         };
       },
       connectSpreadsheet,
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       load: vi.fn(async () => createDashboard(0)),
       create: vi.fn(async () => {}),
@@ -311,8 +316,8 @@ describe("cashFlowSlice", () => {
       updateTransaction: vi.fn(async () => {}),
       deleteTransaction: vi.fn(async () => {}),
     });
-    container.register("SpreadsheetPickerGateway", { pickSpreadsheet });
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ISpreadsheetPickerGateway", { pickSpreadsheet });
+    const store = createServiceStore(createCashFlowService);
 
     await expect(
       store.getState().connectCashFlowSpreadsheet("requested"),
@@ -337,10 +342,11 @@ describe("cashFlowSlice", () => {
     const connectSpreadsheet = vi.fn(async () => {
       throw new Error("offline");
     });
-    container.register("CashFlowRepository", {
+    container.register("ICashFlowRepository", {
       ...spreadsheetPort,
       connectSpreadsheet,
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       load: vi.fn(async () => createDashboard(0)),
       create: vi.fn(async () => {}),
@@ -351,8 +357,8 @@ describe("cashFlowSlice", () => {
     const pickSpreadsheet = vi.fn<() => Promise<string | undefined>>(
       async () => undefined,
     );
-    container.register("SpreadsheetPickerGateway", { pickSpreadsheet });
-    const store = create<CashFlowService>()(createCashFlowService);
+    container.register("ISpreadsheetPickerGateway", { pickSpreadsheet });
+    const store = createServiceStore(createCashFlowService);
 
     await expect(store.getState().connectCashFlowSpreadsheet()).resolves.toBe(
       false,
@@ -371,7 +377,7 @@ describe("cashFlowSlice", () => {
 
   test("fetches the dashboard again when a failed mutation interrupted its refresh", async () => {
     const interrupted = createDeferred<CashFlowDashboardResponseDTO>();
-    container.register("CashFlowRepository", {
+    container.register("ICashFlowRepository", {
       ...spreadsheetPort,
       async create() {
         throw new Error("Rejected");
@@ -379,14 +385,15 @@ describe("cashFlowSlice", () => {
       async sync() {},
       async updateTransaction() {},
       async deleteTransaction() {},
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       load: vi
         .fn()
         .mockReturnValueOnce(interrupted.promise)
         .mockResolvedValueOnce(createDashboard(2)),
     });
-    const store = create<CashFlowService>()(createCashFlowService);
+    const store = createServiceStore(createCashFlowService);
     const loading = store.getState().bootstrapCashFlow();
     await store.getState().createCashFlowTransaction({
       date: "2026-07-02",
@@ -406,7 +413,7 @@ describe("cashFlowSlice", () => {
   });
 
   test("does not say a rejected change was saved when the refresh after it fails too", async () => {
-    container.register("CashFlowRepository", {
+    container.register("ICashFlowRepository", {
       ...spreadsheetPort,
       async create() {
         throw new Error("Rejected");
@@ -414,13 +421,14 @@ describe("cashFlowSlice", () => {
       async sync() {},
       async updateTransaction() {},
       async deleteTransaction() {},
-      async saveTransfer() {},
+      async createTransfer() {},
+      async replaceTransfer() {},
       async deleteTransfer() {},
       async load() {
         throw new Error("Offline");
       },
     });
-    const store = create<CashFlowService>()(createCashFlowService);
+    const store = createServiceStore(createCashFlowService);
     await store.getState().bootstrapCashFlow();
     await store.getState().createCashFlowTransaction({
       date: "2026-07-02",

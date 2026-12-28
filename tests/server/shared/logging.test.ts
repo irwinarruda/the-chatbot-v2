@@ -1,15 +1,15 @@
-import { ValidationException } from "~/domain/shared/domain-errors";
 import {
   InternalServerException,
   TooManyRequestsException,
   UnauthorizedException,
 } from "~/server/shared/errors/application-errors";
 import { LogSeverity } from "~/server/shared/gateways/logger";
-import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
-import { logRequest } from "~/server/shared/http/middleware/logging";
+import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
+import { logRequest } from "~/server/shared/http/utils/request-log";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 function log(statusCode: number, failure?: unknown) {
-  const logger = new TestLoggerGateway();
+  const logger = new MemoryLoggerGateway();
   logRequest(logger, {
     method: "POST",
     route: "/api/v1/web/todos/$todoId",
@@ -76,7 +76,7 @@ describe("logRequest", () => {
   });
 
   test("names a request that matched no route as unmatched", () => {
-    const logger = new TestLoggerGateway();
+    const logger = new MemoryLoggerGateway();
     logRequest(logger, {
       method: "GET",
       route: undefined,

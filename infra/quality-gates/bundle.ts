@@ -19,7 +19,8 @@ interface Page {
   chunks: BundleChunk[];
 }
 
-const PageSource = /^src\/client\/routes\/(.+)\.tsx\?tsr-split=component$/;
+const PageSource =
+  /^src\/(?:modules\/[^/]+\/)?client\/routes\/(.+)\.tsx\?tsr-split=component$/;
 const AppStartFiles = ["router", "start"];
 
 export function measureBundle(
@@ -68,6 +69,7 @@ export function measureBundle(
     },
     packages: {
       "client-server-code": packagesOf(client),
+      "production-demo-code": packagesOf([...client, ...server]),
       "client-editor-on-demand": packagesOf(
         pages.flatMap(({ chunks }) => chunks),
       ),

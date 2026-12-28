@@ -1,5 +1,5 @@
-import { execSync } from "child_process";
-import { join, resolve } from "path";
+import { execSync } from "node:child_process";
+import { join, resolve } from "node:path";
 import { loadModeEnv, resolveMode } from "../../plugins/env";
 
 const root = resolve(import.meta.dirname, "..", "..");

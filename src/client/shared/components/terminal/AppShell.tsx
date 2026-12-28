@@ -17,7 +17,6 @@ import {
   Wallet,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import type { Theme } from "~/client/shared/app/entities/Prefs";
 import { Alert, AlertDescription } from "~/client/shared/components/ui/alert";
 import { Button } from "~/client/shared/components/ui/button";
 import {
@@ -37,6 +36,7 @@ import { clientErrorMessage } from "~/client/shared/error/ApiError";
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import type { Dictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
+import type { Theme } from "~/shared/domain/prefs";
 import { MonetaryPrivacyControl } from "./MonetaryPrivacyControl";
 import { PalettePicker } from "./PalettePicker";
 import { TerminalChromeButton } from "./TerminalChromeButton";
@@ -222,7 +222,7 @@ export function AppShell({
 
   async function onLocaleToggle() {
     await toggleLocale();
-    router.invalidate();
+    void router.invalidate();
   }
 
   function onNavigationOpen() {

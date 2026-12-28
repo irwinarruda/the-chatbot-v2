@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  browserAudioRecordingGateway,
+  BrowserAudioRecordingGateway,
   createRecordedBlob,
+  preferredAudioMimeTypes,
   resolveRecordedMimeType,
-} from "~/client/modules/chat/app/gateways/BrowserAudioRecordingGateway";
-import { preferredAudioMimeTypesConstants } from "~/client/modules/chat/app/gateways/PreferredAudioMimeTypes";
+} from "~/modules/chat/client/app/gateways/BrowserAudioRecordingGateway";
 import { createDeferred } from "~/tests/support/create-deferred";
+
+const browserAudioRecordingGateway = new BrowserAudioRecordingGateway();
 
 describe("browserAudioRecordingGateway", () => {
   test("prefers an actually supported recording mime type", () => {
-    const mimeType = preferredAudioMimeTypesConstants.find(
+    const mimeType = preferredAudioMimeTypes.find(
       (candidate) => candidate === "audio/mp4;codecs=mp4a.40.2",
     );
 
@@ -17,7 +19,7 @@ describe("browserAudioRecordingGateway", () => {
   });
 
   test("returns undefined when no candidate is supported", () => {
-    const mimeType = preferredAudioMimeTypesConstants.find(() => false);
+    const mimeType = preferredAudioMimeTypes.find(() => false);
 
     expect(mimeType).toBeUndefined();
   });

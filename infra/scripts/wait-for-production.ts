@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { StatusResponseDTO } from "~/contracts/http/system/status";
+import { StatusResponseDTO } from "~/modules/system/contracts/http/status";
 import { loadModeEnv } from "../../plugins/env";
 
 const root = resolve(import.meta.dirname, "..", "..");

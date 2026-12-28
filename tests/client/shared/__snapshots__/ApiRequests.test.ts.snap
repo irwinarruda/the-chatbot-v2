@@ -1,0 +1,461 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the browser > sends the same requests about artifacts 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/artifacts",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/artifacts/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"visibility":"public"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/artifacts/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/artifacts/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/artifacts/token",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/artifacts/token",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/artifacts/token",
+  },
+]
+`;
+
+exports[`the browser > sends the same requests about cash flow 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/cash-flow",
+  },
+  {
+    "body": "{"type":"Expense","date":"2031-05-04","value":50,"category":"Delivery","description":"Feira","bankAccount":"NuConta"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/cash-flow/transactions",
+  },
+  {
+    "body": "{"current":{"date":"2031-05-04","value":-42.5,"category":"Delivery","description":"Feira","bankAccount":"NuConta"},"next":{"type":"Expense","date":"2031-05-04","value":50,"category":"Delivery","description":"Feira","bankAccount":"NuConta"}}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/cash-flow/transactions/3",
+  },
+  {
+    "body": "{"date":"2031-05-04","value":-42.5,"category":"Delivery","description":"Feira","bankAccount":"NuConta"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/cash-flow/transactions/3",
+  },
+  {
+    "body": "{"id":"00000000-0000-4000-8000-000000000001","from":"NuConta","to":"Caju","value":10,"date":"2031-05-04","description":""}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/cash-flow/transfers",
+  },
+  {
+    "body": "{"id":"00000000-0000-4000-8000-000000000001","from":"NuConta","to":"Caju","value":10,"date":"2031-05-04","description":""}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/cash-flow/transfers/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/cash-flow/transfers/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"date":"2031-05-04","currentBalance":100,"category":"Delivery","description":"Feira","bankAccount":"NuConta"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/cash-flow/sync",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/cash-flow/spreadsheet",
+  },
+  {
+    "body": "{"url":"https://docs.google.com/spreadsheets/d/a"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PUT /api/v1/web/cash-flow/spreadsheet",
+  },
+]
+`;
+
+exports[`the browser > sends the same requests about monthly bills 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/monthly-expenses",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/monthly-expenses?month=2031-05",
+  },
+  {
+    "body": "{"name":"Rent","dueDay":5}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/monthly-expenses",
+  },
+  {
+    "body": "{"dueDay":null}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/monthly-expenses/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/monthly-expenses/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"isPaid":true,"month":"2031-05"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/monthly-expenses/00000000-0000-4000-8000-000000000001/payment",
+  },
+  {
+    "body": "{"month":"2031-05","bankAccount":"NuConta","category":"Delivery","date":"2031-05-05"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/monthly-expenses/00000000-0000-4000-8000-000000000001/bank-payment",
+  },
+]
+`;
+
+exports[`the browser > sends the same requests about notes 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/notes",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/notes",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/notes?q=trip+%26+food",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/notes/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"name":"Trip","markdown":"# Lisbon"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/notes",
+  },
+  {
+    "body": "{"markdown":""}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/notes/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/notes/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"markdown":"# Lisbon","instruction":"Shorter"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/notes/refine",
+  },
+]
+`;
+
+exports[`the browser > sends the same requests about the Kanban board 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/kanban",
+  },
+  {
+    "body": "{"name":"Later"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/kanban/columns",
+  },
+  {
+    "body": "{"name":"Someday"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/kanban/columns/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"columnIds":["00000000-0000-4000-8000-000000000001"]}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/kanban/columns/reorder",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/kanban/columns/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"name":"Home","color":"blue"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/kanban/tags",
+  },
+  {
+    "body": "{"color":"red"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/kanban/tags/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/kanban/tags/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"columnId":"00000000-0000-4000-8000-000000000001","title":"Sink","placement":"top"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/kanban/cards",
+  },
+  {
+    "body": "{"title":"Tap","dueDate":null}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/kanban/cards/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"columnId":"00000000-0000-4000-8000-000000000001","position":2}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "PATCH /api/v1/web/kanban/cards/00000000-0000-4000-8000-000000000001/move",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/kanban/cards/00000000-0000-4000-8000-000000000001",
+  },
+]
+`;
+
+exports[`the browser > sends the same requests about the chat, the session and a consent 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/messages",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/messages?before=0",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/messages?before=12",
+  },
+  {
+    "body": "{"clientMessageId":"00000000-0000-4000-8000-000000000001","text":"Hello"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/messages",
+  },
+  {
+    "body": "5 bytes",
+    "headers": {
+      "Content-Type": "audio/ogg",
+      "X-Client-Message-Id": "00000000-0000-4000-8000-000000000001",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/audio",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/auth/me",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/auth/logout",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/oauth/authorize?client_id=grok&state=a%20b",
+  },
+  {
+    "body": "{"client_id":"grok","state":"a b","decision":"approve"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/oauth/authorize",
+  },
+]
+`;
+
+exports[`the browser > sends the same requests about todos 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/todos",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/todos",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/todos?q=rent+%26+fees&dueDate=2031-05-04&due=with_due_date&status=Pending",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/todos/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"name":"Pay rent","dueDate":"2031-05-04"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": undefined,
+    "request": "POST /api/v1/web/todos",
+  },
+  {
+    "body": "{"status":"Completed","dueDate":null}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": true,
+    "request": "PATCH /api/v1/web/todos/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": "{"description":"Before noon"}",
+    "headers": {
+      "Content-Type": "application/json",
+    },
+    "keepalive": false,
+    "request": "PATCH /api/v1/web/todos/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/todos/00000000-0000-4000-8000-000000000001",
+  },
+]
+`;

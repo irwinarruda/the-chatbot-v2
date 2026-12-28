@@ -1,46 +1,6 @@
-import { create } from "zustand";
-import { computed } from "zustand-computed-state";
-import {
-  type ArtifactService,
-  createArtifactService,
-} from "~/client/modules/artifacts/app/services/ArtifactService";
-import {
-  type CashFlowService,
-  createCashFlowService,
-} from "~/client/modules/cash-flow/app/services/CashFlowService";
-import {
-  createMonthlyExpenseService,
-  type MonthlyExpenseService,
-} from "~/client/modules/cash-flow/app/services/MonthlyExpenseService";
-import {
-  type ChatService,
-  createChatService,
-} from "~/client/modules/chat/app/services/ChatService";
-import {
-  createRecordingService,
-  type RecordingService,
-} from "~/client/modules/chat/app/services/RecordingService";
-import {
-  createSessionService,
-  type SessionService,
-} from "~/client/modules/identity/app/services/SessionService";
-import {
-  createKanbanService,
-  type KanbanService,
-} from "~/client/modules/kanban/app/services/KanbanService";
-import {
-  createOAuthConsentService,
-  type OAuthConsentService,
-} from "~/client/modules/mcp/app/services/OAuthConsentService";
-import {
-  createNoteService,
-  type NoteService,
-} from "~/client/modules/notes/app/services/NoteService";
-import {
-  createTodoService,
-  type TodoService,
-} from "~/client/modules/todos/app/services/TodoService";
-import { apiClient } from "~/client/shared/app/gateways/ApiClient";
+import { create, type StateCreator } from "zustand";
+import { composeServices } from "~/client/libs/zustand/composeServices";
+import { computed } from "~/client/libs/zustand/computed";
 import {
   createPrefsService,
   type PrefsService,
@@ -49,7 +9,46 @@ import {
   createPrivacyService,
   type PrivacyService,
 } from "~/client/shared/app/services/PrivacyService";
-import { composeServices } from "~/client/shared/stores/composeServices";
+import {
+  type ArtifactService,
+  createArtifactService,
+} from "~/modules/artifacts/client/app/services/ArtifactService";
+import {
+  type CashFlowService,
+  createCashFlowService,
+} from "~/modules/cash-flow/client/app/services/CashFlowService";
+import {
+  createMonthlyExpenseService,
+  type MonthlyExpenseService,
+} from "~/modules/cash-flow/client/app/services/MonthlyExpenseService";
+import {
+  type ChatService,
+  createChatService,
+} from "~/modules/chat/client/app/services/ChatService";
+import {
+  createRecordingService,
+  type RecordingService,
+} from "~/modules/chat/client/app/services/RecordingService";
+import {
+  createSessionService,
+  type SessionService,
+} from "~/modules/identity/client/app/services/SessionService";
+import {
+  createKanbanService,
+  type KanbanService,
+} from "~/modules/kanban/client/app/services/KanbanService";
+import {
+  createOAuthConsentService,
+  type OAuthConsentService,
+} from "~/modules/mcp/client/app/services/OAuthConsentService";
+import {
+  createNoteService,
+  type NoteService,
+} from "~/modules/notes/client/app/services/NoteService";
+import {
+  createTodoService,
+  type TodoService,
+} from "~/modules/todos/client/app/services/TodoService";
 
 export type AppServices = SessionService &
   ArtifactService &
@@ -64,31 +63,12 @@ export type AppServices = SessionService &
   OAuthConsentService &
   TodoService;
 
+export type ServiceCreator<T> = StateCreator<AppServices, [], [], T>;
+
 export const useApp = create<AppServices>()(
-  computed((...args) => {
-    const [, get] = args;
-    function resetFeatures() {
-      const {
-        resetRecording,
-        resetChat,
-        resetNotes,
-        resetKanban,
-        resetTodos,
-        resetCashFlow,
-        resetMonthlyExpenses,
-        resetArtifacts,
-      } = get();
-      resetRecording();
-      resetChat();
-      resetNotes();
-      resetKanban();
-      resetTodos();
-      resetCashFlow();
-      resetMonthlyExpenses();
-      resetArtifacts();
-    }
-    return composeServices(
-      createSessionService(resetFeatures)(...args),
+  computed((...args) =>
+    composeServices(
+      createSessionService(...args),
       createPrefsService(...args),
       createPrivacyService(...args),
       createCashFlowService(...args),
@@ -100,11 +80,6 @@ export const useApp = create<AppServices>()(
       createOAuthConsentService(...args),
       createTodoService(...args),
       createArtifactService(...args),
-    );
-  }),
+    ),
+  ),
 );
-
-apiClient.onUnauthorized = () => {
-  const { expireSession } = useApp.getState();
-  expireSession();
-};

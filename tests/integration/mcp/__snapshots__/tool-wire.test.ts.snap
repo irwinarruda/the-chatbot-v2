@@ -1,0 +1,2128 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the tools > reach an MCP client through the same four tools 1`] = `
+"{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "chatbot_guide",
+        "title": "The Chatbot: guide",
+        "description": "Learn the operations of one The Chatbot topic: each operation's name, which tool runs it, what it does and its input JSON Schema.\\nCall it before the first operation of a topic in a conversation.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "enum": [
+                "general",
+                "finance",
+                "bills",
+                "notes",
+                "todos",
+                "kanban",
+                "artifacts"
+              ],
+              "description": "Area to learn: general, finance, bills, notes, todos, kanban, artifacts"
+            }
+          },
+          "required": [
+            "topic"
+          ]
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "chatbot_read",
+        "title": "The Chatbot: read",
+        "description": "Run a read-only The Chatbot operation. It never changes data.\\nOperations: get_current_datetime, list_monthly_expenses, get_latest_transactions, get_last_transaction, get_expense_categories, get_earning_categories, get_bank_accounts, get_bank_accounts_status, list_todos, get_kanban_board, list_notes, read_note, list_artifacts, read_artifact.\\nCall chatbot_guide first to learn each operation's input.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact operation name from chatbot_guide, such as list_todos"
+            },
+            "input": {
+              "default": {},
+              "description": "Arguments object for the operation, shaped exactly like its input schema in chatbot_guide. Send {} when it takes none",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "operation"
+          ]
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "chatbot_write",
+        "title": "The Chatbot: write",
+        "description": "Run a The Chatbot operation that creates or changes data.\\nOperations: create_monthly_expense, update_monthly_expense, pay_monthly_expense, set_monthly_expense_paid, add_cash_flow_spreadsheet_url, update_transaction, update_transfer, add_transaction, transfer_between_bank_accounts, sync_bank_account_balance, create_todos, update_todo, create_kanban_card, update_kanban_card, move_kanban_card, create_kanban_column, rename_kanban_column, reorder_kanban_columns, create_kanban_tag, update_kanban_tag, create_note, append_to_note, update_note, publish_artifact, replace_artifact, set_artifact_visibility.\\nCall chatbot_guide first to learn each operation's input.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact operation name from chatbot_guide, such as list_todos"
+            },
+            "input": {
+              "default": {},
+              "description": "Arguments object for the operation, shaped exactly like its input schema in chatbot_guide. Send {} when it takes none",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "operation"
+          ]
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "chatbot_destructive",
+        "title": "The Chatbot: destructive",
+        "description": "Run a The Chatbot operation that permanently deletes data. Confirm with the user before calling it.\\nOperations: archive_monthly_expense, delete_last_transaction, delete_transaction, delete_todo, delete_kanban_card, delete_kanban_column, delete_kanban_tag, delete_note, delete_artifact.\\nCall chatbot_guide first to learn each operation's input.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact operation name from chatbot_guide, such as list_todos"
+            },
+            "input": {
+              "default": {},
+              "description": "Arguments object for the operation, shaped exactly like its input schema in chatbot_guide. Send {} when it takes none",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "operation"
+          ]
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    ]
+  }
+}"
+`;
+
+exports[`the tools > reach an MCP client with the same artifacts operations 1`] = `
+"{
+  "topic": "artifacts",
+  "usage": "Call the tool named in each operation with { operation, input }, where input matches inputSchema.",
+  "operations": [
+    {
+      "operation": "list_artifacts",
+      "tool": "chatbot_read",
+      "description": "List the user's published HTML artifacts, newest first. Returns { count, artifacts: [ { id, title, visibility, version, createdAt, updatedAt, url } ] }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "operation": "read_artifact",
+      "tool": "chatbot_read",
+      "description": "Read one artifact with the HTML it was published with.\\nUse this before replace_artifact, which needs the complete new page.\\nReturns { artifact, html }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact artifact ID returned by list_artifacts or publish_artifact"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ]
+      }
+    },
+    {
+      "operation": "publish_artifact",
+      "tool": "chatbot_write",
+      "description": "Publish a new self-contained HTML page as an artifact and get its link.\\nScripts are removed and the page is sandboxed, so use HTML and CSS only.\\nPrivate artifacts open only for the signed-in owner; public ones open for anyone with the link.\\nReturns { message, artifact: { id, title, visibility, version, createdAt, updatedAt, url } }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Short page title, at most 160 characters"
+          },
+          "html": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1048576,
+            "description": "Complete self-contained HTML document, at most 1 MiB"
+          },
+          "visibility": {
+            "default": "private",
+            "description": "private (only the owner, signed in) or public (anyone with the link). Defaults to private",
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "html"
+        ]
+      }
+    },
+    {
+      "operation": "replace_artifact",
+      "tool": "chatbot_write",
+      "description": "Replace the title and HTML of an existing artifact, keeping its link. Omit visibility to keep the current one.\\nRead the current HTML with read_artifact first when only part of the page changes.\\nSend the complete new HTML; it replaces the whole page and bumps the version.\\nReturns { message, artifact }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Short page title, at most 160 characters"
+          },
+          "html": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1048576,
+            "description": "Complete self-contained HTML document, at most 1 MiB"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "description": "private or public. Omit it to keep the artifact's current visibility"
+          },
+          "artifact_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact artifact ID returned by list_artifacts or publish_artifact"
+          }
+        },
+        "required": [
+          "title",
+          "html",
+          "artifact_id"
+        ]
+      }
+    },
+    {
+      "operation": "set_artifact_visibility",
+      "tool": "chatbot_write",
+      "description": "Make one artifact private or public without changing its content. Returns { message, artifact }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact artifact ID returned by list_artifacts or publish_artifact"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "description": "private (only the owner, signed in) or public (anyone with the link)"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "visibility"
+        ]
+      }
+    },
+    {
+      "operation": "delete_artifact",
+      "tool": "chatbot_destructive",
+      "description": "Permanently delete one artifact; its link stops working. Returns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact artifact ID returned by list_artifacts or publish_artifact"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ]
+      }
+    }
+  ]
+}"
+`;
+
+exports[`the tools > reach an MCP client with the same bills operations 1`] = `
+"{
+  "topic": "bills",
+  "usage": "Call the tool named in each operation with { operation, input }, where input matches inputSchema.",
+  "operations": [
+    {
+      "operation": "create_monthly_expense",
+      "tool": "chatbot_write",
+      "description": "Create one recurring monthly bill for the authenticated user.\\nUse this when the user asks to register a fixed or recurring monthly obligation.\\nThe expected amount and due day are optional because bills may vary.\\nReturns { message, expense }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Short bill name"
+          },
+          "expected_amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Expected monthly amount, when known"
+          },
+          "due_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "Day of the month when the bill is due, when known"
+          },
+          "category": {
+            "description": "Exact expense category from get_expense_categories, when known",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "default_bank_account": {
+            "description": "Exact name from get_bank_accounts of the account that usually pays the bill, when known",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "month": {
+            "description": "First month of the bill in YYYY-MM format; omit for the current month",
+            "type": "string",
+            "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "operation": "update_monthly_expense",
+      "tool": "chatbot_write",
+      "description": "Change one recurring bill: its name, expected amount, due day, category or default bank account. Send only the fields that change.\\nThe change applies from month until the next month that already has its own version of the bill; repeat it for that month when it must change too. Earlier months keep the bill as it was.\\nUse the exact ID returned by list_monthly_expenses. Returns { message, expense }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expense_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact bill ID returned by list_monthly_expenses"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "New bill name"
+          },
+          "expected_amount": {
+            "description": "New expected amount",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "clear_expected_amount": {
+            "type": "boolean",
+            "description": "Set true to remove the expected amount"
+          },
+          "due_day": {
+            "description": "New due day of the month, from 1 to 31",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "clear_due_day": {
+            "type": "boolean",
+            "description": "Set true to remove the due day"
+          },
+          "category": {
+            "description": "New exact expense category from get_expense_categories",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "clear_category": {
+            "type": "boolean",
+            "description": "Set true to remove the category"
+          },
+          "default_bank_account": {
+            "description": "New exact name from get_bank_accounts of the account that usually pays the bill",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "clear_default_bank_account": {
+            "type": "boolean",
+            "description": "Set true to remove the default bank account"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "First month the change applies to, in YYYY-MM format; omit for the current month"
+          }
+        },
+        "required": [
+          "expense_id"
+        ]
+      }
+    },
+    {
+      "operation": "pay_monthly_expense",
+      "tool": "chatbot_write",
+      "description": "Pay one recurring bill from a bank account: records the bill's expected amount as an expense in the spreadsheet and marks the bill as paid for the month.\\nUse set_monthly_expense_paid instead when the payment is already in the spreadsheet or must not be recorded.\\nThe bill needs an expected amount; set it with update_monthly_expense first when it is missing or different. That also changes the following months, so set the usual amount again from the next month when it is a one-off.\\nPaying under another category changes the category of the bill itself, and the account becomes its default when it has none.\\nThe recorded expense stays linked to the bill and cannot be deleted by another operation, so confirm the account and amount with the user. A bill already marked as paid for the month is refused.\\nThe result includes bankAccountBalances, the current balance of every account.\\nReturns { message, expense, bankAccountBalances }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expense_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact bill ID returned by list_monthly_expenses"
+          },
+          "bank_account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Exact name from get_bank_accounts of the account that paid the bill"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Exact expense category from get_expense_categories. Send the bill's own category when it has one that is still listed there"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "ISO-8601 date of the payment"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Month of the bill in YYYY-MM format; omit for the current month"
+          }
+        },
+        "required": [
+          "expense_id",
+          "bank_account",
+          "category",
+          "date"
+        ]
+      }
+    },
+    {
+      "operation": "archive_monthly_expense",
+      "tool": "chatbot_destructive",
+      "description": "Remove one recurring bill from the current month on. It cannot be restored, but earlier months keep it.\\nUse the exact ID returned by list_monthly_expenses. Returns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expense_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact bill ID returned by list_monthly_expenses"
+          }
+        },
+        "required": [
+          "expense_id"
+        ]
+      }
+    },
+    {
+      "operation": "list_monthly_expenses",
+      "tool": "chatbot_read",
+      "description": "List recurring monthly bills and their paid status for one calendar month.\\nUse this before marking a bill when its ID is not already available in a recent tool result.\\nOmit month for the current month. Filter by All, Paid, or Unpaid when useful.\\nReturns { month, count, expenses }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Calendar month in YYYY-MM format; omit for the current month"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "All",
+              "Paid",
+              "Unpaid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "operation": "set_monthly_expense_paid",
+      "tool": "chatbot_write",
+      "description": "Mark one recurring bill as paid or unpaid for one calendar month.\\nUse the exact expense ID returned by list_monthly_expenses or add_transaction.\\nAfter an expense transaction suggests a possible bill match, call this only after the user explicitly confirms the match.\\nOmit month for the current month. Returns { message, expense }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expense_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "ID returned by list_monthly_expenses"
+          },
+          "is_paid": {
+            "type": "boolean",
+            "description": "True to mark paid; false to mark unpaid"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Calendar month in YYYY-MM format; omit for the current month"
+          }
+        },
+        "required": [
+          "expense_id",
+          "is_paid"
+        ]
+      }
+    }
+  ]
+}"
+`;
+
+exports[`the tools > reach an MCP client with the same finance operations 1`] = `
+"{
+  "topic": "finance",
+  "usage": "Call the tool named in each operation with { operation, input }, where input matches inputSchema.",
+  "operations": [
+    {
+      "operation": "add_cash_flow_spreadsheet_url",
+      "tool": "chatbot_write",
+      "description": "Start linking a Google financial planning spreadsheet to the user, or replacing the linked one. The app can only open a spreadsheet after the user grants access to that file, so this does not link it yet: it returns { message, url }. Send the url to the user and ask them to open it and choose the spreadsheet. Fails if the URL is invalid.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Google Spreadsheet URL"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "operation": "get_latest_transactions",
+      "tool": "chatbot_read",
+      "description": "Get transactions for the user.\\nOmit limit to return the full spreadsheet history.\\nProvide limit to return the most recent N transactions; there is no maximum.\\nItems are returned oldest-first within the result; the last item is the newest.\\nvalue is negative for an Expense. transferId marks the two entries of one transfer, and paymentId marks a bill payment.\\nReturns { count, transactions: [ { position, date, value, type, category, description, bankAccount, transferId?, paymentId? } ] }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Optional number of most recent transactions to return. Omit to return the full history. There is no maximum."
+          }
+        }
+      }
+    },
+    {
+      "operation": "get_last_transaction",
+      "tool": "chatbot_read",
+      "description": "Get the most recently appended transaction. Returns { transaction? }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "operation": "delete_last_transaction",
+      "tool": "chatbot_destructive",
+      "description": "Delete the last (most recent) transaction. Returns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "operation": "delete_transaction",
+      "tool": "chatbot_destructive",
+      "description": "Permanently delete one transaction of any date. Deleting an entry with transferId deletes both entries of the transfer. A transfer without transferId is two separate transactions: find and delete each one.\\nSend the transaction exactly as get_latest_transactions returned it. The call is refused when the spreadsheet changed since then; read it again and retry.\\nPositions shift after a delete, so read the transactions again before deleting another one. A bill payment cannot be deleted.\\nReturns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$"
+          },
+          "value": {
+            "type": "number"
+          },
+          "category": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "bankAccount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "date",
+          "value",
+          "category",
+          "description",
+          "bankAccount"
+        ],
+        "description": "The transaction exactly as get_latest_transactions returned it, with its signed value"
+      }
+    },
+    {
+      "operation": "update_transaction",
+      "tool": "chatbot_write",
+      "description": "Correct one transaction of any date: its type, date, value, category, description or bank account.\\ncurrent is the transaction exactly as get_latest_transactions returned it, and next is the complete corrected version. The call is refused when the spreadsheet changed since then; read it again and retry.\\nUse exact names from get_expense_categories, get_earning_categories and get_bank_accounts.\\nUse update_transfer for an entry with transferId. A bill payment must stay an Expense.\\nThe result includes bankAccountBalances, the current balance of every account.\\nReturns { message, bankAccountBalances }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$"
+              },
+              "value": {
+                "type": "number"
+              },
+              "category": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "bankAccount": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "position",
+              "date",
+              "value",
+              "category",
+              "description",
+              "bankAccount"
+            ],
+            "description": "The transaction exactly as get_latest_transactions returned it, with its signed value"
+          },
+          "next": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "Expense",
+                  "Earning"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$"
+              },
+              "value": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bankAccount": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "date",
+              "value",
+              "category",
+              "description",
+              "bankAccount"
+            ],
+            "description": "The complete corrected transaction. Repeat the fields that do not change. value is always positive: type says whether it is an Expense or an Earning"
+          }
+        },
+        "required": [
+          "current",
+          "next"
+        ]
+      }
+    },
+    {
+      "operation": "update_transfer",
+      "tool": "chatbot_write",
+      "description": "Correct both entries of one transfer together: its accounts, value, date or description.\\nSend the complete transfer and repeat the fields that do not change, because a change made after you read it is overwritten. In get_latest_transactions the source is the entry with the negative value.\\nThe result includes bankAccountBalances, the current balance of every account.\\nReturns { message, bankAccountBalances }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "transferId returned by get_latest_transactions"
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact source account name from get_bank_accounts"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact destination account name from get_bank_accounts"
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.01,
+            "description": "Amount transferred (positive number)"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "ISO-8601 date of the transfer"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Description of the transfer; may be an empty string"
+          }
+        },
+        "required": [
+          "transfer_id",
+          "from",
+          "to",
+          "value",
+          "date",
+          "description"
+        ]
+      }
+    },
+    {
+      "operation": "add_transaction",
+      "tool": "chatbot_write",
+      "description": "Append a transaction specifying its type. Category and bankAccount are automatically resolved via classification using available categories and bank accounts.\\nFor an Expense, the result also includes unpaidMonthlyExpenses for the current month.\\nCompare the transaction description, user message, value, category, and bank account with those candidates.\\nIf exactly one is a plausible match, finish by calling reply_with_options to ask whether it should be marked paid. Do not mark it automatically.\\nIf several are plausible, ask the user to choose. If none plausibly match, do not mention the checklist.\\nThe result includes bankAccountBalances: the current balance of every account, read once after every record in the response finished. Records sent together in one response can run at the same time and are written in the order they were sent.\\nReturns { message, type, category, bankAccount, description, date, value, unpaidMonthlyExpenses, bankAccountBalances }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "Expense",
+              "Earning"
+            ],
+            "description": "Transaction type: Expense or Earning"
+          },
+          "user_message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Full original user message text with all context and nuances; pass exactly what the user sent"
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Monetary value (positive number)"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "ISO-8601 date (if not explicit, omit this field)"
+          }
+        },
+        "required": [
+          "type",
+          "user_message",
+          "value"
+        ]
+      }
+    },
+    {
+      "operation": "transfer_between_bank_accounts",
+      "tool": "chatbot_write",
+      "description": "Transfer a fixed amount from one bank account to another. Creates two entries: an expense on the source account and an earning on the destination account. Bank accounts are resolved via classification, while the transfer category is read from the spreadsheet. Use this for credit card payments or any movement of money between accounts.\\nThe result includes bankAccountBalances: the current balance of every account, read once after every record in the response finished. Records sent together in one response can run at the same time and are written in the order they were sent.\\nReturns { message, from, to, category, description, date, value, bankAccountBalances }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Full original user message text with all context and nuances; pass exactly what the user sent"
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Amount to transfer (positive number)"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "Optional ISO-8601 date (if not explicit, omit this field)"
+          }
+        },
+        "required": [
+          "user_message",
+          "value"
+        ]
+      }
+    },
+    {
+      "operation": "get_expense_categories",
+      "tool": "chatbot_read",
+      "description": "List expense categories. Returns { count, categories }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "operation": "get_earning_categories",
+      "tool": "chatbot_read",
+      "description": "List earning categories. Returns { count, categories }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "operation": "get_bank_accounts",
+      "tool": "chatbot_read",
+      "description": "List bank accounts referenced. Returns { count, banks }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "operation": "get_bank_accounts_status",
+      "tool": "chatbot_read",
+      "description": "List bank accounts with nonzero balances for a month. If date is omitted, uses the current date. Returns { count, bankAccounts: [ { bankAccount, balance } ] }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "Optional ISO-8601 date for the target month"
+          }
+        }
+      }
+    },
+    {
+      "operation": "sync_bank_account_balance",
+      "tool": "chatbot_write",
+      "description": "Reconcile a bank account's tracked balance with the real balance reported by the user. Automatically computes the difference and creates an earning (if money appeared, e.g. interest) or expense (if money disappeared) transaction to bring the spreadsheet in sync. Bank account, category, and description are automatically resolved via classification.\\nThe result includes bankAccountBalances: the current balance of every account, read once after every record in the response finished. Records sent together in one response can run at the same time and are written in the order they were sent.\\nReturns { message, bankAccountBalances }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Full original user message text with all context and nuances; pass exactly what the user sent"
+          },
+          "current_balance": {
+            "type": "number",
+            "description": "The real current balance of the bank account as reported by the user"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "Optional ISO-8601 date (if not explicit, omit this field)"
+          }
+        },
+        "required": [
+          "user_message",
+          "current_balance"
+        ]
+      }
+    }
+  ]
+}"
+`;
+
+exports[`the tools > reach an MCP client with the same general operations 1`] = `
+"{
+  "topic": "general",
+  "usage": "Call the tool named in each operation with { operation, input }, where input matches inputSchema.",
+  "operations": [
+    {
+      "operation": "get_current_datetime",
+      "tool": "chatbot_read",
+      "description": "Return the current date and time for the user's time zone.\\nCall this first and wait for its result before interpreting a current or relative date or time.\\nUse it for expressions such as today, tomorrow, next Friday, one month from now, or a date without a year.\\nDo not use it when the user provides a complete absolute date.\\nReturns { currentDate, currentDateTimeUtc, timeZone }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ]
+}"
+`;
+
+exports[`the tools > reach an MCP client with the same kanban operations 1`] = `
+"{
+  "topic": "kanban",
+  "usage": "Call the tool named in each operation with { operation, input }, where input matches inputSchema.",
+  "operations": [
+    {
+      "operation": "get_kanban_board",
+      "tool": "chatbot_read",
+      "description": "Read the user's whole Kanban board: columns from left to right, tags (the labels of a card) and cards with their Markdown description.\\nUse this first to find the exact IDs every other Kanban operation needs.\\nEach card points to its column with columnId and to its tags with tagIds. position 0 is the first column or the top card.\\nReturns { board: { id, name, columns, tags, cards } }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "operation": "create_kanban_card",
+      "tool": "chatbot_write",
+      "description": "Create one card in a column of the Kanban board, optionally with tags (labels) and a due date.\\nTags must already exist: reuse one from get_kanban_board, or call create_kanban_tag first.\\nReturns { message, card }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "column_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact ID of the target column returned by get_kanban_board"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Short card title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "Optional details in standard Markdown"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "Optional ISO-8601 due date"
+          },
+          "tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Optional exact tag IDs returned by get_kanban_board or create_kanban_tag"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "top",
+              "bottom"
+            ],
+            "description": "Where the card lands in the column. Omit it for the bottom"
+          }
+        },
+        "required": [
+          "column_id",
+          "title"
+        ]
+      }
+    },
+    {
+      "operation": "update_kanban_card",
+      "tool": "chatbot_write",
+      "description": "Change one card: its title, description, due date or tags. Send only the fields that change.\\ndescription and tag_ids replace everything, so read the board first and include what must stay.\\nUse move_kanban_card to change its column or position.\\nReturns { message, card }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact card ID returned by get_kanban_board"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "New card title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "Complete new Markdown description. Send an empty string to clear it"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "New ISO-8601 due date"
+          },
+          "clear_due_date": {
+            "type": "boolean",
+            "description": "Set true to remove the due date"
+          },
+          "tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Complete new set of tag IDs, including the ones to keep. Send an empty array to remove every tag"
+          }
+        },
+        "required": [
+          "card_id"
+        ]
+      }
+    },
+    {
+      "operation": "move_kanban_card",
+      "tool": "chatbot_write",
+      "description": "Move one card to another column, or to another position in its own column. The other cards make room for it.\\nReturns { message, card: { id, columnId, position } } with the final position.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact card ID returned by get_kanban_board"
+          },
+          "column_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact ID of the target column. Send the card's own column to only reorder it"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Position in the target column, where 0 is the top. A number past the last card means the bottom"
+          }
+        },
+        "required": [
+          "card_id",
+          "column_id",
+          "position"
+        ]
+      }
+    },
+    {
+      "operation": "delete_kanban_card",
+      "tool": "chatbot_destructive",
+      "description": "Permanently delete one card. Returns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact card ID returned by get_kanban_board"
+          }
+        },
+        "required": [
+          "card_id"
+        ]
+      }
+    },
+    {
+      "operation": "create_kanban_column",
+      "tool": "chatbot_write",
+      "description": "Create one column at the right end of the board. Returns { message, column }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Column name"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "operation": "rename_kanban_column",
+      "tool": "chatbot_write",
+      "description": "Rename one column. Returns { message, column }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "column_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact column ID returned by get_kanban_board"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "New column name"
+          }
+        },
+        "required": [
+          "column_id",
+          "name"
+        ]
+      }
+    },
+    {
+      "operation": "reorder_kanban_columns",
+      "tool": "chatbot_write",
+      "description": "Change the order of the columns by sending every column ID in the new order. Returns { message, columns }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "column_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Every column ID of the board exactly once, in the new order from left to right"
+          }
+        },
+        "required": [
+          "column_ids"
+        ]
+      }
+    },
+    {
+      "operation": "delete_kanban_column",
+      "tool": "chatbot_destructive",
+      "description": "Permanently delete one column and every card in it.\\nTo keep the cards, move them to another column first. Tell the user how many cards will be lost before confirming.\\nReturns { message, columns } with the columns that remain.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "column_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact column ID returned by get_kanban_board"
+          }
+        },
+        "required": [
+          "column_id"
+        ]
+      }
+    },
+    {
+      "operation": "create_kanban_tag",
+      "tool": "chatbot_write",
+      "description": "Create one tag (a colored label) on the board, so cards can use it.\\nCheck get_kanban_board first: two tags cannot have the same name.\\nReturns { message, tag }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Tag name, unique on the board ignoring case"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "blue",
+              "green",
+              "amber",
+              "red",
+              "teal",
+              "purple"
+            ],
+            "description": "Tag color"
+          }
+        },
+        "required": [
+          "name",
+          "color"
+        ]
+      }
+    },
+    {
+      "operation": "update_kanban_tag",
+      "tool": "chatbot_write",
+      "description": "Rename or recolor one tag on every card that uses it. Returns { message, tag }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tag_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact tag ID returned by get_kanban_board"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "New tag name, unique on the board ignoring case"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "blue",
+              "green",
+              "amber",
+              "red",
+              "teal",
+              "purple"
+            ],
+            "description": "New tag color"
+          }
+        },
+        "required": [
+          "tag_id"
+        ]
+      }
+    },
+    {
+      "operation": "delete_kanban_tag",
+      "tool": "chatbot_destructive",
+      "description": "Permanently delete one tag and remove it from every card. The cards stay. Returns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tag_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact tag ID returned by get_kanban_board"
+          }
+        },
+        "required": [
+          "tag_id"
+        ]
+      }
+    }
+  ]
+}"
+`;
+
+exports[`the tools > reach an MCP client with the same notes operations 1`] = `
+"{
+  "topic": "notes",
+  "usage": "Call the tool named in each operation with { operation, input }, where input matches inputSchema.",
+  "operations": [
+    {
+      "operation": "create_note",
+      "tool": "chatbot_write",
+      "description": "Create one named personal note for the authenticated user.\\nUse this for ideas, references, links, durable prose, or anything worth saving that is not a concrete task with a completion lifecycle.\\nA brief or rough capture may be expanded into clear standard Markdown, but preserve the user's meaning, facts, uncertainty, links, and language. Do not invent details.\\nUse a concise descriptive name and structure the Markdown for future readability.\\nReturns { message, note }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Short note name"
+          },
+          "markdown": {
+            "type": "string",
+            "description": "The complete note in standard Markdown. Preserve the user's intent and facts while making a rough capture easier to remember and read"
+          }
+        },
+        "required": [
+          "name",
+          "markdown"
+        ]
+      }
+    },
+    {
+      "operation": "list_notes",
+      "tool": "chatbot_read",
+      "description": "List the user's notes, optionally filtered by a search term.\\nUse this to find the exact note ID before reading or appending to a note.\\nReturns metadata and short previews, not full note bodies.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional search across note names and Markdown content"
+          }
+        }
+      }
+    },
+    {
+      "operation": "read_note",
+      "tool": "chatbot_read",
+      "description": "Read one complete note using the exact ID returned by list_notes.\\nThe stored body is standard Markdown. Present it faithfully in the formatting supported by the current chat channel without changing its meaning.\\nReturns { note }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact note ID returned by list_notes"
+          }
+        },
+        "required": [
+          "note_id"
+        ]
+      }
+    },
+    {
+      "operation": "append_to_note",
+      "tool": "chatbot_write",
+      "description": "Append standard Markdown to the bottom of one existing note.\\nUse the exact ID returned by list_notes.\\nThis operation never rewrites or reformats the existing note. Preserve the user's intent and append only the requested information.\\nBecause it is additive and preserves existing content, execute it immediately when the user asks; do not ask for destructive-action confirmation.\\nReturns { message, note }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact note ID returned by list_notes"
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Standard Markdown to append without rewriting the existing note"
+          }
+        },
+        "required": [
+          "note_id",
+          "markdown"
+        ]
+      }
+    },
+    {
+      "operation": "update_note",
+      "tool": "chatbot_write",
+      "description": "Rename one note or replace its whole Markdown body.\\nUse the exact ID returned by list_notes. Read the note first and send the complete new body, because markdown replaces everything.\\nPrefer append_to_note when the user only wants to add information.\\nReturns { message, note }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact note ID returned by list_notes"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New note name"
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Complete new Markdown body. It replaces the whole existing body"
+          }
+        },
+        "required": [
+          "note_id"
+        ]
+      }
+    },
+    {
+      "operation": "delete_note",
+      "tool": "chatbot_destructive",
+      "description": "Permanently delete one note by the exact ID returned by list_notes. Returns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact note ID returned by list_notes"
+          }
+        },
+        "required": [
+          "note_id"
+        ]
+      }
+    }
+  ]
+}"
+`;
+
+exports[`the tools > reach an MCP client with the same todos operations 1`] = `
+"{
+  "topic": "todos",
+  "usage": "Call the tool named in each operation with { operation, input }, where input matches inputSchema.",
+  "operations": [
+    {
+      "operation": "create_todos",
+      "tool": "chatbot_write",
+      "description": "Create one or more todos for the authenticated user.\\nUse this only for actionable tasks the user intends to complete, especially when a date or deadline is involved.\\nUse create_note instead for ideas, references, links, durable prose, or information saved without a concrete action.\\nOne message may contain multiple todos. Extract each actionable item.\\nPrefer one call with multiple todo objects when there is more than one.\\nUse a short, clear, action-oriented name.\\nAdd description only when important details would be lost from the name.\\nSet dueDate only when the user explicitly gives or clearly implies a date.\\nDo not create todos for casual conversation unless the intent to save an action is clear.\\nReturns { message, todos }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "todos": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Short actionable todo title"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Optional detail. Leave empty when the title captures the whole request"
+                },
+                "dueDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+                  "description": "Optional ISO-8601 due date. Omit when the user does not provide a due date"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "Pending",
+                    "Completed"
+                  ],
+                  "description": "Initial todo status, normally Pending"
+                }
+              },
+              "required": [
+                "name",
+                "status"
+              ]
+            },
+            "description": "Todos extracted from the user message or recent context"
+          }
+        },
+        "required": [
+          "todos"
+        ]
+      }
+    },
+    {
+      "operation": "list_todos",
+      "tool": "chatbot_read",
+      "description": "List todos for the user filtered by status. Returns { count, todos }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Completed"
+            ],
+            "description": "Filter todos by status"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    },
+    {
+      "operation": "update_todo",
+      "tool": "chatbot_write",
+      "description": "Change one todo: rename it, change its description, set or clear its due date, or complete or reopen it.\\nUse the exact ID returned by list_todos. Send only the fields that change.\\nReturns { message, todo }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "todo_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact todo ID returned by list_todos"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New todo title"
+          },
+          "description": {
+            "type": "string",
+            "description": "New description. Send an empty string to clear it"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+            "description": "New ISO-8601 due date"
+          },
+          "clear_due_date": {
+            "type": "boolean",
+            "description": "Set true to remove the due date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Completed"
+            ],
+            "description": "Completed to finish the todo, Pending to reopen it"
+          }
+        },
+        "required": [
+          "todo_id"
+        ]
+      }
+    },
+    {
+      "operation": "delete_todo",
+      "tool": "chatbot_destructive",
+      "description": "Permanently delete one todo by the exact ID returned by list_todos. Returns { message }.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "todo_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Exact todo ID returned by list_todos"
+          }
+        },
+        "required": [
+          "todo_id"
+        ]
+      }
+    }
+  ]
+}"
+`;
+
+exports[`the tools > reach the chat model with the same names, order, texts and schemas 1`] = `
+"[
+  {
+    "name": "get_current_datetime",
+    "isMutating": false,
+    "description": "Return the current date and time for the user's time zone.\\nCall this first and wait for its result before interpreting a current or relative date or time.\\nUse it for expressions such as today, tomorrow, next Friday, one month from now, or a date without a year.\\nDo not use it when the user provides a complete absolute date.\\nReturns { currentDate, currentDateTimeUtc, timeZone }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "reply_with_options",
+    "isMutating": false,
+    "description": "Send your final reply as one WhatsApp message with tappable buttons under it.\\n\`message\` is the whole message body and each entry of \`options\` becomes one button.\\nCall it alone, after every other tool has finished. Text written outside this call is delivered as a separate message before the buttons, so the user reads the reply twice. Put everything you want to say inside \`message\`.\\nWhatsApp refuses the whole message when a button label is longer than 20 characters. Keep each label to 1 to 3 short words, such as \\"Sim\\", \\"Não\\", \\"Confirmar\\" or \\"Cancelar\\".",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The whole message body shown above the buttons. Include everything for this reply, such as what was done and the balances, and end with the question."
+        },
+        "options": {
+          "minItems": 1,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "Button label, at most 20 characters."
+          },
+          "description": "1 to 3 button labels."
+        }
+      },
+      "required": [
+        "message",
+        "options"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_monthly_expense",
+    "isMutating": true,
+    "description": "Create one recurring monthly bill for the authenticated user.\\nUse this when the user asks to register a fixed or recurring monthly obligation.\\nThe expected amount and due day are optional because bills may vary.\\nReturns { message, expense }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Short bill name"
+        },
+        "expected_amount": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Expected monthly amount, when known"
+        },
+        "due_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31,
+          "description": "Day of the month when the bill is due, when known"
+        },
+        "category": {
+          "description": "Exact expense category from get_expense_categories, when known",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "default_bank_account": {
+          "description": "Exact name from get_bank_accounts of the account that usually pays the bill, when known",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "month": {
+          "description": "First month of the bill in YYYY-MM format; omit for the current month",
+          "type": "string",
+          "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_monthly_expenses",
+    "isMutating": false,
+    "description": "List recurring monthly bills and their paid status for one calendar month.\\nUse this before marking a bill when its ID is not already available in a recent tool result.\\nOmit month for the current month. Filter by All, Paid, or Unpaid when useful.\\nReturns { month, count, expenses }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "month": {
+          "type": "string",
+          "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$",
+          "description": "Calendar month in YYYY-MM format; omit for the current month"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "All",
+            "Paid",
+            "Unpaid"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "set_monthly_expense_paid",
+    "isMutating": true,
+    "description": "Mark one recurring bill as paid or unpaid for one calendar month.\\nUse the exact expense ID returned by list_monthly_expenses or add_transaction.\\nAfter an expense transaction suggests a possible bill match, call this only after the user explicitly confirms the match.\\nOmit month for the current month. Returns { message, expense }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "expense_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "ID returned by list_monthly_expenses"
+        },
+        "is_paid": {
+          "type": "boolean",
+          "description": "True to mark paid; false to mark unpaid"
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$",
+          "description": "Calendar month in YYYY-MM format; omit for the current month"
+        }
+      },
+      "required": [
+        "expense_id",
+        "is_paid"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "add_cash_flow_spreadsheet_url",
+    "isMutating": false,
+    "description": "Start linking a Google financial planning spreadsheet to the user, or replacing the linked one. The app can only open a spreadsheet after the user grants access to that file, so this does not link it yet: it returns { message, url }. Send the url to the user and ask them to open it and choose the spreadsheet. Fails if the URL is invalid.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Google Spreadsheet URL"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_latest_transactions",
+    "isMutating": false,
+    "description": "Get transactions for the user.\\nOmit limit to return the full spreadsheet history.\\nProvide limit to return the most recent N transactions; there is no maximum.\\nItems are returned oldest-first within the result; the last item is the newest.\\nvalue is negative for an Expense. transferId marks the two entries of one transfer, and paymentId marks a bill payment.\\nReturns { count, transactions: [ { position, date, value, type, category, description, bankAccount, transferId?, paymentId? } ] }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Optional number of most recent transactions to return. Omit to return the full history. There is no maximum."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_last_transaction",
+    "isMutating": false,
+    "description": "Get the most recently appended transaction. Returns { transaction? }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "delete_last_transaction",
+    "isMutating": true,
+    "description": "Delete the last (most recent) transaction. Returns { message }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "add_transaction",
+    "isMutating": true,
+    "description": "Append a transaction specifying its type. Category and bankAccount are automatically resolved via classification using available categories and bank accounts.\\nFor an Expense, the result also includes unpaidMonthlyExpenses for the current month.\\nCompare the transaction description, user message, value, category, and bank account with those candidates.\\nIf exactly one is a plausible match, finish by calling reply_with_options to ask whether it should be marked paid. Do not mark it automatically.\\nIf several are plausible, ask the user to choose. If none plausibly match, do not mention the checklist.\\nThe result includes bankAccountBalances: the current balance of every account, read once after every record in the response finished. Records sent together in one response can run at the same time and are written in the order they were sent.\\nReturns { message, type, category, bankAccount, description, date, value, unpaidMonthlyExpenses, bankAccountBalances }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "Expense",
+            "Earning"
+          ],
+          "description": "Transaction type: Expense or Earning"
+        },
+        "user_message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Full original user message text with all context and nuances; pass exactly what the user sent"
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Monetary value (positive number)"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+          "description": "ISO-8601 date (if not explicit, omit this field)"
+        }
+      },
+      "required": [
+        "type",
+        "user_message",
+        "value"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "transfer_between_bank_accounts",
+    "isMutating": true,
+    "description": "Transfer a fixed amount from one bank account to another. Creates two entries: an expense on the source account and an earning on the destination account. Bank accounts are resolved via classification, while the transfer category is read from the spreadsheet. Use this for credit card payments or any movement of money between accounts.\\nThe result includes bankAccountBalances: the current balance of every account, read once after every record in the response finished. Records sent together in one response can run at the same time and are written in the order they were sent.\\nReturns { message, from, to, category, description, date, value, bankAccountBalances }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "user_message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Full original user message text with all context and nuances; pass exactly what the user sent"
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Amount to transfer (positive number)"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+          "description": "Optional ISO-8601 date (if not explicit, omit this field)"
+        }
+      },
+      "required": [
+        "user_message",
+        "value"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_expense_categories",
+    "isMutating": false,
+    "description": "List expense categories. Returns { count, categories }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_earning_categories",
+    "isMutating": false,
+    "description": "List earning categories. Returns { count, categories }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_bank_accounts",
+    "isMutating": false,
+    "description": "List bank accounts referenced. Returns { count, banks }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_bank_accounts_status",
+    "isMutating": false,
+    "description": "List bank accounts with nonzero balances for a month. If date is omitted, uses the current date. Returns { count, bankAccounts: [ { bankAccount, balance } ] }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+          "description": "Optional ISO-8601 date for the target month"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "sync_bank_account_balance",
+    "isMutating": true,
+    "description": "Reconcile a bank account's tracked balance with the real balance reported by the user. Automatically computes the difference and creates an earning (if money appeared, e.g. interest) or expense (if money disappeared) transaction to bring the spreadsheet in sync. Bank account, category, and description are automatically resolved via classification.\\nThe result includes bankAccountBalances: the current balance of every account, read once after every record in the response finished. Records sent together in one response can run at the same time and are written in the order they were sent.\\nReturns { message, bankAccountBalances }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "user_message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Full original user message text with all context and nuances; pass exactly what the user sent"
+        },
+        "current_balance": {
+          "type": "number",
+          "description": "The real current balance of the bank account as reported by the user"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+          "description": "Optional ISO-8601 date (if not explicit, omit this field)"
+        }
+      },
+      "required": [
+        "user_message",
+        "current_balance"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_todos",
+    "isMutating": true,
+    "description": "Create one or more todos for the authenticated user.\\nUse this only for actionable tasks the user intends to complete, especially when a date or deadline is involved.\\nUse create_note instead for ideas, references, links, durable prose, or information saved without a concrete action.\\nOne message may contain multiple todos. Extract each actionable item.\\nPrefer one call with multiple todo objects when there is more than one.\\nUse a short, clear, action-oriented name.\\nAdd description only when important details would be lost from the name.\\nSet dueDate only when the user explicitly gives or clearly implies a date.\\nDo not create todos for casual conversation unless the intent to save an action is clear.\\nReturns { message, todos }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "todos": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Short actionable todo title"
+              },
+              "description": {
+                "type": "string",
+                "description": "Optional detail. Leave empty when the title captures the whole request"
+              },
+              "dueDate": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))$",
+                "description": "Optional ISO-8601 due date. Omit when the user does not provide a due date"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Pending",
+                  "Completed"
+                ],
+                "description": "Initial todo status, normally Pending"
+              }
+            },
+            "required": [
+              "name",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Todos extracted from the user message or recent context"
+        }
+      },
+      "required": [
+        "todos"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_todos",
+    "isMutating": false,
+    "description": "List todos for the user filtered by status. Returns { count, todos }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pending",
+            "Completed"
+          ],
+          "description": "Filter todos by status"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_note",
+    "isMutating": true,
+    "description": "Create one named personal note for the authenticated user.\\nUse this for ideas, references, links, durable prose, or anything worth saving that is not a concrete task with a completion lifecycle.\\nA brief or rough capture may be expanded into clear standard Markdown, but preserve the user's meaning, facts, uncertainty, links, and language. Do not invent details.\\nUse a concise descriptive name and structure the Markdown for future readability.\\nReturns { message, note }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Short note name"
+        },
+        "markdown": {
+          "type": "string",
+          "description": "The complete note in standard Markdown. Preserve the user's intent and facts while making a rough capture easier to remember and read"
+        }
+      },
+      "required": [
+        "name",
+        "markdown"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_notes",
+    "isMutating": false,
+    "description": "List the user's notes, optionally filtered by a search term.\\nUse this to find the exact note ID before reading or appending to a note.\\nReturns metadata and short previews, not full note bodies.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "search": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional search across note names and Markdown content"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_note",
+    "isMutating": false,
+    "description": "Read one complete note using the exact ID returned by list_notes.\\nThe stored body is standard Markdown. Present it faithfully in the formatting supported by the current chat channel without changing its meaning.\\nReturns { note }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "note_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Exact note ID returned by list_notes"
+        }
+      },
+      "required": [
+        "note_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "append_to_note",
+    "isMutating": true,
+    "description": "Append standard Markdown to the bottom of one existing note.\\nUse the exact ID returned by list_notes.\\nThis operation never rewrites or reformats the existing note. Preserve the user's intent and append only the requested information.\\nBecause it is additive and preserves existing content, execute it immediately when the user asks; do not ask for destructive-action confirmation.\\nReturns { message, note }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "note_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Exact note ID returned by list_notes"
+        },
+        "markdown": {
+          "type": "string",
+          "description": "Standard Markdown to append without rewriting the existing note"
+        }
+      },
+      "required": [
+        "note_id",
+        "markdown"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "delete_user_by_chat_channel_address",
+    "isMutating": true,
+    "description": "Delete the current user and all related data. Returns { message }.",
+    "parameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  }
+]"
+`;

@@ -2,9 +2,9 @@ import { createInterface } from "node:readline/promises";
 import type { AuthInteraction, AuthPrompt } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { z } from "zod";
-import { createPiCredentialStore } from "~/server/modules/chat/gateways/pi.credential-store";
-import { PostgresAiCredentialStore } from "~/server/modules/chat/gateways/postgres.ai-credential-store";
-import { AiCredentialEncryption } from "~/server/modules/chat/utils/ai-credential-encryption";
+import { createPiCredentialStore } from "~/modules/chat/server/gateways/pi.credential-store";
+import { AiCredentialRepository } from "~/modules/chat/server/repositories/ai-credential.repository";
+import { AiCredentialEncryption } from "~/modules/chat/server/utils/ai-credential-encryption";
 import { loadConfig } from "~/server/shared/config/config";
 import { Database } from "~/server/shared/database/postgres.database";
 import { loadModeEnv, resolveMode } from "../../plugins/env";
@@ -59,13 +59,12 @@ const terminal = createInterface({
 
 try {
   const idUser = await resolveUserId(database, userIdArgument());
-  const store = new PostgresAiCredentialStore(
+  const credentials = new AiCredentialRepository(
     database,
     new AiCredentialEncryption(config.credentialEncryption.key),
-    idUser,
   );
   const models = builtinModels({
-    credentials: createPiCredentialStore(store),
+    credentials: createPiCredentialStore(credentials, idUser),
     authContext: {
       env: async () => undefined,
       fileExists: async () => false,

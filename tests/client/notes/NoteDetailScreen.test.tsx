@@ -2,11 +2,11 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { forwardRef, useImperativeHandle, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { NoteDetailScreen } from "~/client/modules/notes/screens/NoteDetailScreen";
+import { NoteDetailScreen } from "~/modules/notes/client/screens/NoteDetailScreen";
 import type {
   NoteDTO,
   NoteSummaryResponseDTO,
-} from "~/contracts/http/notes/note";
+} from "~/modules/notes/contracts/http/note";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const { appState, note, useBlocker } = vi.hoisted(() => {
@@ -53,7 +53,7 @@ vi.mock("~/client/shared/stores/app", () => ({
 }));
 
 vi.mock(
-  "~/client/modules/notes/screens/NoteDetailScreen/MarkdownNoteEditor.client",
+  "~/modules/notes/client/screens/NoteDetailScreen/MarkdownNoteEditor.client",
   () => ({
     MarkdownNoteEditor: forwardRef<
       { setMarkdown: (markdown: string) => void },

@@ -1,6 +1,4 @@
-import type { ApiErrorResponseDTO } from "~/contracts/http/shared/api-error";
-
-export type ApplicationFailure = ApiErrorResponseDTO;
+import type { ApiErrorResponseDTO } from "~/shared/contracts/http/api-error";
 
 export class AppError extends Error {
   constructor(
@@ -13,8 +11,8 @@ export class AppError extends Error {
     super(message);
   }
 
-  toResponse(): ApplicationFailure {
-    const response: ApplicationFailure = {
+  toResponse(): ApiErrorResponseDTO {
+    const response: ApiErrorResponseDTO = {
       message: this.message,
       action: this.action,
       name: this.name,
@@ -77,17 +75,6 @@ export class ConflictException extends AppError {
       action ?? "Refresh the resource and try again.",
       "ConflictException",
       409,
-    );
-  }
-}
-
-export class MethodNotAllowedException extends AppError {
-  constructor(message?: string, action?: string) {
-    super(
-      message ?? "The method is not allowed.",
-      action ?? "Check the HTTP method for this endpoint.",
-      "MethodNotAllowedException",
-      405,
     );
   }
 }

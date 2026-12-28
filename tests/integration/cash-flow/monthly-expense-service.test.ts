@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { MonthlyExpenseRepository } from "~/server/modules/cash-flow/repositories/monthly-expense.repository";
-import { MonthlyExpenseService } from "~/server/modules/cash-flow/services/monthly-expense.service";
+import { MonthlyExpenseRepository } from "~/modules/cash-flow/server/repositories/monthly-expense.repository";
+import { MonthlyExpenseService } from "~/modules/cash-flow/server/services/monthly-expense.service";
 import { NotFoundException } from "~/server/shared/errors/application-errors";
 import { orquestrator } from "~/tests/support/orchestrator";
 

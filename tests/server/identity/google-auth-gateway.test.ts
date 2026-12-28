@@ -1,6 +1,6 @@
 import { auth } from "@googleapis/oauth2";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { GoogleAuthGateway } from "~/server/modules/identity/gateways/google.auth";
+import { GoogleAuthGateway } from "~/modules/identity/server/gateways/google.auth";
 
 describe("GoogleAuthGateway", () => {
   afterEach(() => vi.restoreAllMocks());

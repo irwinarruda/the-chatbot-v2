@@ -1,13 +1,15 @@
 import { sheets, type sheets_v4 } from "@googleapis/sheets";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { SaveSpreadsheetTransferDTO } from "~/contracts/http/cash-flow/cash-flow-transfer";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import type { TransactionDTO } from "~/server/modules/cash-flow/gateways/cash-flow-spreadsheet";
-import { GoogleCashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/google.cash-flow-spreadsheet";
+import type {
+  SaveSpreadsheetTransferDTO,
+  TransactionDTO,
+} from "~/modules/cash-flow/domain/cash-flow-transaction";
+import { GoogleCashFlowSpreadsheetGateway } from "~/modules/cash-flow/server/gateways/google.cash-flow-spreadsheet";
 import {
   ServiceException,
   TooManyRequestsException,
 } from "~/server/shared/errors/application-errors";
+import { ValidationException } from "~/shared/domain/domain-errors";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 vi.mock("@googleapis/sheets", { spy: true });
@@ -372,7 +374,10 @@ describe("Google Sheets limits and failures", () => {
     (gateway: GoogleCashFlowSpreadsheetGateway) => Promise<unknown>,
   ][] = [
     ["the journal", (gateway) => gateway.getAllTransactions(transfer)],
-    ["the dashboard", (gateway) => gateway.getDashboard(transfer)],
+    [
+      "the dashboard",
+      (gateway) => gateway.getDashboard(transfer, transfer.date),
+    ],
     ["the lists", (gateway) => gateway.getLists(transfer)],
     [
       "an edit",

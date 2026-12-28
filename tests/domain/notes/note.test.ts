@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { Note } from "~/domain/notes/note";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { Note } from "~/modules/notes/domain/note";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("Note", () => {
   test("preserves Markdown exactly when creating and replacing content", () => {

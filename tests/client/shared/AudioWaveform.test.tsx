@@ -1,10 +1,10 @@
 import { render } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import type { Prefs } from "~/client/shared/app/entities/Prefs";
 import { AudioWaveform } from "~/client/shared/components/AudioWaveform";
+import type { PrefsDTO } from "~/shared/contracts/http/prefs";
 
 const mocked = vi.hoisted(() => ({
-  prefs: { locale: "en", theme: "dark", palette: "barro" } as Prefs,
+  prefs: { locale: "en", theme: "dark", palette: "barro" } as PrefsDTO,
   create: vi.fn(() => ({
     on: vi.fn(() => () => {}),
     destroy: vi.fn(),
