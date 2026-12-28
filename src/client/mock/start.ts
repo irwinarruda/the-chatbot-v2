@@ -1,11 +1,11 @@
 import { createMiddleware, createStart } from "@tanstack/react-start";
-import type { WebAuthTokenPayloadDTO } from "~/modules/identity/contracts/http/identity";
+import type { User } from "~/modules/identity/domain/user";
 import { resolvePrefs } from "~/shared/contracts/http/prefs-cookie";
 
 export const ServerPathPrefixes = ["/api/", "/g/", "/.well-known/"];
 
 interface WebAuthContext {
-  webAuth: WebAuthTokenPayloadDTO;
+  webUser?: User;
 }
 
 const prefsMiddleware = createMiddleware({ type: "request" }).server(
@@ -19,7 +19,7 @@ const noBackendMiddleware = createMiddleware({
   type: "request",
 }).server<WebAuthContext>(async ({ next, pathname }) => {
   if (!isServerPath(pathname)) {
-    return next({ context: {} as WebAuthContext });
+    return next({ context: {} });
   }
   throw Response.json(
     { message: `Mock mode has no backend: ${pathname}` },

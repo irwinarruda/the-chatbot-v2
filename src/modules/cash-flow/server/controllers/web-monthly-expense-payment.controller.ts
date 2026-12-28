@@ -3,6 +3,7 @@ import { monthlyExpenseEndpoints } from "~/modules/cash-flow/contracts/http/mont
 import { toMonthlyExpenseResponse } from "~/modules/cash-flow/contracts/http/monthly-expense-mapper";
 import { getServer } from "~/server/production";
 import { handle } from "~/server/shared/http/utils/handle";
+import { requireWebUser } from "~/server/shared/http/utils/web-user";
 
 export const Route = createFileRoute(
   "/api/v1/web/monthly-expenses/$expenseId/payment",
@@ -14,7 +15,7 @@ export const Route = createFileRoute(
         async ({ params, body, context }) => {
           const { monthlyExpenses } = getServer().services;
           const expense = await monthlyExpenses.setMonthlyExpensePaid(
-            context.webAuth.userId,
+            requireWebUser(context).id,
             params.expenseId,
             body.isPaid,
             body.month,

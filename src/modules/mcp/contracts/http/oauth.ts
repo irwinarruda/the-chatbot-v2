@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLoopbackHost } from "~/modules/mcp/domain/oauth-connection";
 
 export const MCP_PATH = "/api/v1/mcp";
 export const OAUTH_AUTHORIZE_PATH = "/api/v1/oauth/authorize";
@@ -146,6 +147,5 @@ function isAllowedRedirectUri(value: string): boolean {
   const url = new URL(value);
   if (url.hash) return false;
   if (url.protocol === "https:") return true;
-  const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  return url.protocol === "http:" && isLoopback;
+  return url.protocol === "http:" && isLoopbackHost(url.host);
 }

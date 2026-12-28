@@ -8,17 +8,23 @@ import {
   ReceiptText,
   ShieldAlert,
   ShieldCheck,
+  TriangleAlert,
   Wallet,
 } from "lucide-react";
 import { useEffect } from "react";
 import { AppShell } from "~/client/shared/components/terminal/AppShell";
-import { Alert, AlertDescription } from "~/client/shared/components/ui/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "~/client/shared/components/ui/alert";
 import { Button } from "~/client/shared/components/ui/button";
 import { Skeleton } from "~/client/shared/components/ui/skeleton";
 import { useDictionary } from "~/client/shared/hooks/useDictionary";
 import { useApp } from "~/client/shared/stores/app";
 import { AuthCard } from "~/modules/identity/client/components/AuthCard";
 import type { OAuthConsentDecision } from "~/modules/mcp/contracts/http/oauth";
+import { isTrustedRedirectHost } from "~/modules/mcp/domain/oauth-connection";
 
 const AccessItems = [
   { key: "accessCashFlow", icon: Wallet },
@@ -44,6 +50,7 @@ export function OAuthConsentScreen({
   const loadConsent = useApp((state) => state.loadConsent);
   const decideConsent = useApp((state) => state.decideConsent);
   const resetConsent = useApp((state) => state.resetConsent);
+  const isHostTrusted = prompt && isTrustedRedirectHost(prompt.redirectHost);
 
   useEffect(() => {
     void loadConsent(authorizationQuery);
@@ -107,6 +114,7 @@ export function OAuthConsentScreen({
                 disabled={isDeciding}
                 onClick={onDecide("approve")}
                 type="button"
+                variant={isHostTrusted ? "default" : "destructive"}
               >
                 {redirectUrl ? t.redirectingAction : t.allowAction}
               </Button>
@@ -121,21 +129,32 @@ export function OAuthConsentScreen({
               </Button>
             </>
           }
-          footnote={t.redirectNote.replace("{host}", prompt.redirectHost)}
           heading={t.heading}
           icon={ShieldCheck}
         >
-          <p className="m-0 break-words">
-            <strong className="font-semibold text-foreground">
-              {prompt.clientName ?? t.unknownClient}
-            </strong>
-            {t.introMiddle}
-            <strong className="font-semibold text-foreground">
-              {prompt.userEmail}
-            </strong>
-            {t.introEnd}
-          </p>
-          <ul className="m-0 mt-4 grid list-none gap-2 rounded-xl border border-border bg-background p-3 text-left">
+          <dl className="m-0 grid gap-3 rounded-xl border border-border bg-background p-3 text-left">
+            {[
+              [t.appLabel, prompt.clientName ?? t.unknownClient],
+              [t.hostLabel, prompt.redirectHost],
+              [t.accountLabel, prompt.userEmail],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-muted-foreground text-xs">{label}</dt>
+                <dd className="wrap-anywhere m-0 font-semibold text-base text-foreground">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {!isHostTrusted && (
+            <Alert className="mt-3" variant="warning">
+              <TriangleAlert />
+              <AlertTitle>{t.untrustedHostTitle}</AlertTitle>
+              <AlertDescription>{t.untrustedHostDescription}</AlertDescription>
+            </Alert>
+          )}
+          <p className="m-0 mt-4 text-left">{t.intro}</p>
+          <ul className="m-0 mt-2 grid list-none gap-2 rounded-xl border border-border bg-background p-3 text-left">
             {AccessItems.map(({ key, icon: Icon }) => (
               <li
                 className="flex items-center gap-3 text-foreground text-sm"

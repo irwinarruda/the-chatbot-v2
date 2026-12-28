@@ -8,9 +8,12 @@ import {
   OAuthErrorCode,
   type OAuthTokenRequestDTO,
 } from "~/modules/mcp/contracts/http/oauth";
+import { MAX_CONNECTION_DAYS } from "~/modules/mcp/domain/oauth-connection";
 import type {
+  McpConnectedApp,
   McpOAuthClient,
   McpOAuthGrant,
+  McpOAuthRefreshGrant,
   McpOAuthRepository,
 } from "~/modules/mcp/server/repositories/mcp-oauth.repository";
 import { isPkceVerifierValid } from "~/modules/mcp/server/utils/oauth-pkce";
@@ -22,7 +25,9 @@ import { AppError } from "~/server/shared/errors/application-errors";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000;
-const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REFRESH_TOKEN_TTL_MS = 30 * DAY_MS;
+const FAMILY_TTL_MS = MAX_CONNECTION_DAYS * DAY_MS;
 const UNUSABLE_GRANT_MESSAGE = "The grant is invalid, expired or already used.";
 
 export class OAuthException extends AppError {
@@ -114,23 +119,53 @@ export class McpOAuthService {
     if (dto.grant_type === "refresh_token") {
       return this.rotateRefreshToken(dto.refresh_token, dto.client_id);
     }
-    const code = await this.oauth.consumeCode(dto.code);
-    this.requireLiveGrant(code, dto.client_id);
-    assertGrant(
-      !dto.redirect_uri || dto.redirect_uri === code.redirectUri,
-      "The redirect URI does not match the authorization request.",
-    );
-    assertGrant(
-      isPkceVerifierValid(dto.code_verifier, code.codeChallenge),
-      "The code verifier does not match the code challenge.",
-    );
-    return this.issueTokens(dto.client_id, code.idUser, uuidv4());
+    const outcome = await this.database.transaction(async (sql) => {
+      const code = await this.oauth.consumeCode(dto.code, sql);
+      try {
+        this.requireLiveGrant(code, dto.client_id);
+        assertGrant(
+          !dto.redirect_uri || dto.redirect_uri === code.redirectUri,
+          "The redirect URI does not match the authorization request.",
+        );
+        assertGrant(
+          isPkceVerifierValid(dto.code_verifier, code.codeChallenge),
+          "The code verifier does not match the code challenge.",
+        );
+      } catch (error) {
+        if (error instanceof OAuthException) return { refusal: error };
+        throw error;
+      }
+      const tokens = await this.issueTokens(
+        {
+          idClient: dto.client_id,
+          idUser: code.idUser,
+          idFamily: uuidv4(),
+          familyCreatedAt: this.clock(),
+        },
+        sql,
+      );
+      return { tokens };
+    });
+    if (outcome.refusal) throw outcome.refusal;
+    return outcome.tokens;
   }
 
   async findUserIdByAccessToken(token: string): Promise<string | undefined> {
     const grant = await this.oauth.getAccessToken(token);
     if (!grant || grant.expiresAt <= this.clock()) return undefined;
     return grant.idUser;
+  }
+
+  async listConnectedApps(idUser: string): Promise<McpConnectedApp[]> {
+    return this.oauth.listConnectedApps(idUser, this.clock());
+  }
+
+  async revokeConnectedApp(idUser: string, idClient: string): Promise<void> {
+    await this.database.transaction(async (sql) => {
+      await this.oauth.deleteClientCodes(idUser, idClient, sql);
+      await this.oauth.lockClientFamilies(idUser, idClient, sql);
+      await this.oauth.deleteClientTokens(idUser, idClient, sql);
+    });
   }
 
   private async rotateRefreshToken(
@@ -150,20 +185,32 @@ export class McpOAuthService {
         return undefined;
       }
       this.requireLiveGrant(grant, idClient);
-      await this.oauth.deleteExpiredFamilyTokens(grant.idFamily, now, sql);
-      return this.issueTokens(idClient, grant.idUser, grant.idFamily, sql);
+      await this.oauth.deleteExpiredFamilyTokensExceptFirst(
+        grant.idFamily,
+        now,
+        sql,
+      );
+      return this.issueTokens(grant, sql);
     });
     assertGrant(tokens, UNUSABLE_GRANT_MESSAGE);
     return tokens;
   }
 
   private async issueTokens(
-    idClient: string,
-    idUser: string,
-    idFamily: string,
-    sql?: DatabaseGatewaySql,
+    {
+      idClient,
+      idUser,
+      idFamily,
+      familyCreatedAt,
+    }: Omit<McpOAuthRefreshGrant, "expiresAt">,
+    sql: DatabaseGatewaySql,
   ): Promise<McpIssuedTokens> {
     const now = this.clock();
+    const familyLifeMs =
+      familyCreatedAt.getTime() + FAMILY_TTL_MS - now.getTime();
+    assertGrant(familyLifeMs > 0, UNUSABLE_GRANT_MESSAGE);
+    const accessLifeMs = Math.min(ACCESS_TOKEN_TTL_MS, familyLifeMs);
+    const refreshLifeMs = Math.min(REFRESH_TOKEN_TTL_MS, familyLifeMs);
     const accessToken = createSecret("tcm_");
     const refreshToken = createSecret("tcr_");
     await this.oauth.createTokenPair(
@@ -172,9 +219,9 @@ export class McpOAuthService {
         idUser,
         idFamily,
         accessToken,
-        accessExpiresAt: new Date(now.getTime() + ACCESS_TOKEN_TTL_MS),
+        accessExpiresAt: new Date(now.getTime() + accessLifeMs),
         refreshToken,
-        refreshExpiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+        refreshExpiresAt: new Date(now.getTime() + refreshLifeMs),
         createdAt: now,
       },
       sql,
@@ -182,7 +229,7 @@ export class McpOAuthService {
     return {
       accessToken,
       refreshToken,
-      expiresInSeconds: ACCESS_TOKEN_TTL_MS / 1000,
+      expiresInSeconds: Math.ceil(accessLifeMs / 1000),
     };
   }
 

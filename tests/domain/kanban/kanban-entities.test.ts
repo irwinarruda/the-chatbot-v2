@@ -177,6 +177,17 @@ describe("KanbanCard", () => {
           position: 0,
         }),
     ).toThrow(ValidationException);
+    const card = new KanbanCard({
+      idBoard: boardId,
+      idColumn: columnId,
+      title: "Task",
+      dueDate: new Date("9999-12-31T12:00:00.000Z"),
+      position: 0,
+    });
+    expect(() =>
+      card.reschedule(new Date("+012026-03-01T12:00:00.000Z")),
+    ).toThrow("Kanban card due date must have a four-digit year");
+    expect(card.toJSON().dueDate).toBe("9999-12-31T12:00:00.000Z");
     expect(
       () =>
         new KanbanCard({

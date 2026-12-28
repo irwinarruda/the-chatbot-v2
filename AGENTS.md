@@ -16,3 +16,4 @@ Structure and style are enforced, not described: `biome.json` and `infra/biome` 
 - Touch production (deploy, promote, migrate, roll back) only when asked. Never print or commit a value from `.env.production`.
 - `templates/prompts` go to the models word for word, and `skills/` is published to users.
 - Commits follow Conventional Commits, without a co-author trailer.
+- A pull request has one commit: squash the branch before merging it. Keep more only when each one has a clear reason to stand alone.

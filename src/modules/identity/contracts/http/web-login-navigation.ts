@@ -8,6 +8,7 @@ export const WEB_LOGIN_PATHS = [
   "/artifacts",
   "/cash-flow",
   "/bills",
+  "/connected-apps",
 ] as const;
 
 type WebLoginPath = (typeof WEB_LOGIN_PATHS)[number];

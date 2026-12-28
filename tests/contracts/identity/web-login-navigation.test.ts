@@ -13,6 +13,9 @@ describe("WebLoginNavigation", () => {
       "/cash-flow?type=expense",
     );
     expect(normalizeWebLoginRedirect("/artifacts")).toBe("/artifacts");
+    expect(normalizeWebLoginRedirect("/connected-apps")).toBe(
+      "/connected-apps",
+    );
     expect(normalizeWebLoginRedirect("/kanban/card-id")).toBe(
       "/kanban/card-id",
     );

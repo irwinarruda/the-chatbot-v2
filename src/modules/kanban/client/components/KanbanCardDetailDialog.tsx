@@ -21,6 +21,7 @@ import { TerminalResponsiveOverlay } from "~/client/shared/components/terminal/T
 import { Button } from "~/client/shared/components/ui/button";
 import {
   Field,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from "~/client/shared/components/ui/field";
@@ -38,6 +39,7 @@ import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import type { Dictionary } from "~/client/shared/i18n/dictionary";
 import {
   getLocalDateStringOffset,
+  isKanbanDueDateValid,
   toKanbanDueDateInputValue,
   toKanbanDueDateRequestValue,
 } from "~/modules/kanban/client/parsers/KanbanDueDate";
@@ -149,14 +151,18 @@ export function KanbanCardDetailDialog({
   const attachedTags = draft.tagIds
     .map((id) => tagsById.get(id))
     .filter((tag): tag is KanbanTagResponseDTO => Boolean(tag));
-  const previewDueDate = calendarDate(
-    draft.dueDate || undefined,
-  )?.toISOString();
+  const isDueDateValid = isKanbanDueDateValid(draft.dueDate);
+  const previewDueDate = isDueDateValid
+    ? calendarDate(draft.dueDate || undefined)?.toISOString()
+    : undefined;
   const cardId = card?.id;
   const isDirty =
     isFormShown && getKanbanCardDraftChanges(draft, savedDraft) !== undefined;
   const canCreate =
-    !isSubmitting && draft.title.trim() !== "" && draft.columnId !== "";
+    !isSubmitting &&
+    isDueDateValid &&
+    draft.title.trim() !== "" &&
+    draft.columnId !== "";
   const saveStatus = getSaveStatus(isSaving, hasSaveFailed, isDirty);
 
   function onDraftChange(patch: Partial<KanbanCardDraft>) {
@@ -205,13 +211,8 @@ export function KanbanCardDetailDialog({
   }
 
   async function onRequestClose() {
-    if (isCreate) {
-      if (isDirty) setIsDiscardConfirmOpen(true);
-      else onClose();
-      return;
-    }
-    const isSaved = await saveDraft();
-    if (isSaved) onClose();
+    const isSaved = isCreate ? !isDirty : await saveDraft();
+    if (isSaved && isDueDateValid) onClose();
     else setIsDiscardConfirmOpen(true);
   }
 
@@ -419,7 +420,7 @@ export function KanbanCardDetailDialog({
                       {t.cardSaving}
                     </>
                   )}
-                  {saveStatus === "saved" && (
+                  {saveStatus === "saved" && isDueDateValid && (
                     <>
                       <Check aria-hidden="true" className="size-3.5" />
                       {t.cardSaved}
@@ -537,7 +538,7 @@ export function KanbanCardDetailDialog({
                   />
                 </div>
               </Field>
-              <Field>
+              <Field data-invalid={!isDueDateValid}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <FieldLabel htmlFor="kanban-card-due-date">
                     <Calendar className="size-3.5 text-muted-foreground" />
@@ -554,6 +555,10 @@ export function KanbanCardDetailDialog({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
+                    aria-describedby={
+                      isDueDateValid ? undefined : "kanban-card-due-date-error"
+                    }
+                    aria-invalid={!isDueDateValid}
                     className="w-full sm:w-48"
                     id="kanban-card-due-date"
                     onChange={(event) =>
@@ -562,7 +567,7 @@ export function KanbanCardDetailDialog({
                     type="date"
                     value={draft.dueDate}
                   />
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1 text-foreground">
                     <Button
                       onClick={() => onSetQuickDueDate(0)}
                       size="xs"
@@ -609,6 +614,14 @@ export function KanbanCardDetailDialog({
                     )}
                   </div>
                 </div>
+                {!isDueDateValid && (
+                  <FieldError
+                    className="text-xs"
+                    id="kanban-card-due-date-error"
+                  >
+                    {t.cardDueDateInvalid}
+                  </FieldError>
+                )}
               </Field>
               <Field>
                 <div className="flex items-center justify-between gap-2">
@@ -702,7 +715,9 @@ function getKanbanCardDraftChanges(
   if (draft.description !== saved.description) {
     changes.description = draft.description;
   }
-  if (draft.dueDate !== saved.dueDate) changes.dueDate = draft.dueDate;
+  if (isKanbanDueDateValid(draft.dueDate) && draft.dueDate !== saved.dueDate) {
+    changes.dueDate = draft.dueDate;
+  }
   if (draft.columnId !== saved.columnId) changes.columnId = draft.columnId;
   if (!haveSameItems(draft.tagIds, saved.tagIds)) {
     changes.tagIds = draft.tagIds;

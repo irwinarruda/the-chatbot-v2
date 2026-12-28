@@ -9,7 +9,7 @@ import {
   type WebGoogleLoginResultDTO,
 } from "~/modules/identity/domain/google-auth";
 import { PhoneNumberUtils } from "~/modules/identity/domain/phone-number";
-import { User } from "~/modules/identity/domain/user";
+import { shortenUserName, User } from "~/modules/identity/domain/user";
 import type { AuthGateway } from "~/modules/identity/server/gateways/auth";
 import type {
   GoogleAuthChallenge,
@@ -231,7 +231,11 @@ export class AuthService {
       ? undefined
       : PhoneNumberUtils.addDigitNine(channelAddress);
     if (!user) {
-      const newUser = new User(userinfo.name, phoneNumber, email);
+      const newUser = new User(
+        shortenUserName(userinfo.name),
+        phoneNumber,
+        email,
+      );
       if (isBsuid) newUser.bsuid = channelAddress;
       newUser.createGoogleCredential(
         tokens.accessToken,

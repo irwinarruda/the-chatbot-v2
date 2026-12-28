@@ -64,6 +64,9 @@ describe("Kanban HTTP contracts", () => {
   });
 
   test("rejects invalid column, tag, card, and move payloads", () => {
+    expect(() =>
+      UpdateKanbanCardRequestDTO.parse({ dueDate: "12026-03-01" }),
+    ).toThrow();
     expect(() => CreateKanbanColumnRequestDTO.parse({ name: "   " })).toThrow();
     expect(() =>
       ReorderKanbanColumnsRequestDTO.parse({ columnIds: [] }),

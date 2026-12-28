@@ -24,6 +24,15 @@ export interface McpOAuthCode extends McpOAuthGrant {
 
 export interface McpOAuthRefreshGrant extends McpOAuthGrant {
   idFamily: string;
+  familyCreatedAt: Date;
+}
+
+export interface McpConnectedApp {
+  idClient: string;
+  name?: string;
+  redirectUris: string[];
+  connectedAt: Date;
+  lastActiveAt: Date;
 }
 
 export interface McpOAuthTokenPair {
@@ -88,8 +97,11 @@ export class McpOAuthRepository {
     `;
   }
 
-  async consumeCode(code: string): Promise<McpOAuthCode | undefined> {
-    const rows = await this.database.sql<DbMcpOAuthCode[]>`
+  async consumeCode(
+    code: string,
+    sql: DatabaseGatewaySql,
+  ): Promise<McpOAuthCode | undefined> {
+    const rows = await sql<DbMcpOAuthCode[]>`
       DELETE FROM mcp_oauth_codes
       WHERE code_hash = ${hashSecret(code)}
       RETURNING id_client, id_user, redirect_uri, code_challenge, expires_at
@@ -99,7 +111,7 @@ export class McpOAuthRepository {
 
   async createTokenPair(
     pair: McpOAuthTokenPair,
-    sql: DatabaseGatewaySql = this.database.sql,
+    sql: DatabaseGatewaySql,
   ): Promise<void> {
     await sql`
       INSERT INTO mcp_oauth_tokens (
@@ -144,7 +156,11 @@ export class McpOAuthRepository {
       WHERE token_hash = ${hashSecret(token)}
         AND kind = 'refresh'
         AND used_at IS NULL
-      RETURNING id_client, id_user, id_family, expires_at
+      RETURNING id_client, id_user, id_family, expires_at, (
+        SELECT MIN(family.created_at)
+        FROM mcp_oauth_tokens AS family
+        WHERE family.id_family = mcp_oauth_tokens.id_family
+      ) AS family_created_at
     `;
     return rows.map(toRefreshGrant)[0];
   }
@@ -172,14 +188,88 @@ export class McpOAuthRepository {
     `;
   }
 
-  async deleteExpiredFamilyTokens(
+  async deleteExpiredFamilyTokensExceptFirst(
     idFamily: string,
     now: Date,
     sql: DatabaseGatewaySql,
   ): Promise<void> {
     await sql`
       DELETE FROM mcp_oauth_tokens
-      WHERE id_family = ${idFamily} AND expires_at <= ${now}
+      WHERE id_family = ${idFamily}
+        AND expires_at <= ${now}
+        AND token_hash <> (
+          SELECT token_hash
+          FROM mcp_oauth_tokens
+          WHERE id_family = ${idFamily} AND kind = 'refresh'
+          ORDER BY created_at
+          LIMIT 1
+        )
+    `;
+  }
+
+  async listConnectedApps(
+    idUser: string,
+    now: Date,
+  ): Promise<McpConnectedApp[]> {
+    const rows = await this.database.sql<DbMcpConnectedApp[]>`
+      SELECT
+        clients.id,
+        clients.name,
+        clients.redirect_uris,
+        MAX(families.approved_at) AS connected_at,
+        MAX(families.renewed_at) AS last_active_at
+      FROM (
+        SELECT
+          id_client,
+          MIN(created_at) AS approved_at,
+          MAX(created_at) AS renewed_at
+        FROM mcp_oauth_tokens
+        WHERE id_user = ${idUser}
+        GROUP BY id_family, id_client
+        HAVING BOOL_OR(expires_at > ${now} AND used_at IS NULL)
+      ) AS families
+      JOIN mcp_oauth_clients AS clients ON clients.id = families.id_client
+      GROUP BY clients.id
+      ORDER BY last_active_at DESC
+    `;
+    return rows.map(toConnectedApp);
+  }
+
+  async lockClientFamilies(
+    idUser: string,
+    idClient: string,
+    sql: DatabaseGatewaySql,
+  ): Promise<void> {
+    await sql`
+      SELECT pg_advisory_xact_lock(hashtextextended(id_family::text, 0))
+      FROM (
+        SELECT DISTINCT id_family
+        FROM mcp_oauth_tokens
+        WHERE id_user = ${idUser} AND id_client = ${idClient}
+        ORDER BY id_family
+      ) AS families
+    `;
+  }
+
+  async deleteClientCodes(
+    idUser: string,
+    idClient: string,
+    sql: DatabaseGatewaySql,
+  ): Promise<void> {
+    await sql`
+      DELETE FROM mcp_oauth_codes
+      WHERE id_user = ${idUser} AND id_client = ${idClient}
+    `;
+  }
+
+  async deleteClientTokens(
+    idUser: string,
+    idClient: string,
+    sql: DatabaseGatewaySql,
+  ): Promise<void> {
+    await sql`
+      DELETE FROM mcp_oauth_tokens
+      WHERE id_user = ${idUser} AND id_client = ${idClient}
     `;
   }
 
@@ -219,7 +309,21 @@ function toCode(row: DbMcpOAuthCode): McpOAuthCode {
 }
 
 function toRefreshGrant(row: DbMcpOAuthRefreshGrant): McpOAuthRefreshGrant {
-  return { ...toGrant(row), idFamily: row.id_family };
+  return {
+    ...toGrant(row),
+    idFamily: row.id_family,
+    familyCreatedAt: row.family_created_at,
+  };
+}
+
+function toConnectedApp(row: DbMcpConnectedApp): McpConnectedApp {
+  return {
+    idClient: row.id,
+    name: row.name ?? undefined,
+    redirectUris: row.redirect_uris,
+    connectedAt: row.connected_at,
+    lastActiveAt: row.last_active_at,
+  };
 }
 
 interface DbMcpOAuthClient {
@@ -242,4 +346,13 @@ interface DbMcpOAuthCode extends DbMcpOAuthGrant {
 
 interface DbMcpOAuthRefreshGrant extends DbMcpOAuthGrant {
   id_family: string;
+  family_created_at: Date;
+}
+
+interface DbMcpConnectedApp {
+  id: string;
+  name: string | null;
+  redirect_uris: string[];
+  connected_at: Date;
+  last_active_at: Date;
 }

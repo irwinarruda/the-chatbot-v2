@@ -11,6 +11,7 @@ import { BrowserAudioRecordingGateway } from "~/modules/chat/client/app/gateways
 import { ApiChatRepository } from "~/modules/chat/client/app/repositories/ApiChatRepository";
 import { ApiSessionRepository } from "~/modules/identity/client/app/repositories/ApiSessionRepository";
 import { ApiKanbanRepository } from "~/modules/kanban/client/app/repositories/ApiKanbanRepository";
+import { ApiConnectedAppRepository } from "~/modules/mcp/client/app/repositories/ApiConnectedAppRepository";
 import { ApiOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/ApiOAuthConsentRepository";
 import { ApiNoteRepository } from "~/modules/notes/client/app/repositories/ApiNoteRepository";
 import { ApiTodoRepository } from "~/modules/todos/client/app/repositories/ApiTodoRepository";
@@ -45,5 +46,9 @@ export function bootstrapAppContainer(input: { onUnauthorized: () => void }) {
   container.register(
     "IOAuthConsentRepository",
     new ApiOAuthConsentRepository(client),
+  );
+  container.register(
+    "IConnectedAppRepository",
+    new ApiConnectedAppRepository(client),
   );
 }

@@ -10,6 +10,7 @@ import { BrowserAudioRecordingGateway } from "~/modules/chat/client/app/gateways
 import { TestChatRepository } from "~/modules/chat/client/app/repositories/TestChatRepository";
 import { TestSessionRepository } from "~/modules/identity/client/app/repositories/TestSessionRepository";
 import { TestKanbanRepository } from "~/modules/kanban/client/app/repositories/TestKanbanRepository";
+import { TestConnectedAppRepository } from "~/modules/mcp/client/app/repositories/TestConnectedAppRepository";
 import { TestOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/TestOAuthConsentRepository";
 import { TestNoteRepository } from "~/modules/notes/client/app/repositories/TestNoteRepository";
 import { TestTodoRepository } from "~/modules/todos/client/app/repositories/TestTodoRepository";
@@ -46,5 +47,9 @@ export function bootstrapDevContainer(currentPath: () => string) {
   container.register(
     "IOAuthConsentRepository",
     new TestOAuthConsentRepository(),
+  );
+  container.register(
+    "IConnectedAppRepository",
+    new TestConnectedAppRepository(),
   );
 }

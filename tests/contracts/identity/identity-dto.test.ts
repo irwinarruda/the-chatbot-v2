@@ -14,6 +14,20 @@ describe("Identity contracts", () => {
 });
 
 describe("current user wire payload", () => {
+  test("describes someone who signed up without a phone number", () => {
+    const user = new User("Ana", undefined, "ana@example.com");
+    const wire = JSON.parse(
+      JSON.stringify(CurrentUserResponseDTO.parse(user.toJSON())),
+    );
+
+    expect(wire).not.toHaveProperty("phoneNumber");
+    expect(CurrentUserResponseDTO.parse(wire)).toEqual({
+      id: user.id,
+      name: "Ana",
+      email: "ana@example.com",
+    });
+  });
+
   test("parses current user payloads into the shared user shape", () => {
     const user = CurrentUserResponseDTO.parse({
       id: "00000000-0000-4000-8000-000000000002",

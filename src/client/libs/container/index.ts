@@ -9,6 +9,7 @@ import type { IAudioRecordingGateway } from "~/modules/chat/client/app/gateways/
 import type { IChatRepository } from "~/modules/chat/client/app/repositories/IChatRepository";
 import type { ISessionRepository } from "~/modules/identity/client/app/repositories/ISessionRepository";
 import type { IKanbanRepository } from "~/modules/kanban/client/app/repositories/IKanbanRepository";
+import type { IConnectedAppRepository } from "~/modules/mcp/client/app/repositories/IConnectedAppRepository";
 import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/IOAuthConsentRepository";
 import type { INoteRepository } from "~/modules/notes/client/app/repositories/INoteRepository";
 import type { ITodoRepository } from "~/modules/todos/client/app/repositories/ITodoRepository";
@@ -28,6 +29,7 @@ export interface InjectableItems {
   IKanbanRepository: IKanbanRepository;
   IArtifactRepository: IArtifactRepository;
   IOAuthConsentRepository: IOAuthConsentRepository;
+  IConnectedAppRepository: IConnectedAppRepository;
 }
 
 export function createContainer() {

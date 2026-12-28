@@ -92,4 +92,5 @@ function resetFeatures(app: AppServices) {
   app.resetCashFlow();
   app.resetMonthlyExpenses();
   app.resetArtifacts();
+  app.resetConnectedApps();
 }

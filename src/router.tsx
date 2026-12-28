@@ -6,7 +6,11 @@ import { routeTree } from "./routeTree.gen";
 export function getRouter() {
   const { expireSession } = useApp.getState();
   bootstrapAppContainer({ onUnauthorized: expireSession });
-  const router = createRouter({ routeTree, scrollRestoration: true });
+  const router = createRouter({
+    routeTree,
+    caseSensitive: true,
+    scrollRestoration: true,
+  });
   return router;
 }
 

@@ -1,9 +1,24 @@
 import { CredentialType } from "~/modules/identity/domain/credential-type";
 import { Credential } from "~/modules/identity/domain/credentials";
-import { User } from "~/modules/identity/domain/user";
+import { shortenUserName, User } from "~/modules/identity/domain/user";
 import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("User", () => {
+  test.each([
+    ["a name that fits", " Ana Souza ", "Ana Souza"],
+    ["the longest name", "x".repeat(29), "x".repeat(29)],
+    ["a longer name", "x".repeat(30), "x".repeat(29)],
+    [
+      "a cut that lands on a space",
+      "Maria Aparecida dos Santos Li de Oliveira",
+      "Maria Aparecida dos Santos Li",
+    ],
+    ["an emoji on the cut", `${"x".repeat(28)}😀`, "x".repeat(28)],
+  ])("shortens %s to one a user can have", (_, name, expected) => {
+    expect(shortenUserName(name)).toBe(expected);
+    expect(new User(shortenUserName(name)).name).toBe(expected);
+  });
+
   test("User validates inputs, manages google credentials, and serializes", () => {
     expect(() => new User("x".repeat(30), "5511984444444")).toThrow(
       ValidationException,

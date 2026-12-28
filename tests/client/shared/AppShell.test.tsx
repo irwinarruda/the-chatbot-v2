@@ -101,6 +101,36 @@ describe("AppShell", () => {
     ).toBeInTheDocument();
   });
 
+  test("leads to the connected apps from both menus, once signed in", async () => {
+    const user = userEvent.setup();
+    const { common, nav } = dictionary;
+    const page = (isSignedIn: boolean) => (
+      <AppShell dictionary={dictionary} showLogout={isSignedIn} title="Home">
+        <p>content</p>
+      </AppShell>
+    );
+    const { rerender } = render(page(false));
+    await user.click(screen.getByRole("button", { name: common.more }));
+    await screen.findByRole("menuitem", { name: nav.privacy });
+    expect(
+      screen.queryByRole("menuitem", { name: nav.connectedApps }),
+    ).not.toBeInTheDocument();
+
+    rerender(page(true));
+    expect(
+      await screen.findByRole("menuitem", { name: nav.connectedApps }),
+    ).toHaveAttribute("href", "/connected-apps");
+    await user.keyboard("{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: common.openNavigation }),
+    );
+    expect(
+      within(await screen.findByRole("dialog")).getByRole("link", {
+        name: nav.connectedApps,
+      }),
+    ).toHaveAttribute("href", "/connected-apps");
+  });
+
   test("renders signed-out pages without the module navigation", () => {
     render(
       <AppShell dictionary={dictionary} showNavigation={false} title="Sign in">

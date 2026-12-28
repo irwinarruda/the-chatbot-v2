@@ -2,10 +2,13 @@ import { mockDb } from "~/client/mock/db";
 import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/IOAuthConsentRepository";
 
 export class TestOAuthConsentRepository implements IOAuthConsentRepository {
-  async getPrompt() {
+  async getPrompt(authorizationQuery: string) {
+    const redirectUri = new URLSearchParams(authorizationQuery).get(
+      "redirect_uri",
+    );
     return {
       clientName: "Cursor",
-      redirectHost: "cursor.com",
+      redirectHost: new URL(redirectUri ?? "https://cursor.com").host,
       userEmail: mockDb.user.email ?? "demo@thechatbot.app",
     };
   }

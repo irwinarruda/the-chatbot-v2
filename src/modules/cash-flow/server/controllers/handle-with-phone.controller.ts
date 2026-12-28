@@ -4,6 +4,7 @@ import {
   handle,
   type RouteRequest,
 } from "~/server/shared/http/utils/handle";
+import { requireWebUser } from "~/server/shared/http/utils/web-user";
 import type { Endpoint } from "~/shared/contracts/http/endpoint";
 import { assertValid } from "~/shared/domain/domain-errors";
 
@@ -25,7 +26,7 @@ export function handleWithPhone<
   ) => Promise<z.input<Result> | Response>,
 ) {
   return async (route: RouteRequest) => {
-    const { phoneNumber } = route.context.webAuth;
+    const { phoneNumber } = requireWebUser(route.context);
     assertValid(phoneNumber, "A phone number is required to access cash flow");
     return handle(endpoint, (input: EndpointRequest<Params, Body, Query>) =>
       handler({ ...input, phoneNumber }),

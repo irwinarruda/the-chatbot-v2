@@ -37,7 +37,8 @@
     "notes": "Notes",
     "artifacts": "Artifacts",
     "cashFlow": "Cash flow",
-    "bills": "Bills"
+    "bills": "Bills",
+    "connectedApps": "Connected apps"
   },
   "welcomePage": {
     "windowTitle": "Home",
@@ -271,6 +272,7 @@
     "cardTitlePlaceholder": "What needs to move forward?",
     "cardColumnLabel": "Column",
     "cardDueDateLabel": "Due date",
+    "cardDueDateInvalid": "Use a four-digit year to save this date.",
     "cardTagsLabel": "Tags",
     "cardAddTag": "Add tag",
     "removeTagAction": "Remove tag {name}",
@@ -611,8 +613,12 @@
   "oauthConsentPage": {
     "windowTitle": "Connect an app",
     "heading": "Connect to The Chatbot",
-    "introMiddle": " wants to access the following on The Chatbot on behalf of ",
-    "introEnd": ":",
+    "appLabel": "App name",
+    "hostLabel": "Access goes to",
+    "accountLabel": "Your account",
+    "intro": "This app wants to read and change:",
+    "untrustedHostTitle": "The Chatbot does not recognize this address",
+    "untrustedHostDescription": "An app can call itself anything, and whoever runs this address gets your data. Allow access only if you started this connection and trust the address.",
     "accessCashFlow": "Finances and cash flow",
     "accessBills": "Monthly bills",
     "accessNotes": "Notes",
@@ -622,12 +628,29 @@
     "allowAction": "Allow access",
     "denyAction": "Cancel",
     "redirectingAction": "Returning to the app…",
-    "redirectNote": "After you decide, you go back to {host}.",
     "loadingLabel": "Loading the connection request",
     "errorHeading": "Could not connect",
     "errorLoading": "Could not load this connection request. Remove the connector and add it again.",
     "errorDeciding": "Could not save your choice. Try again.",
     "homeAction": "Back to home",
     "unknownClient": "An app"
+  },
+  "connectedAppsPage": {
+    "windowTitle": "Connected apps",
+    "heading": "Connected apps",
+    "subtitle": "These apps can read and change your finances, bills, notes, to-dos, Kanban and artifacts. Each connection ends {days} days after you approve it.",
+    "loading": "Loading connected apps...",
+    "emptyTitle": "No connected apps",
+    "emptyDescription": "When you connect an assistant such as Claude or ChatGPT, it appears here and you can disconnect it at any time.",
+    "unknownApp": "Unnamed app",
+    "untrustedHost": "Unrecognized",
+    "activity": "Connected {connected} · Last active {active}",
+    "revokeAction": "Disconnect",
+    "revokeLabel": "Disconnect {name}",
+    "revokeTitle": "Disconnect “{name}”?",
+    "revokeDescription": "The app loses access to your data right away. To use it again, you have to connect and approve it again.",
+    "cancelAction": "Cancel",
+    "errorLoading": "Failed to load your connected apps. Please try again.",
+    "errorRevoking": "Failed to disconnect the app, so it still has access. Please try again."
   }
 }

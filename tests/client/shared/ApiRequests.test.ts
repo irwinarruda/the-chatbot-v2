@@ -103,6 +103,15 @@ describe("the browser", () => {
     expect(sent).toMatchSnapshot();
   });
 
+  test("sends the same requests about connected apps", async () => {
+    const connectedApps = container.get("IConnectedAppRepository");
+    const sent = await requestsOf(() => [
+      connectedApps.listConnectedApps(),
+      connectedApps.revokeConnectedApp(Id),
+    ]);
+    expect(sent).toMatchSnapshot();
+  });
+
   test("sends the same requests about cash flow", async () => {
     const cashFlow = container.get("ICashFlowRepository");
     const transaction = {

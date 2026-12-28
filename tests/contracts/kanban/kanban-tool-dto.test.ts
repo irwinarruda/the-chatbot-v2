@@ -20,6 +20,7 @@ describe("Kanban tool inputs", () => {
     for (const patch of [
       { title: "  " },
       { due_date: "2026-02-30" },
+      { due_date: "12026-03-01" },
       { tag_ids: ["casa"] },
       { placement: "middle" },
     ]) {

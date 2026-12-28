@@ -11,6 +11,7 @@ import {
   Moon,
   NotebookPen,
   PanelsTopLeft,
+  Plug,
   ReceiptText,
   Shield,
   Sun,
@@ -51,7 +52,8 @@ export type AppPath =
   | "/notes"
   | "/artifacts"
   | "/cash-flow"
-  | "/bills";
+  | "/bills"
+  | "/connected-apps";
 
 type AppNavLink = {
   href: AppPath;
@@ -208,6 +210,7 @@ export function AppShell({
   const logoutLabel = dictionary?.common.logout ?? "Log out";
   const openNavigationLabel = dictionary?.common.openNavigation ?? activeLabel;
   const privacyLabel = dictionary?.nav.privacy ?? "Privacy";
+  const connectedAppsLabel = dictionary?.nav.connectedApps ?? "Connected apps";
   const isFill = layout === AppLayout.fill;
   const themeLabel =
     prefs.theme === "light"
@@ -399,7 +402,13 @@ export function AppShell({
                     </TooltipTrigger>
                     <TooltipContent>{moreLabel}</TooltipContent>
                   </Tooltip>
-                  <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuContent align="end" className="w-52">
+                    {showLogout && (
+                      <DropdownMenuItem render={<Link to="/connected-apps" />}>
+                        <Plug />
+                        {connectedAppsLabel}
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem render={<Link to="/privacy" />}>
                       <Shield />
                       {privacyLabel}
@@ -464,6 +473,19 @@ export function AppShell({
             ))}
           </nav>
           <div className="mt-3 flex flex-col gap-0.5 border-border border-t pt-3">
+            {showLogout && (
+              <Link
+                to="/connected-apps"
+                onClick={onNavigationSelect}
+                aria-current={
+                  activePath === "/connected-apps" ? "page" : undefined
+                }
+                className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-muted-foreground text-sm outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:text-foreground"
+              >
+                <Plug className="size-4" aria-hidden="true" />
+                {connectedAppsLabel}
+              </Link>
+            )}
             <Link
               to="/privacy"
               onClick={onNavigationSelect}

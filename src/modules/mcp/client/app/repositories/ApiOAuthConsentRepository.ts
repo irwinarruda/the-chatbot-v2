@@ -12,7 +12,7 @@ export class ApiOAuthConsentRepository implements IOAuthConsentRepository {
 
   async getPrompt(authorizationQuery: string) {
     const response = await this.client.request(
-      `${OAUTH_CONSENT_API_PATH}?${authorizationQuery}`,
+      `${OAUTH_CONSENT_API_PATH}?${new URLSearchParams(authorizationQuery)}`,
     );
     return OAuthConsentPromptResponseDTO.parse(await response.json());
   }

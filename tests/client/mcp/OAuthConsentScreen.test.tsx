@@ -75,9 +75,38 @@ describe("OAuthConsentScreen", () => {
     expect(screen.getByText("irwin@example.com")).toBeInTheDocument();
     expect(screen.getByText("Contas do mês")).toBeInTheDocument();
     expect(screen.getByText("Kanban")).toBeInTheDocument();
-    expect(
-      screen.getByText("Depois de decidir, você volta para cursor.com."),
-    ).toBeInTheDocument();
+  });
+
+  test("gives the address the same weight as the name the app chose", async () => {
+    register();
+    render(<OAuthConsentScreen authorizationQuery="client_id=abc" />);
+
+    const name = await screen.findByText("Cursor");
+    const host = screen.getByText("cursor.com");
+    expect(host.tagName).toBe(name.tagName);
+    expect(host.className).toBe(name.className);
+    expect(host.previousElementSibling).toHaveTextContent("O acesso vai para");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  test("warns before access goes to an address it does not recognize", async () => {
+    const repository = register({
+      getPrompt: vi.fn(async () => ({
+        ...prompt,
+        clientName: "Claude (claude.ai)",
+        redirectHost: "claude.ai.attacker.example",
+      })),
+    });
+    render(<OAuthConsentScreen authorizationQuery="client_id=abc" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O The Chatbot não reconhece este endereço",
+    );
+    expect(screen.getByText("claude.ai.attacker.example")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Permitir acesso" }),
+    );
+    expect(repository.decide).toHaveBeenCalledWith("client_id=abc", "approve");
   });
 
   test("approving sends the decision and goes back to the app", async () => {

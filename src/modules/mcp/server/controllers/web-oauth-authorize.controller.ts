@@ -13,6 +13,7 @@ import { getServer } from "~/server/production";
 import { Http } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
 import { getWebAuthToken } from "~/server/shared/http/utils/web-auth-cookie";
+import { requireWebUser } from "~/server/shared/http/utils/web-user";
 
 const INVALID_REQUEST_MESSAGE = "The connection request is invalid.";
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/api/v1/web/oauth/authorize")({
   server: {
     handlers: {
       async GET({ request, context }) {
+        const { email } = requireWebUser(context);
         const parsed = OAuthAuthorizationRequestDTO.safeParse(
           Object.fromEntries(new URL(request.url).searchParams),
         );
@@ -37,12 +39,13 @@ export const Route = createFileRoute("/api/v1/web/oauth/authorize")({
           toOAuthConsentPromptResponse({
             clientName: prompt.client.name,
             redirectHost: new URL(parsed.data.redirect_uri).host,
-            userEmail: prompt.user?.email ?? context.webAuth.email,
+            userEmail: prompt.user?.email ?? email,
           }),
           { headers: { "Cache-Control": "no-store" } },
         );
       },
       async POST({ request, context }) {
+        const { id } = requireWebUser(context);
         const parsed = OAuthAuthorizationDecisionDTO.safeParse(
           await parseJsonRequest(request, { maxBytes: 16_384 }),
         );
@@ -56,10 +59,7 @@ export const Route = createFileRoute("/api/v1/web/oauth/authorize")({
         const { decision, ...authorization } = parsed.data;
         const redirectUrl =
           decision === "approve"
-            ? await mcpOAuth.approveAuthorization(
-                context.webAuth.userId,
-                authorization,
-              )
+            ? await mcpOAuth.approveAuthorization(id, authorization)
             : await mcpOAuth.denyAuthorization(authorization);
         return Http.json(toOAuthConsentDecisionResponse(redirectUrl), {
           headers: { "Cache-Control": "no-store" },

@@ -15,9 +15,14 @@ export interface KanbanDueStatus {
 
 const MS_PER_DAY = 86_400_000;
 const DUE_SOON_DAYS = 3;
+const FOUR_DIGIT_YEAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function toKanbanDueDateInputValue(dueDate?: string): string {
   return dueDate?.slice(0, 10) ?? "";
+}
+
+export function isKanbanDueDateValid(dueDate: string): boolean {
+  return !dueDate || FOUR_DIGIT_YEAR_DATE.test(dueDate);
 }
 
 export function toKanbanDueDateRequestValue(dueDate: string): string | null {

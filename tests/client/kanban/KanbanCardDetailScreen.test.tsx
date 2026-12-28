@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
+import { KanbanCardDetailDialog } from "~/modules/kanban/client/components/KanbanCardDetailDialog";
 import { KanbanCardDetailScreen } from "~/modules/kanban/client/screens/KanbanCardDetailScreen";
 import { createDeferred } from "~/tests/support/create-deferred";
 
@@ -101,4 +102,85 @@ test("says the board failed to load, not that the card is gone, when the fetch f
   render(<KanbanCardDetailScreen cardId="card" search={{}} />);
   expect(await screen.findByText(t.errorLoading)).toBeInTheDocument();
   expect(screen.queryByText(t.cardNotFound)).not.toBeInTheDocument();
+});
+
+describe("a due date whose year has five digits", () => {
+  function typeDueDate(value: string) {
+    const input = screen.getByLabelText(t.cardDueDateLabel);
+    fireEvent.change(input, { target: { value } });
+    return input;
+  }
+
+  test("is explained and left out of what the card saves", async () => {
+    const user = userEvent.setup();
+    const updateKanbanCard = vi.fn(
+      async () => useApp.getState().kanbanCards[0],
+    );
+    useApp.setState({ updateKanbanCard });
+    render(<KanbanCardDetailScreen cardId="card" search={{}} />);
+
+    const input = typeDueDate("12026-03-01");
+    expect(input).toBeInvalid();
+    expect(input).not.toHaveAttribute("max");
+    expect(input).toHaveAccessibleDescription(t.cardDueDateInvalid);
+    expect(screen.queryByText(t.cardSaved)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(t.cardTitleLabel), "!");
+    await waitFor(() => expect(updateKanbanCard).toHaveBeenCalledOnce());
+    expect(updateKanbanCard).toHaveBeenCalledWith("card", {
+      title: "Kept title!",
+    });
+
+    expect(typeDueDate("2026-03-01")).toBeValid();
+    expect(screen.queryByText(t.cardDueDateInvalid)).not.toBeInTheDocument();
+    await waitFor(() => expect(updateKanbanCard).toHaveBeenCalledTimes(2));
+    expect(updateKanbanCard).toHaveBeenLastCalledWith("card", {
+      dueDate: "2026-03-01",
+    });
+  });
+
+  test("asks before the card closes without it", async () => {
+    const user = userEvent.setup();
+    render(<KanbanCardDetailScreen cardId="card" search={{}} />);
+    typeDueDate("12026-03-01");
+    await user.keyboard("{Escape}");
+    expect(await screen.findByText(t.discardChangesTitle)).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: t.discardAction }));
+    expect(navigateMock).toHaveBeenCalledOnce();
+  });
+
+  test("keeps a new card from being created, and asks before dropping it", async () => {
+    const user = userEvent.setup();
+    const { kanbanColumns } = useApp.getState();
+    const onClose = vi.fn();
+    render(
+      <KanbanCardDetailDialog
+        columns={kanbanColumns}
+        isSubmitting={false}
+        mode="create"
+        onClose={onClose}
+        onCreateTag={vi.fn()}
+        open
+        t={t}
+        tags={[]}
+      />,
+    );
+    typeDueDate("12026-03-01");
+    await user.keyboard("{Escape}");
+    await user.click(
+      await screen.findByRole("button", { name: t.keepEditingAction }),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    typeDueDate("");
+
+    await user.type(screen.getByLabelText(t.cardTitleLabel), "Renew passport");
+    const create = screen.getByRole("button", { name: t.cardCreateAction });
+    expect(create).toBeEnabled();
+    typeDueDate("12026-03-01");
+    expect(create).toBeDisabled();
+    typeDueDate("");
+    expect(create).toBeEnabled();
+  });
 });
