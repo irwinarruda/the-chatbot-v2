@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { todoEndpoints } from "~/modules/todos/contracts/http/todo-endpoints";
 import { getServer } from "~/server/production";
 import { handle } from "~/server/shared/http/utils/handle";
+import { requireWebUser } from "~/server/shared/http/utils/web-user";
 import { calendarDate } from "~/shared/domain/calendar-date";
 
 export const Route = createFileRoute("/api/v1/web/todos")({
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/api/v1/web/todos")({
     handlers: {
       GET: handle(todoEndpoints.list, async ({ query, context }) => {
         const todos = await getServer().services.todos.listTodos(
-          context.webAuth.userId,
+          requireWebUser(context).id,
           {
             search: query.q,
             due: query.due,
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/api/v1/web/todos")({
       POST: handle(todoEndpoints.create, async ({ body, context }) => {
         const todo = await getServer().services.todos.createTodo({
           ...body,
-          idUser: context.webAuth.userId,
+          idUser: requireWebUser(context).id,
           dueDate: calendarDate(body.dueDate),
         });
         return { todo: todo.toJSON() };

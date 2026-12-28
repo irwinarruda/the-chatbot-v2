@@ -25,5 +25,6 @@ export function createResetsBesidesChat() {
     resetCashFlow() {},
     resetMonthlyExpenses() {},
     resetArtifacts() {},
+    resetConnectedApps() {},
   };
 }

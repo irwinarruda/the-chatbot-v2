@@ -3,7 +3,7 @@ import { enforceWebRequestSecurity } from "~/server/shared/http/utils/web-reques
 
 export const webRequestSecurityMiddleware = createMiddleware({
   type: "request",
-}).server(async ({ next, request }) => {
-  enforceWebRequestSecurity(request);
+}).server(async ({ next, pathname, request }) => {
+  enforceWebRequestSecurity(request, pathname);
   return next();
 });

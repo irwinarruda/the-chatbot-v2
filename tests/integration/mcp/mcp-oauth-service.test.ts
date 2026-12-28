@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { OAuthAuthorizationRequestDTO } from "~/modules/mcp/contracts/http/oauth";
 import { McpOAuthRepository } from "~/modules/mcp/server/repositories/mcp-oauth.repository";
 import { OAuthException } from "~/modules/mcp/server/services/mcp-oauth.service";
+import { createDeferred } from "~/tests/support/create-deferred";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 const redirectUri = "https://grok.example/oauth/callback";
+const DayMs = 86_400_000;
 
 async function startAuthorization() {
   const oauth = orquestrator.mcpOAuthService;
@@ -50,6 +52,13 @@ async function connect() {
       client_id: started.client.id,
     });
   return { ...started, tokens, refresh };
+}
+
+function settledOrBlocked(work: Promise<unknown>) {
+  return Promise.race([
+    work.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 200)),
+  ]);
 }
 
 async function countTokens(): Promise<number> {
@@ -329,5 +338,231 @@ describe("McpOAuthService", () => {
     expect(prompt.client.name).toBe("Grok");
     expect(denied.searchParams.get("error")).toBe("access_denied");
     expect(denied.searchParams.get("state")).toBe("state-1");
+  });
+
+  describe("a connection's 90 days", () => {
+    const start = new Date("2026-12-01T12:00:00.000Z");
+
+    function wait(days: number, minutes = 0) {
+      vi.setSystemTime(start.getTime() + days * DayMs + minutes * 60_000);
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(start);
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    test("end however often it renews, and its last tokens end with them", async () => {
+      const { oauth, user, tokens, refresh } = await connect();
+      let latest = tokens;
+      for (const day of [25, 50, 75]) {
+        wait(day);
+        latest = await refresh(latest.refreshToken);
+        expect(latest.expiresInSeconds).toBe(3600);
+      }
+
+      wait(90, -30);
+      latest = await refresh(latest.refreshToken);
+      expect(latest.expiresInSeconds).toBe(30 * 60);
+
+      wait(90, -1);
+      expect(await oauth.findUserIdByAccessToken(latest.accessToken)).toBe(
+        user.id,
+      );
+      wait(90);
+      expect(
+        await oauth.findUserIdByAccessToken(latest.accessToken),
+      ).toBeUndefined();
+      await expect(refresh(latest.refreshToken)).rejects.toThrow(
+        OAuthException,
+      );
+      expect(await oauth.listConnectedApps(user.id)).toEqual([]);
+    });
+
+    test("also bind a refresh token issued before there was a limit", async () => {
+      const { tokens, refresh } = await connect();
+      await orquestrator.database.sql`
+        UPDATE mcp_oauth_tokens SET expires_at = ${new Date("2027-12-01")}
+      `;
+      wait(90);
+      await expect(refresh(tokens.refreshToken)).rejects.toThrow(
+        "The grant is invalid, expired or already used.",
+      );
+    });
+
+    test.each([
+      ["after they ended", 100],
+      ["while they still run", 75],
+    ])("start again when the person approves again %s", async (_when, day) => {
+      const { oauth, user, client, verifier, request, tokens, refresh } =
+        await connect();
+      wait(25);
+      const { refreshToken } = await refresh(tokens.refreshToken);
+      wait(50);
+      await refresh(refreshToken);
+      wait(day);
+      const redirect = new URL(
+        await oauth.approveAuthorization(user.id, request),
+      );
+      const renewed = await oauth.exchangeToken({
+        grant_type: "authorization_code",
+        code: redirect.searchParams.get("code") ?? "",
+        client_id: client.id,
+        code_verifier: verifier,
+      });
+      expect(renewed.expiresInSeconds).toBe(3600);
+      expect(await oauth.listConnectedApps(user.id)).toMatchObject([
+        { connectedAt: new Date(start.getTime() + day * DayMs) },
+      ]);
+    });
+  });
+
+  describe("connected apps", () => {
+    test("list what still has access, with when it was approved and last renewed", async () => {
+      const { oauth, user, client, tokens, refresh } = await connect();
+      const other = await connect();
+      const connectedAt = new Date(Date.now() - DayMs);
+      await orquestrator.database.sql`
+        UPDATE mcp_oauth_tokens SET created_at = ${connectedAt}
+        WHERE id_client = ${client.id}
+      `;
+      const beforeRefresh = Date.now();
+      await refresh(tokens.refreshToken);
+
+      const [app, ...rest] = await oauth.listConnectedApps(user.id);
+      expect(rest).toEqual([]);
+      expect(app).toMatchObject({
+        idClient: client.id,
+        name: "Grok",
+        redirectUris: [redirectUri],
+        connectedAt,
+      });
+      expect(app?.lastActiveAt.getTime()).toBeGreaterThanOrEqual(beforeRefresh);
+      expect(await oauth.listConnectedApps(other.user.id)).toMatchObject([
+        { idClient: other.client.id },
+      ]);
+    });
+
+    test("leave out an app whose access ran out", async () => {
+      const { oauth, user } = await connect();
+      await orquestrator.database.sql`
+        UPDATE mcp_oauth_tokens SET expires_at = NOW() - INTERVAL '1 minute'
+      `;
+      expect(await oauth.listConnectedApps(user.id)).toEqual([]);
+    });
+
+    test("lose access, renewal and any pending approval when revoked", async () => {
+      const { oauth, user, client, verifier, request, tokens, refresh } =
+        await connect();
+      const pending = new URL(
+        await oauth.approveAuthorization(user.id, request),
+      );
+
+      await oauth.revokeConnectedApp(user.id, client.id);
+
+      expect(
+        await oauth.findUserIdByAccessToken(tokens.accessToken),
+      ).toBeUndefined();
+      await expect(refresh(tokens.refreshToken)).rejects.toThrow(
+        OAuthException,
+      );
+      await expect(
+        oauth.exchangeToken({
+          grant_type: "authorization_code",
+          code: pending.searchParams.get("code") ?? "",
+          client_id: client.id,
+          code_verifier: verifier,
+        }),
+      ).rejects.toThrow(OAuthException);
+      expect(await oauth.listConnectedApps(user.id)).toEqual([]);
+      expect(await countTokens()).toBe(0);
+      await oauth.revokeConnectedApp(user.id, client.id);
+    });
+
+    test("keep other people and other apps connected when one is revoked", async () => {
+      const mine = await connect();
+      const theirs = await connect();
+
+      await mine.oauth.revokeConnectedApp(mine.user.id, theirs.client.id);
+      await mine.oauth.revokeConnectedApp(theirs.user.id, mine.client.id);
+      expect(await countTokens()).toBe(4);
+
+      await mine.oauth.revokeConnectedApp(mine.user.id, mine.client.id);
+      expect(
+        await mine.oauth.findUserIdByAccessToken(theirs.tokens.accessToken),
+      ).toBe(theirs.user.id);
+    });
+
+    test("stay revoked when an approval is halfway through its exchange", async () => {
+      const { oauth, user, client, verifier, code } =
+        await startAuthorization();
+      const { createTokenPair } = McpOAuthRepository.prototype;
+      const codeUsed = createDeferred<void>();
+      const goOn = createDeferred<void>();
+      vi.spyOn(
+        McpOAuthRepository.prototype,
+        "createTokenPair",
+      ).mockImplementationOnce(async function (
+        this: McpOAuthRepository,
+        ...args
+      ) {
+        codeUsed.resolve();
+        await goOn.promise;
+        await createTokenPair.apply(this, args);
+      });
+      const exchange = oauth.exchangeToken({
+        grant_type: "authorization_code",
+        code,
+        client_id: client.id,
+        code_verifier: verifier,
+      });
+      await codeUsed.promise;
+      const revoke = oauth.revokeConnectedApp(user.id, client.id);
+      await settledOrBlocked(revoke);
+      goOn.resolve();
+      await Promise.all([exchange, revoke]);
+      expect(await countTokens()).toBe(0);
+    });
+
+    test("cannot use a pending approval once the revoke has begun", async () => {
+      const { oauth, user, client, verifier, code } =
+        await startAuthorization();
+      const { lockClientFamilies } = McpOAuthRepository.prototype;
+      const exchanges: Promise<unknown>[] = [];
+      vi.spyOn(
+        McpOAuthRepository.prototype,
+        "lockClientFamilies",
+      ).mockImplementationOnce(async function (
+        this: McpOAuthRepository,
+        ...args
+      ) {
+        await lockClientFamilies.apply(this, args);
+        const exchange = oauth.exchangeToken({
+          grant_type: "authorization_code",
+          code,
+          client_id: client.id,
+          code_verifier: verifier,
+        });
+        exchanges.push(exchange);
+        await settledOrBlocked(exchange);
+      });
+      await oauth.revokeConnectedApp(user.id, client.id);
+      await expect(exchanges[0]).rejects.toThrow(OAuthException);
+      expect(await countTokens()).toBe(0);
+    });
+
+    test("stay revoked when a refresh runs at the same moment", async () => {
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await orquestrator.clearDatabase();
+        const { oauth, user, client, tokens, refresh } = await connect();
+        await Promise.allSettled([
+          refresh(tokens.refreshToken),
+          oauth.revokeConnectedApp(user.id, client.id),
+        ]);
+        expect(await countTokens()).toBe(0);
+      }
+    });
   });
 });

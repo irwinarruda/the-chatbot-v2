@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { User } from "~/modules/identity/domain/user";
 import {
   ForbiddenException,
   PayloadTooLargeException,
+  UnauthorizedException,
   UnsupportedMediaTypeException,
 } from "~/server/shared/errors/application-errors";
-import { requiresWebAuthentication } from "~/server/shared/http/middleware/auth";
 import { requireBearerToken } from "~/server/shared/http/utils/bearer-token";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
 import {
@@ -13,6 +14,10 @@ import {
   setWebAuthCookie,
 } from "~/server/shared/http/utils/web-auth-cookie";
 import { enforceWebRequestSecurity } from "~/server/shared/http/utils/web-request-security";
+import {
+  requiresWebAuthentication,
+  requireWebUser,
+} from "~/server/shared/http/utils/web-user";
 import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("web request security", () => {
@@ -39,7 +44,9 @@ describe("web request security", () => {
       },
     });
 
-    expect(() => enforceWebRequestSecurity(request)).not.toThrow();
+    expect(() =>
+      enforceWebRequestSecurity(request, "/api/v1/web/todos"),
+    ).not.toThrow();
   });
 
   test("cross-site and originless unsafe requests are rejected", () => {
@@ -71,18 +78,29 @@ describe("web request security", () => {
       },
     );
 
-    expect(() => enforceWebRequestSecurity(originless)).toThrow(
-      ForbiddenException,
-    );
-    expect(() => enforceWebRequestSecurity(wrongOrigin)).toThrow(
-      ForbiddenException,
-    );
-    expect(() => enforceWebRequestSecurity(crossSite)).toThrow(
-      ForbiddenException,
-    );
-    expect(() => enforceWebRequestSecurity(wrongReferer)).toThrow(
-      ForbiddenException,
-    );
+    expect(() =>
+      enforceWebRequestSecurity(originless, "/api/v1/web/todos"),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      enforceWebRequestSecurity(wrongOrigin, "/api/v1/web/todos"),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      enforceWebRequestSecurity(crossSite, "/api/v1/web/todos"),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      enforceWebRequestSecurity(wrongReferer, "/api/v1/web/todos"),
+    ).toThrow(ForbiddenException);
+  });
+
+  test("the routed path decides, however the URL spells it", () => {
+    const encoded = new Request("https://app.example.com/api/v1/%77eb/todos", {
+      method: "POST",
+      headers: { Origin: "https://attacker.example" },
+    });
+
+    expect(() =>
+      enforceWebRequestSecurity(encoded, "/api/v1/web/todos"),
+    ).toThrow(ForbiddenException);
   });
 
   test("safe methods and non-web routes do not require browser origin proof", () => {
@@ -94,8 +112,26 @@ describe("web request security", () => {
       { method: "POST" },
     );
 
-    expect(() => enforceWebRequestSecurity(safeWebRequest)).not.toThrow();
-    expect(() => enforceWebRequestSecurity(otherApiRequest)).not.toThrow();
+    expect(() =>
+      enforceWebRequestSecurity(safeWebRequest, "/api/v1/web/todos"),
+    ).not.toThrow();
+    expect(() =>
+      enforceWebRequestSecurity(otherApiRequest, "/api/v1/whatsapp/webhook"),
+    ).not.toThrow();
+  });
+});
+
+describe("the signed-in web user", () => {
+  test("is the one the middleware put in the context", () => {
+    const webUser = new User("Ana", undefined, "ana@example.com");
+    expect(requireWebUser({ webUser })).toBe(webUser);
+  });
+
+  test("is required, so a request the middleware skipped gets a 401", () => {
+    expect(() => requireWebUser({})).toThrow(UnauthorizedException);
+    expect(() => requireWebUser({ webUser: new User("Ana") })).toThrow(
+      UnauthorizedException,
+    );
   });
 });
 

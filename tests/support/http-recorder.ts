@@ -28,9 +28,13 @@ interface RecordedRequest {
 
 // The preview run has other settings, so the transcript names them.
 function hideSettings(text: string): string {
-  const { google, googleSheets } = orquestrator.config;
+  const { google, googleSheets, whatsApp } = orquestrator.config;
+  const verifyToken = new URLSearchParams({
+    "hub.verify_token": whatsApp.webhookVerifyToken,
+  }).toString();
   const redirectUri = encodeURIComponent(google.webRedirectUri);
   return text
+    .replaceAll(verifyToken, "hub.verify_token=<verify token>")
     .replaceAll(`client_id=${google.clientId}&`, "client_id=<client id>&")
     .replaceAll(`redirect_uri=${redirectUri}&`, "redirect_uri=<web redirect>&")
     .replaceAll(`"appId":"${googleSheets.pickerAppId}"`, '"appId":"<app id>"')

@@ -4,6 +4,9 @@ import { CredentialType } from "./credential-type";
 import { Credential } from "./credentials";
 import { PhoneNumberUtils } from "./phone-number";
 
+const MAX_USER_NAME_LENGTH = 29;
+const EMOJI_CUT_IN_HALF = /[\uD800-\uDBFF]$/;
+
 interface RestoredUserConfig {
   id: string;
   name: string;
@@ -29,8 +32,8 @@ export class User {
 
   constructor(name = "", phoneNumber?: string, email?: string) {
     assertValid(
-      name.length < 30,
-      "User name cannot have more than 29 characters",
+      name.length <= MAX_USER_NAME_LENGTH,
+      `User name cannot have more than ${MAX_USER_NAME_LENGTH} characters`,
       "Chose another name and continue",
     );
     this.id = uuidv4();
@@ -95,6 +98,14 @@ export class User {
       bsuid: this.bsuid,
     };
   }
+}
+
+export function shortenUserName(name: string): string {
+  return name
+    .trim()
+    .slice(0, MAX_USER_NAME_LENGTH)
+    .replace(EMOJI_CUT_IN_HALF, "")
+    .trimEnd();
 }
 
 function parsePhoneNumber(phoneNumber?: string): string | undefined {

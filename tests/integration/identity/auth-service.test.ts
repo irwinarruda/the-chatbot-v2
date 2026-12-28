@@ -351,6 +351,33 @@ describe("AuthService", () => {
     expect(users[0]?.email).toBe("savegooglecredentials@example.com");
   });
 
+  test("handleGoogleRedirect signs up someone whose Google name is too long for ours", async () => {
+    await orquestrator.clearDatabase();
+    const userInfoSpy = vi
+      .spyOn(orquestrator.googleAuthGateway, "getUserInfo")
+      .mockResolvedValue({
+        email: "maria@example.com",
+        name: "Maria Aparecida dos Santos Oliveira Júnior",
+      });
+    const phoneNumber = "5511984444444";
+    const state = await createAppGoogleLoginState(
+      orquestrator.authService,
+      phoneNumber,
+    );
+
+    const { isNewUser } = await orquestrator.authService.handleGoogleRedirect(
+      state,
+      "rightCode",
+    );
+    userInfoSpy.mockRestore();
+
+    expect(isNewUser).toBe(true);
+    const user =
+      await orquestrator.authService.getUserByPhoneNumber(phoneNumber);
+    expect(user?.name).toBe("Maria Aparecida dos Santos Ol");
+    expect(user?.googleCredential).toBeDefined();
+  });
+
   test("handleGoogleRedirect backfills email on an existing unlinked user", async () => {
     await orquestrator.clearDatabase();
     const id = "5511984444444";

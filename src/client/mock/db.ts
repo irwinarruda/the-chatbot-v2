@@ -8,6 +8,7 @@ import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
 import type { CurrentUserDTO } from "~/modules/identity/contracts/http/identity";
 import type { KanbanBoardResponseDTO } from "~/modules/kanban/contracts/http/kanban";
 import { KanbanTagColor } from "~/modules/kanban/domain/kanban-tag-color";
+import type { ConnectedAppDTO } from "~/modules/mcp/contracts/http/connected-app";
 import type { NoteResponseDTO } from "~/modules/notes/contracts/http/note";
 import type { TodoResponseDTO } from "~/modules/todos/contracts/http/todo";
 
@@ -24,6 +25,7 @@ export interface MockDb {
   monthlyExpenses: MonthlyExpenseResponseDTO[];
   artifacts: ArtifactViewerDTO[];
   isUploadTokenConfigured: boolean;
+  connectedApps: ConnectedAppDTO[];
 }
 
 export function demoId(sequence: number): string {
@@ -57,6 +59,7 @@ function createDemoData(): MockDb {
     monthlyExpenses: createMonthlyExpenses(),
     artifacts: createArtifacts(),
     isUploadTokenConfigured: true,
+    connectedApps: createConnectedApps(),
   };
 }
 
@@ -361,6 +364,32 @@ function createArtifacts(): ArtifactViewerDTO[] {
     createdAt: at(1),
     updatedAt: at(day as number),
   }));
+}
+
+function createConnectedApps(): ConnectedAppDTO[] {
+  return [
+    {
+      clientId: demoId(701),
+      name: "Claude",
+      redirectHosts: ["claude.ai"],
+      connectedAt: at(1),
+      lastActiveAt: at(3, 9),
+    },
+    {
+      clientId: demoId(702),
+      name: "Grok",
+      redirectHosts: ["www.cursor.com", "localhost:8787"],
+      connectedAt: at(2),
+      lastActiveAt: at(2, 18),
+    },
+    {
+      clientId: demoId(703),
+      name: "Budget Exporter",
+      redirectHosts: ["sync.budget-exporter.example"],
+      connectedAt: at(2),
+      lastActiveAt: at(2, 14),
+    },
+  ];
 }
 
 function createArtifactHtml(title: string): string {

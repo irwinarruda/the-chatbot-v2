@@ -10,6 +10,10 @@ const currentPath = createIsomorphicFn()
 
 export function getRouter() {
   bootstrapDevContainer(currentPath);
-  const router = createRouter({ routeTree, scrollRestoration: true });
+  const router = createRouter({
+    routeTree,
+    caseSensitive: true,
+    scrollRestoration: true,
+  });
   return router;
 }

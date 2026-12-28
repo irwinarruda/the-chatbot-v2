@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { kanbanEndpoints } from "~/modules/kanban/contracts/http/kanban-endpoints";
 import { getServer } from "~/server/production";
 import { handle } from "~/server/shared/http/utils/handle";
+import { requireWebUser } from "~/server/shared/http/utils/web-user";
 import { calendarDate } from "~/shared/domain/calendar-date";
 
 export const Route = createFileRoute("/api/v1/web/kanban/cards/$cardId")({
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/api/v1/web/kanban/cards/$cardId")({
           const { card, positions } =
             await getServer().services.kanban.updateCard({
               ...body,
-              idUser: context.webAuth.userId,
+              idUser: requireWebUser(context).id,
               id: params.cardId,
               dueDate:
                 body.dueDate === null ? null : calendarDate(body.dueDate),
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/v1/web/kanban/cards/$cardId")({
         kanbanEndpoints.deleteCard,
         async ({ params, context }) => {
           const positions = await getServer().services.kanban.deleteCard(
-            context.webAuth.userId,
+            requireWebUser(context).id,
             params.cardId,
           );
           return { positions };

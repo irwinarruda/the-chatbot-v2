@@ -54,7 +54,7 @@ export function BillsScreen({ search }: { search: BillsSearch }) {
   const isDialogOpen = isCreateOpen || editingExpense !== undefined;
   const dictionary = getDictionary(prefs.locale);
   const t = dictionary.billsPage;
-  const currentMonth = getCurrentBillsMonth();
+  const [currentMonth, setCurrentMonth] = useState(getCurrentBillsMonth);
   const selectedMonth = search.month ?? currentMonth;
   const isSelectedMonthLoaded = month === selectedMonth;
   const monthlyExpenses = isSelectedMonthLoaded ? loadedExpenses : [];
@@ -126,8 +126,6 @@ export function BillsScreen({ search }: { search: BillsSearch }) {
 
   function onMonthSelect(nextMonth: string) {
     if (!nextMonth) return;
-    onCloseDialog();
-    setPayingExpenseId(undefined);
     void navigate({
       to: "/bills",
       search: toBillsRouteSearch(nextMonth),
@@ -139,22 +137,22 @@ export function BillsScreen({ search }: { search: BillsSearch }) {
   }, [loadAccounts]);
 
   useEffect(() => {
+    setEditingExpense(undefined);
+    setPayingExpenseId(undefined);
     void bootstrap(selectedMonth);
   }, [bootstrap, selectedMonth]);
 
   useEffect(() => {
-    if (search.month) return;
-    function refreshAfterMonthChange() {
-      const nextCurrentMonth = getCurrentBillsMonth();
-      if (month && nextCurrentMonth !== month) void bootstrap(nextCurrentMonth);
+    function updateCurrentMonth() {
+      setCurrentMonth(getCurrentBillsMonth());
     }
-    const interval = window.setInterval(refreshAfterMonthChange, 60_000);
-    document.addEventListener("visibilitychange", refreshAfterMonthChange);
+    const interval = window.setInterval(updateCurrentMonth, 60_000);
+    document.addEventListener("visibilitychange", updateCurrentMonth);
     return () => {
       window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", refreshAfterMonthChange);
+      document.removeEventListener("visibilitychange", updateCurrentMonth);
     };
-  }, [bootstrap, month, search.month]);
+  }, []);
 
   return (
     <AppShell

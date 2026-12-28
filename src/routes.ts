@@ -5,6 +5,7 @@ export const routes = rootRoute("client/routes/__root.tsx", [
   route("/privacy", "client/routes/privacy.tsx"),
   route("/login", "modules/identity/client/routes/login.tsx"),
   route("/oauth/authorize", "modules/mcp/client/routes/oauth-authorize.tsx"),
+  route("/connected-apps", "modules/mcp/client/routes/connected-apps.tsx"),
   route("/not-registered", "modules/identity/client/routes/not-registered.tsx"),
   route("/chat", [index("modules/chat/client/routes/chat/index.tsx")]),
   route("/todo", "modules/todos/client/routes/todo.tsx", [
@@ -226,6 +227,14 @@ export const routes = rootRoute("client/routes/__root.tsx", [
   route(
     "/api/v1/web/oauth/authorize",
     "modules/mcp/server/controllers/web-oauth-authorize.controller.ts",
+  ),
+  route(
+    "/api/v1/web/oauth/connected-apps",
+    "modules/mcp/server/controllers/web-connected-apps.controller.ts",
+  ),
+  route(
+    "/api/v1/web/oauth/connected-apps/$clientId",
+    "modules/mcp/server/controllers/web-connected-app.controller.ts",
   ),
 ]);
 

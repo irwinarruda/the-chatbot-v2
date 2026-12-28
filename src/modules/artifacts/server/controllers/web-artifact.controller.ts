@@ -3,6 +3,7 @@ import { artifactEndpoints } from "~/modules/artifacts/contracts/http/artifact-e
 import { toArtifactSummaryResponse } from "~/modules/artifacts/contracts/http/artifact-mapper";
 import { getServer } from "~/server/production";
 import { handle } from "~/server/shared/http/utils/handle";
+import { requireWebUser } from "~/server/shared/http/utils/web-user";
 
 export const Route = createFileRoute("/api/v1/web/artifacts/$artifactId")({
   server: {
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/api/v1/web/artifacts/$artifactId")({
         async ({ params, body, context }) => {
           const artifact =
             await getServer().services.artifacts.changeVisibility(
-              context.webAuth.userId,
+              requireWebUser(context).id,
               params.artifactId,
               body.visibility,
             );
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/api/v1/web/artifacts/$artifactId")({
       ),
       DELETE: handle(artifactEndpoints.delete, async ({ params, context }) => {
         await getServer().services.artifacts.deleteArtifact(
-          context.webAuth.userId,
+          requireWebUser(context).id,
           params.artifactId,
         );
       }),

@@ -34,6 +34,33 @@ describe("apiOAuthConsentRepository", () => {
     );
   });
 
+  test.each([
+    "client_id=one&state=a#b&scope=c",
+    "client_id=one&sta\tte=a&scope=c",
+    "client_id=one&client_id=two&state=a%23b",
+  ])("asks about and decides on the same fields for %j", async (text) => {
+    const fetchMock = vi
+      .fn<(url: string, init?: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(
+        Response.json({ redirectHost: "cursor.com", userEmail: "a@b.co" }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ redirectUrl: "https://cursor.com/cb" }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await apiOAuthConsentRepository.getPrompt(text);
+    await apiOAuthConsentRepository.decide(text, "approve");
+
+    const [[url], [, init]] = fetchMock.mock.calls as [
+      [string],
+      [string, RequestInit],
+    ];
+    const asked = new URL(url, "https://chatbot.example").searchParams;
+    expect({ ...Object.fromEntries(asked), decision: "approve" }).toEqual(
+      JSON.parse(String(init.body)),
+    );
+  });
+
   test("posts the decision as JSON with every authorization field", async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
       Response.json({ redirectUrl: "https://cursor.com/cb?code=abc" }),

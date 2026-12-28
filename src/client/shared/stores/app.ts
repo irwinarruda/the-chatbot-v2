@@ -38,6 +38,10 @@ import {
   type KanbanService,
 } from "~/modules/kanban/client/app/services/KanbanService";
 import {
+  type ConnectedAppService,
+  createConnectedAppService,
+} from "~/modules/mcp/client/app/services/ConnectedAppService";
+import {
   createOAuthConsentService,
   type OAuthConsentService,
 } from "~/modules/mcp/client/app/services/OAuthConsentService";
@@ -61,6 +65,7 @@ export type AppServices = SessionService &
   NoteService &
   KanbanService &
   OAuthConsentService &
+  ConnectedAppService &
   TodoService;
 
 export type ServiceCreator<T> = StateCreator<AppServices, [], [], T>;
@@ -78,6 +83,7 @@ export const useApp = create<AppServices>()(
       createNoteService(...args),
       createKanbanService(...args),
       createOAuthConsentService(...args),
+      createConnectedAppService(...args),
       createTodoService(...args),
       createArtifactService(...args),
     ),

@@ -4,7 +4,7 @@ export const CurrentUserResponseDTO = z.object({
   id: z.string().uuid(),
   name: z.string(),
   email: z.string().email().optional(),
-  phoneNumber: z.string(),
+  phoneNumber: z.string().optional(),
   bsuid: z.string().optional(),
 });
 

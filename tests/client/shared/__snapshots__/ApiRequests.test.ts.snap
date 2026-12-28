@@ -128,6 +128,23 @@ exports[`the browser > sends the same requests about cash flow 1`] = `
 ]
 `;
 
+exports[`the browser > sends the same requests about connected apps 1`] = `
+[
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "GET /api/v1/web/oauth/connected-apps",
+  },
+  {
+    "body": undefined,
+    "headers": undefined,
+    "keepalive": undefined,
+    "request": "DELETE /api/v1/web/oauth/connected-apps/00000000-0000-4000-8000-000000000001",
+  },
+]
+`;
+
 exports[`the browser > sends the same requests about monthly bills 1`] = `
 [
   {
@@ -388,7 +405,7 @@ exports[`the browser > sends the same requests about the chat, the session and a
     "body": undefined,
     "headers": undefined,
     "keepalive": undefined,
-    "request": "GET /api/v1/web/oauth/authorize?client_id=grok&state=a%20b",
+    "request": "GET /api/v1/web/oauth/authorize?client_id=grok&state=a+b",
   },
   {
     "body": "{"client_id":"grok","state":"a b","decision":"approve"}",

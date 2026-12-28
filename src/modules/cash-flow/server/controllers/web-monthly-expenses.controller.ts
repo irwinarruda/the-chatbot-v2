@@ -3,6 +3,7 @@ import { monthlyExpenseEndpoints } from "~/modules/cash-flow/contracts/http/mont
 import { toMonthlyExpenseResponse } from "~/modules/cash-flow/contracts/http/monthly-expense-mapper";
 import { getServer } from "~/server/production";
 import { handle } from "~/server/shared/http/utils/handle";
+import { requireWebUser } from "~/server/shared/http/utils/web-user";
 
 export const Route = createFileRoute("/api/v1/web/monthly-expenses")({
   server: {
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/api/v1/web/monthly-expenses")({
       GET: handle(monthlyExpenseEndpoints.list, async ({ query, context }) => {
         const { monthlyExpenses } = getServer().services;
         const expenses = await monthlyExpenses.listMonthlyExpenses(
-          context.webAuth.userId,
+          requireWebUser(context).id,
           query.month,
         );
         return {
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/api/v1/web/monthly-expenses")({
           const { monthlyExpenses } = getServer().services;
           const expense = await monthlyExpenses.createMonthlyExpense({
             ...body,
-            idUser: context.webAuth.userId,
+            idUser: requireWebUser(context).id,
           });
           return { expense: toMonthlyExpenseResponse(expense) };
         },

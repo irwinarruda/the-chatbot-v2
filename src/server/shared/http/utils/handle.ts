@@ -1,14 +1,15 @@
 import type { z } from "zod";
-import type { WebAuthTokenPayloadDTO } from "~/modules/identity/contracts/http/identity";
-import type { User } from "~/modules/identity/domain/user";
 import { Http } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
+import {
+  requiresWebAuthentication,
+  requireWebUser,
+  type WebAuthContext,
+} from "~/server/shared/http/utils/web-user";
 import type { Endpoint } from "~/shared/contracts/http/endpoint";
 import type { PrefsDTO } from "~/shared/contracts/http/prefs";
 
-export interface RequestContext {
-  webAuth: WebAuthTokenPayloadDTO;
-  webUser: User;
+export interface RequestContext extends WebAuthContext {
   prefs: PrefsDTO;
 }
 
@@ -42,6 +43,7 @@ export function handle<
   ) => Promise<z.input<Result> | Response>,
 ) {
   return async ({ request, params, context }: RouteRequest) => {
+    if (requiresWebAuthentication(endpoint.path)) requireWebUser(context);
     const result = await handler({
       request,
       context,

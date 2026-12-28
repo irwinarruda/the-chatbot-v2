@@ -7,6 +7,7 @@ import { MonthlyExpenseResponseDTO } from "~/modules/cash-flow/contracts/http/mo
 import { ChatMessagesResponseDTO } from "~/modules/chat/contracts/http/chat";
 import { CurrentUserResponseDTO } from "~/modules/identity/contracts/http/identity";
 import { KanbanBoardResponseDTO } from "~/modules/kanban/contracts/http/kanban";
+import { ConnectedAppsResponseDTO } from "~/modules/mcp/contracts/http/connected-app";
 import { NoteResponseDTO } from "~/modules/notes/contracts/http/note";
 import { TodoResponseDTO } from "~/modules/todos/contracts/http/todo";
 import { routes } from "~/routes";
@@ -27,6 +28,7 @@ describe("demo data", () => {
       for (const artifact of mockDb.artifacts) {
         ArtifactViewerResponseDTO.parse({ artifact });
       }
+      ConnectedAppsResponseDTO.parse({ apps: mockDb.connectedApps });
     }).not.toThrow();
   });
 

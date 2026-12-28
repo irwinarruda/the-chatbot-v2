@@ -2,13 +2,15 @@ import { ForbiddenException } from "~/server/shared/errors/application-errors";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-export function enforceWebRequestSecurity(request: Request): void {
-  const requestUrl = new URL(request.url);
-  if (!requestUrl.pathname.startsWith("/api/v1/web/")) return;
+export function enforceWebRequestSecurity(
+  request: Request,
+  routedPathname: string,
+): void {
+  if (!routedPathname.startsWith("/api/v1/web/")) return;
   if (!UNSAFE_METHODS.has(request.method.toUpperCase())) return;
 
-  const origin = parseOrigin(request.headers.get("origin"));
-  if (origin !== requestUrl.origin) {
+  const { origin } = new URL(request.url);
+  if (parseOrigin(request.headers.get("origin")) !== origin) {
     throw createCrossSiteRequestError();
   }
 
@@ -18,7 +20,7 @@ export function enforceWebRequestSecurity(request: Request): void {
   }
 
   const referer = request.headers.get("referer");
-  if (referer && parseOrigin(referer) !== requestUrl.origin) {
+  if (referer && parseOrigin(referer) !== origin) {
     throw createCrossSiteRequestError();
   }
 }

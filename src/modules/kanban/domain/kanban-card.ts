@@ -3,6 +3,7 @@ import { assertValid } from "~/shared/domain/domain-errors";
 
 export const MAX_KANBAN_CARD_TITLE_LENGTH = 160;
 export const MAX_KANBAN_CARD_DESCRIPTION_LENGTH = 20_000;
+const MAX_KANBAN_CARD_DUE_YEAR = 9999;
 
 export interface KanbanCardConfig {
   id?: string;
@@ -129,6 +130,10 @@ function parseDueDate(dueDate?: Date): Date | undefined {
   assertValid(
     !dueDate || !Number.isNaN(dueDate.getTime()),
     "Kanban card due date is invalid",
+  );
+  assertValid(
+    !dueDate || dueDate.getUTCFullYear() <= MAX_KANBAN_CARD_DUE_YEAR,
+    "Kanban card due date must have a four-digit year",
   );
   return dueDate;
 }

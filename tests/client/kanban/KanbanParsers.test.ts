@@ -8,6 +8,7 @@ import {
 import {
   getKanbanDueStatus,
   getLocalDateStringOffset,
+  isKanbanDueDateValid,
   KanbanDueUrgency,
 } from "~/modules/kanban/client/parsers/KanbanDueDate";
 import { filterKanbanCards } from "~/modules/kanban/client/parsers/KanbanFilters";
@@ -43,6 +44,14 @@ function makeCard(
 }
 
 describe("KanbanDueDate", () => {
+  test("takes a due date only with a four-digit year, or none at all", () => {
+    expect(isKanbanDueDateValid("")).toBe(true);
+    expect(isKanbanDueDateValid("2026-03-01")).toBe(true);
+    expect(isKanbanDueDateValid("9999-12-31")).toBe(true);
+    expect(isKanbanDueDateValid("12026-03-01")).toBe(false);
+    expect(isKanbanDueDateValid("275760-09-13")).toBe(false);
+  });
+
   test("classifies overdue, today, tomorrow, soon, and upcoming dates", () => {
     expect(getKanbanDueStatus("2026-11-27T12:00:00.000Z", now)).toEqual({
       urgency: KanbanDueUrgency.Overdue,

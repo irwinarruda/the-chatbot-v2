@@ -72,6 +72,42 @@ describe("the HTTP API", () => {
     expect(http.transcript()).toMatchSnapshot();
   });
 
+  test("guards a web endpoint whose path arrives percent-encoded", async () => {
+    const http = createHttpRecorder();
+    const { token } = await signIn();
+    const path = "/api/v1/%77eb/todos";
+    const body = { name: "Pay rent" };
+    const forged = await http.send("POST", path, {
+      token,
+      body,
+      headers: { origin: "https://elsewhere.example" },
+    });
+    const visitor = await http.send("POST", path, { body });
+    const reading = await http.send("GET", path);
+    const signedIn = await http.send("POST", path, { token, body });
+    expect(
+      [forged, visitor, reading, signedIn].map(({ status }) => status),
+    ).toEqual([403, 401, 401, 200]);
+  });
+
+  test("runs no web endpoint whose path arrives in another casing", async () => {
+    const http = createHttpRecorder();
+    const { token } = await signIn();
+    const createTodo = vi.spyOn(orquestrator.todoService, "createTodo");
+    const authenticate = vi.spyOn(
+      orquestrator.authService,
+      "authenticateWebUser",
+    );
+    for (const path of ["/API/v1/web/todos", "/api/v1/%57EB/todos"]) {
+      await http.send("POST", path, { token, body: { name: "Pay rent" } });
+      await http.send("GET", path, { token });
+    }
+    expect(createTodo).not.toHaveBeenCalled();
+    expect(authenticate).not.toHaveBeenCalled();
+    createTodo.mockRestore();
+    authenticate.mockRestore();
+  });
+
   test("answers about todos", async () => {
     const http = createHttpRecorder();
     const { token } = await signIn();
@@ -651,6 +687,23 @@ describe("the HTTP API", () => {
         },
       },
     });
+    const connectedApps = "/api/v1/web/oauth/connected-apps";
+    await http.send("GET", connectedApps, { token });
+    await http.send("DELETE", `${connectedApps}/nope`, { token });
+    await http.send("POST", "/api/v1/mcp", { bearer, body: ping });
+    await http.send("DELETE", `${connectedApps}/${client.client_id}`, {
+      token,
+    });
+    await http.send("GET", connectedApps, { token });
+    await http.send("POST", "/api/v1/mcp", { bearer, body: ping });
+    await http.send("POST", "/api/v1/oauth/token", {
+      raw: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: tokens.refresh_token,
+        client_id: client.client_id,
+      }).toString(),
+      headers: form,
+    });
     expect(http.transcript().replaceAll(code, "<code>")).toMatchSnapshot();
   });
 
@@ -670,13 +723,26 @@ describe("the HTTP API", () => {
     await http.send("POST", "/api/v1/migration");
     const status = await http.sendJson("GET", "/api/v1/status");
     expect(Object.keys(status)).toMatchSnapshot("the status fields");
-    const withoutStatus = http
-      .transcript()
-      .split("\n\nGET /api/v1/status")[0]
-      .replaceAll(
-        orquestrator.config.whatsApp.webhookVerifyToken,
-        "<verify token>",
-      );
+    const [withoutStatus] = http.transcript().split("\n\nGET /api/v1/status");
     expect(withoutStatus).toMatchSnapshot();
   });
+
+  test.each(["3f0c8a52-7d1e-4b6a-9c25-5e8f1a2b3c4d", "a plain token"])(
+    "keeps the verify token %s out of the transcript",
+    async (token) => {
+      const { whatsApp } = orquestrator.config;
+      const configured = whatsApp.webhookVerifyToken;
+      whatsApp.webhookVerifyToken = token;
+      try {
+        const http = createHttpRecorder();
+        const verify = new URLSearchParams({ "hub.verify_token": token });
+        await http.send("GET", `/api/v1/whatsapp/webhook?${verify}`);
+        expect(http.transcript().split("\n")[0]).toBe(
+          "GET /api/v1/whatsapp/webhook?hub.verify_token=<verify token>",
+        );
+      } finally {
+        whatsApp.webhookVerifyToken = configured;
+      }
+    },
+  );
 });

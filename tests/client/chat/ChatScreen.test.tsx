@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { type AppServices, useApp } from "~/client/shared/stores/app";
 import { ChatScreen } from "~/modules/chat/client/screens/ChatScreen";
 
 const virtualizerHarness = vi.hoisted(() => ({
@@ -117,13 +118,18 @@ vi.mock("~/client/shared/hooks/usePrefs", () => ({
   usePrefs: () => ({ locale: "en", theme: "dark", palette: "barro" }),
 }));
 
-vi.mock("~/client/shared/stores/app", () => ({
-  useApp: <Result,>(selector: (state: typeof chatState) => Result) =>
-    selector(chatState),
-}));
+vi.mock("~/client/shared/stores/app", async () => {
+  const { create } = await import("zustand");
+  return { useApp: create(() => chatState) };
+});
+
+function changeChat(change: Partial<typeof chatState>) {
+  act(() => useApp.setState(change as Partial<AppServices>));
+}
 
 describe("ChatScreen", () => {
   beforeEach(() => {
+    useApp.setState(chatState as unknown as AppServices, true);
     chatState.chatInput = "";
     chatState.chatResponseProgress = undefined;
     chatState.isChatSubmitting = true;
@@ -145,21 +151,20 @@ describe("ChatScreen", () => {
   });
 
   test("preserves measured message sizes while progress and composer state change", () => {
-    const { rerender } = render(<ChatScreen />);
+    render(<ChatScreen />);
 
-    chatState.chatResponseProgress = {
-      rounds: [
-        {
-          round: 1,
-          reasoning: [{ contentIndex: 0, text: "Checking transactions" }],
-          tools: [],
-        },
-      ],
-    };
-    rerender(<ChatScreen />);
-
-    chatState.chatInput = "x";
-    rerender(<ChatScreen />);
+    changeChat({
+      chatResponseProgress: {
+        rounds: [
+          {
+            round: 1,
+            reasoning: [{ contentIndex: 0, text: "Checking transactions" }],
+            tools: [],
+          },
+        ],
+      },
+    });
+    changeChat({ chatInput: "x" });
 
     expect(virtualizerHarness.measure).not.toHaveBeenCalled();
     expect(virtualizerHarness.measureElement).toHaveBeenCalled();
@@ -192,7 +197,7 @@ describe("ChatScreen", () => {
 
   test("loads older messages from the button and keeps focus when it goes away", () => {
     chatState.hasOlderChatMessages = true;
-    const { rerender } = render(<ChatScreen />);
+    render(<ChatScreen />);
     const messages = screen.getByRole("region", { name: "Messages" });
     const [status] = within(messages).getAllByRole("status");
     expect(status).toBeEmptyDOMElement();
@@ -201,15 +206,15 @@ describe("ChatScreen", () => {
     fireEvent.click(button);
     expect(chatState.loadOlderChatMessages).toHaveBeenCalledTimes(1);
 
-    chatState.isLoadingOlderChatMessages = true;
-    rerender(<ChatScreen />);
+    changeChat({ isLoadingOlderChatMessages: true });
     expect(status).toHaveTextContent("Loading older messages...");
     expect(button).toHaveFocus();
 
-    chatState.hasOlderChatMessages = false;
-    chatState.isLoadingOlderChatMessages = false;
-    chatState.hasLoadedOlderChatMessages = true;
-    rerender(<ChatScreen />);
+    changeChat({
+      hasOlderChatMessages: false,
+      isLoadingOlderChatMessages: false,
+      hasLoadedOlderChatMessages: true,
+    });
     expect(status).toBeInTheDocument();
     expect(status).toHaveTextContent("Older messages loaded");
     expect(button).not.toBeInTheDocument();
