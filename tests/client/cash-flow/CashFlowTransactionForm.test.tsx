@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { CashFlowTransactionForm } from "~/client/modules/cash-flow/screens/CashFlowScreen/CashFlowTransactionForm";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
+import { CashFlowTransactionForm } from "~/modules/cash-flow/client/screens/CashFlowScreen/CashFlowTransactionForm";
 
 const t = getDictionary("en").cashFlowPage;
 

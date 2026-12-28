@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { WebChatResponseEventDTO } from "~/contracts/http/chat/chat";
-import { Chat } from "~/domain/chat/chat";
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageLocale } from "~/domain/chat/message-locale";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { streamWebChatResponse } from "~/server/modules/chat/controllers/stream-web-chat-response.controller";
-import { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
+import type { WebChatResponseEventDTO } from "~/modules/chat/contracts/http/chat";
+import { Chat } from "~/modules/chat/domain/chat";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageLocale } from "~/modules/chat/domain/message-locale";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import { streamWebChatResponse } from "~/modules/chat/server/controllers/stream-web-chat-response.controller";
+import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 const phoneNumber = "5511984444444";
@@ -15,7 +15,7 @@ const turnsBeforeCompaction = 8;
 let webAddress: string;
 
 async function sendWeb(text: string, clientMessageId?: string) {
-  await orquestrator.messagingService.receiveWebMessage(webAddress, {
+  await orquestrator.receiveWebMessage(webAddress, {
     text,
     clientMessageId,
   });
@@ -398,6 +398,7 @@ describe("history loaded for a turn", () => {
 
     const response = streamWebChatResponse(
       orquestrator.messagingService,
+      orquestrator.server.services.aiModels,
       webAddress,
       { text: "Next", clientMessageId: crypto.randomUUID() },
       MessageLocale.PtBr,

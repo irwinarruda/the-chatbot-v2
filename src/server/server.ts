@@ -1,54 +1,59 @@
-import { createAccountTools } from "~/server/modules/accounts/controllers/accounts.tools";
-import { AccountsService } from "~/server/modules/accounts/services/accounts.service";
-import { createArtifactTools } from "~/server/modules/artifacts/controllers/artifacts.tools";
-import { ArtifactRepository } from "~/server/modules/artifacts/repositories/artifact.repository";
-import { ArtifactUploadTokenRepository } from "~/server/modules/artifacts/repositories/artifact-upload-token.repository";
-import { ArtifactService } from "~/server/modules/artifacts/services/artifact.service";
-import { createCashFlowTools } from "~/server/modules/cash-flow/controllers/cash-flow.tools";
-import type { CashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/cash-flow-spreadsheet";
-import { CashFlowSpreadsheetRepository } from "~/server/modules/cash-flow/repositories/cash-flow-spreadsheet.repository";
-import { MonthlyExpenseRepository } from "~/server/modules/cash-flow/repositories/monthly-expense.repository";
-import { CashFlowService } from "~/server/modules/cash-flow/services/cash-flow.service";
-import { MonthlyExpenseService } from "~/server/modules/cash-flow/services/monthly-expense.service";
-import { MonthlyExpensePaymentService } from "~/server/modules/cash-flow/services/monthly-expense-payment.service";
-import { TransactionClassifierService } from "~/server/modules/cash-flow/services/transaction-classifier.service";
-import { TransactionEntryService } from "~/server/modules/cash-flow/services/transaction-entry.service";
-import { createChatTools } from "~/server/modules/chat/controllers/chat.tools";
-import type { AiChatGateway } from "~/server/modules/chat/gateways/ai-chat";
-import type { SpeechToTextGateway } from "~/server/modules/chat/gateways/speech-to-text";
-import type { StorageGateway } from "~/server/modules/chat/gateways/storage";
-import type { WebMessagingGateway } from "~/server/modules/chat/gateways/web-messaging";
-import type { WhatsAppMessagingGateway } from "~/server/modules/chat/gateways/whatsapp-messaging";
-import { AiModelPreferenceRepository } from "~/server/modules/chat/repositories/ai-model-preference.repository";
-import { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
-import { AiAgentService } from "~/server/modules/chat/services/ai-agent.service";
-import { AiModelService } from "~/server/modules/chat/services/ai-model.service";
-import { ChatCommandService } from "~/server/modules/chat/services/chat-command.service";
-import { ChatContextService } from "~/server/modules/chat/services/chat-context.service";
-import { ChatDeliveryService } from "~/server/modules/chat/services/chat-delivery.service";
-import { MessagingService } from "~/server/modules/chat/services/messaging.service";
-import { ToolExecutor } from "~/server/modules/chat/services/tool-executor.service";
-import type { AuthGateway } from "~/server/modules/identity/gateways/auth";
-import { GoogleAuthChallengeRepository } from "~/server/modules/identity/repositories/google-auth-challenge.repository";
-import { UserRepository } from "~/server/modules/identity/repositories/user.repository";
-import { AuthService } from "~/server/modules/identity/services/auth.service";
-import { GoogleCredentialEncryptionService } from "~/server/modules/identity/utils/google-credential-encryption";
-import { createKanbanTools } from "~/server/modules/kanban/controllers/kanban.tools";
-import { KanbanRepository } from "~/server/modules/kanban/repositories/kanban.repository";
-import { KanbanService } from "~/server/modules/kanban/services/kanban.service";
-import { McpOAuthRepository } from "~/server/modules/mcp/repositories/mcp-oauth.repository";
-import { McpService } from "~/server/modules/mcp/services/mcp.service";
-import { McpOAuthService } from "~/server/modules/mcp/services/mcp-oauth.service";
-import { createNoteTools } from "~/server/modules/notes/controllers/notes.tools";
-import { NoteRepository } from "~/server/modules/notes/repositories/note.repository";
-import { NoteService } from "~/server/modules/notes/services/note.service";
-import type { MigrationsGateway } from "~/server/modules/system/gateways/migrations";
-import { DatabaseStatusRepository } from "~/server/modules/system/repositories/database-status.repository";
-import { MigrationService } from "~/server/modules/system/services/migration.service";
-import { StatusService } from "~/server/modules/system/services/status.service";
-import { createTodoTools } from "~/server/modules/todos/controllers/todos.tools";
-import { TodoRepository } from "~/server/modules/todos/repositories/todo.repository";
-import { TodoService } from "~/server/modules/todos/services/todo.service";
+import { registerAccountTools } from "~/modules/accounts/server/controllers/accounts.tools";
+import { AccountsService } from "~/modules/accounts/server/services/accounts.service";
+import { registerArtifactTools } from "~/modules/artifacts/server/controllers/artifacts.tools";
+import { ArtifactRepository } from "~/modules/artifacts/server/repositories/artifact.repository";
+import { ArtifactUploadTokenRepository } from "~/modules/artifacts/server/repositories/artifact-upload-token.repository";
+import {
+  ArtifactService,
+  compileArtifactLazily,
+} from "~/modules/artifacts/server/services/artifact.service";
+import { registerCashFlowTools } from "~/modules/cash-flow/server/controllers/cash-flow.tools";
+import type { CashFlowSpreadsheetGateway } from "~/modules/cash-flow/server/gateways/cash-flow-spreadsheet";
+import { CashFlowSpreadsheetRepository } from "~/modules/cash-flow/server/repositories/cash-flow-spreadsheet.repository";
+import { MonthlyExpenseRepository } from "~/modules/cash-flow/server/repositories/monthly-expense.repository";
+import { CashFlowService } from "~/modules/cash-flow/server/services/cash-flow.service";
+import { MonthlyExpenseService } from "~/modules/cash-flow/server/services/monthly-expense.service";
+import { MonthlyExpensePaymentService } from "~/modules/cash-flow/server/services/monthly-expense-payment.service";
+import { TransactionClassifierService } from "~/modules/cash-flow/server/services/transaction-classifier.service";
+import { TransactionEntryService } from "~/modules/cash-flow/server/services/transaction-entry.service";
+import { registerChatTools } from "~/modules/chat/server/controllers/chat.tools";
+import type { AiChatGateway } from "~/modules/chat/server/gateways/ai-chat";
+import type { SpeechToTextGateway } from "~/modules/chat/server/gateways/speech-to-text";
+import type { StorageGateway } from "~/modules/chat/server/gateways/storage";
+import type { WebMessagingGateway } from "~/modules/chat/server/gateways/web-messaging";
+import type { WhatsAppMessagingGateway } from "~/modules/chat/server/gateways/whatsapp-messaging";
+import { AiModelPreferenceRepository } from "~/modules/chat/server/repositories/ai-model-preference.repository";
+import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
+import { AiAgentService } from "~/modules/chat/server/services/ai-agent.service";
+import { AiModelService } from "~/modules/chat/server/services/ai-model.service";
+import { ChatCommandService } from "~/modules/chat/server/services/chat-command.service";
+import { ChatContextService } from "~/modules/chat/server/services/chat-context.service";
+import { ChatDeliveryService } from "~/modules/chat/server/services/chat-delivery.service";
+import { MessagingService } from "~/modules/chat/server/services/messaging.service";
+import { ToolExecutor } from "~/modules/chat/server/services/tool-executor.service";
+import { ToolRouter } from "~/modules/chat/server/services/tool-router.service";
+import type { AuthGateway } from "~/modules/identity/server/gateways/auth";
+import { GoogleAuthChallengeRepository } from "~/modules/identity/server/repositories/google-auth-challenge.repository";
+import { UserRepository } from "~/modules/identity/server/repositories/user.repository";
+import { AuthService } from "~/modules/identity/server/services/auth.service";
+import { GoogleCredentialEncryptionService } from "~/modules/identity/server/utils/google-credential-encryption";
+import { Jwt } from "~/modules/identity/server/utils/jwt";
+import { registerKanbanTools } from "~/modules/kanban/server/controllers/kanban.tools";
+import { KanbanRepository } from "~/modules/kanban/server/repositories/kanban.repository";
+import { KanbanService } from "~/modules/kanban/server/services/kanban.service";
+import { McpOAuthRepository } from "~/modules/mcp/server/repositories/mcp-oauth.repository";
+import { McpService } from "~/modules/mcp/server/services/mcp.service";
+import { McpOAuthService } from "~/modules/mcp/server/services/mcp-oauth.service";
+import { registerNoteTools } from "~/modules/notes/server/controllers/notes.tools";
+import { NoteRepository } from "~/modules/notes/server/repositories/note.repository";
+import { NoteService } from "~/modules/notes/server/services/note.service";
+import type { MigrationsGateway } from "~/modules/system/server/gateways/migrations";
+import { DatabaseStatusRepository } from "~/modules/system/server/repositories/database-status.repository";
+import { MigrationService } from "~/modules/system/server/services/migration.service";
+import { StatusService } from "~/modules/system/server/services/status.service";
+import { registerTodoTools } from "~/modules/todos/server/controllers/todos.tools";
+import { TodoRepository } from "~/modules/todos/server/repositories/todo.repository";
+import { TodoService } from "~/modules/todos/server/services/todo.service";
 import type { Config } from "~/server/shared/config/config";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 import type { LoggerGateway } from "~/server/shared/gateways/logger";
@@ -68,7 +73,7 @@ export interface ServerGateways {
 
 export interface ServerOptions {
   isDevelopment: boolean;
-  clock?: () => Date;
+  clock: () => Date;
 }
 
 export type Server = ReturnType<typeof createServer>;
@@ -99,8 +104,9 @@ export function createServer(
     database,
     users,
     new GoogleAuthChallengeRepository(database),
-    config.jwt,
+    new Jwt(config.jwt),
     googleAuth,
+    clock,
   );
   const chats = new ChatRepository(database);
   const aiModels = new AiModelService(
@@ -113,18 +119,24 @@ export function createServer(
     webMessaging,
   );
   const context = new ChatContextService(chats, aiChat, logger);
-  const accounts = new AccountsService(auth, chats, delivery);
+  const accounts = new AccountsService(auth, chats, delivery, clock);
   const todos = new TodoService(new TodoRepository(database), chats);
-  const kanban = new KanbanService(database, new KanbanRepository(database));
+  const kanban = new KanbanService(
+    database,
+    new KanbanRepository(database),
+    clock,
+  );
   const notes = new NoteService(new NoteRepository(database), aiModels);
   const monthlyExpenses = new MonthlyExpenseService(
     new MonthlyExpenseRepository(database),
+    clock,
   );
   const cashFlow = new CashFlowService(
     new CashFlowSpreadsheetRepository(database),
     auth,
     cashFlowSpreadsheet,
     config.googleSheets,
+    clock,
   );
   const monthlyExpensePayments = new MonthlyExpensePaymentService(
     monthlyExpenses,
@@ -133,32 +145,34 @@ export function createServer(
   const artifacts = new ArtifactService(
     new ArtifactRepository(database),
     new ArtifactUploadTokenRepository(database),
+    compileArtifactLazily,
+    clock,
   );
-  const registeredTools = [
-    ...createChatTools(clock),
-    ...createCashFlowTools(
-      auth,
+  const toolRouter = new ToolRouter(auth);
+  registerChatTools(toolRouter, clock);
+  registerCashFlowTools(
+    toolRouter,
+    cashFlow,
+    monthlyExpenses,
+    monthlyExpensePayments,
+    new TransactionEntryService(
       cashFlow,
       monthlyExpenses,
-      monthlyExpensePayments,
-      new TransactionEntryService(
-        cashFlow,
-        monthlyExpenses,
-        new TransactionClassifierService(aiChat, logger),
-      ),
+      new TransactionClassifierService(aiChat, logger),
     ),
-    ...createTodoTools(auth, todos),
-    ...createKanbanTools(auth, kanban),
-    ...createNoteTools(auth, notes),
-    ...createAccountTools(auth, accounts),
-    ...createArtifactTools(auth, artifacts),
-  ];
+    clock,
+  );
+  registerTodoTools(toolRouter, todos);
+  registerKanbanTools(toolRouter, kanban);
+  registerNoteTools(toolRouter, notes);
+  registerAccountTools(toolRouter, accounts);
+  registerArtifactTools(toolRouter, artifacts);
   const tools = new ToolExecutor(
-    registeredTools.filter((tool) => !tool.external?.isExternalOnly),
+    toolRouter.tools.filter((tool) => !tool.external?.isExternalOnly),
     logger,
   );
   const externalTools = new ToolExecutor(
-    registeredTools.filter((tool) => tool.external),
+    toolRouter.tools.filter((tool) => tool.external),
     logger,
   );
   const commands = new ChatCommandService(
@@ -167,7 +181,6 @@ export function createServer(
     delivery,
     context,
     aiModels,
-    aiChat,
   );
   const agent = new AiAgentService(
     database,
@@ -187,8 +200,6 @@ export function createServer(
     auth,
     whatsAppMessaging,
     webMessaging,
-    aiChat,
-    aiModels,
     storage,
     speechToText,
     isDevelopment,
@@ -212,6 +223,7 @@ export function createServer(
         database,
         new McpOAuthRepository(database),
         auth,
+        clock,
       ),
       messaging,
       migration: new MigrationService(migrations, config.auth),

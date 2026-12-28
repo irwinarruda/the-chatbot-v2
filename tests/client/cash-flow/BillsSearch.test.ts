@@ -3,7 +3,7 @@ import {
   normalizeBillsSearch,
   shiftBillsMonth,
   toBillsRouteSearch,
-} from "~/client/modules/cash-flow/parsers/BillsSearch";
+} from "~/modules/cash-flow/client/parsers/BillsSearch";
 
 describe("BillsSearch", () => {
   afterEach(() => {

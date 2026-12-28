@@ -33,6 +33,21 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       tanstackStart({
+        importProtection: {
+          behavior: "error",
+          client: {
+            files: [
+              "**/*.server.*",
+              "src/server/**",
+              "src/modules/*/server/**",
+            ],
+            // What Start itself strips down to a browser stub.
+            excludeFiles: [
+              "**/node_modules/**",
+              "src/server/shared/http/{functions,middleware}/**",
+            ],
+          },
+        },
         start: { entry: isMock ? "client/mock/start.ts" : undefined },
         router: {
           entry: isMock ? "client/mock/router.tsx" : undefined,

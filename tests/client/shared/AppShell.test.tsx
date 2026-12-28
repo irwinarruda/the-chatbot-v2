@@ -3,15 +3,15 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { apiSessionRepository } from "~/client/modules/identity/app/repositories/ApiSessionRepository";
-import type { Prefs } from "~/client/shared/app/entities/Prefs";
 import { AppShell } from "~/client/shared/components/terminal/AppShell";
+import { container } from "~/client/shared/container";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
-import { DEFAULT_PREFS } from "~/contracts/http/shared/prefs-cookie";
+import type { PrefsDTO } from "~/shared/contracts/http/prefs";
+import { DEFAULT_PREFS } from "~/shared/contracts/http/prefs-cookie";
 
 const mockedPrefs = vi.hoisted(() => ({
-  current: { locale: "en", theme: "dark", palette: "barro" } as Prefs,
+  current: { locale: "en", theme: "dark", palette: "barro" } as PrefsDTO,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -182,7 +182,7 @@ describe("AppShell", () => {
 
   test("remembers access only in the browser and only from a signed-in screen", async () => {
     const hasWebAccess = vi
-      .spyOn(apiSessionRepository, "hasWebAccess")
+      .spyOn(container.get("ISessionRepository"), "hasWebAccess")
       .mockResolvedValue(true);
     const signedIn = (
       <AppShell dictionary={dictionary} showLogout title="Todos">

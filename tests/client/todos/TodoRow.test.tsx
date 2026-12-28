@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { TodoRow } from "~/client/modules/todos/screens/TodoScreen/TodoRow";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
-import type { TodoDTO } from "~/contracts/http/todos/todo";
+import { TodoRow } from "~/modules/todos/client/screens/TodoScreen/TodoRow";
+import type { TodoDTO } from "~/modules/todos/contracts/http/todo";
 
 const todo: TodoDTO = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",

@@ -1,9 +1,9 @@
-import { ReplyWithOptionsToolDTO } from "~/contracts/tools/chat/reply-with-options";
+import { replyWithOptions } from "~/modules/chat/contracts/tools/reply-with-options";
 
 describe("ReplyWithOptionsToolDTO", () => {
   test("accepts a message with up to three button labels of at most 20 characters", () => {
     expect(
-      ReplyWithOptionsToolDTO.parse({
+      replyWithOptions.inputSchema.parse({
         message: " Quer marcar a Academia como paga? ",
         options: ["Sim", "Não", "Não, deixar pendente"],
       }),
@@ -15,7 +15,7 @@ describe("ReplyWithOptionsToolDTO", () => {
 
   test("rejects a button label over the 20 characters WhatsApp accepts", () => {
     expect(() =>
-      ReplyWithOptionsToolDTO.parse({
+      replyWithOptions.inputSchema.parse({
         message: "Quer marcar a Academia como paga?",
         options: ["Sim, marcar como paga", "Não"],
       }),
@@ -24,10 +24,10 @@ describe("ReplyWithOptionsToolDTO", () => {
 
   test("rejects no options and more than three options", () => {
     expect(() =>
-      ReplyWithOptionsToolDTO.parse({ message: "Escolha", options: [] }),
+      replyWithOptions.inputSchema.parse({ message: "Escolha", options: [] }),
     ).toThrow();
     expect(() =>
-      ReplyWithOptionsToolDTO.parse({
+      replyWithOptions.inputSchema.parse({
         message: "Escolha",
         options: ["A", "B", "C", "D"],
       }),

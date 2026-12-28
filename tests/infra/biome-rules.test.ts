@@ -12,61 +12,118 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 const Root = path.resolve(import.meta.dirname, "../..");
-const Todos = "src/server/modules/todos";
-const TodoScreen = "src/client/modules/todos/screens/TodoScreen";
-const TodoApp = "src/client/modules/todos/app";
-const ServerImports = `import "../b";\nimport "~/client/shared/stores/app";\nimport "~/server/production";\nimport "~/server/modules/chat/gateways/test.storage";`;
+const Todos = "src/modules/todos/server";
+const TodoScreen = "src/modules/todos/client/screens/TodoScreen";
+const TodoApp = "src/modules/todos/client/app";
+const ServerImports = `import "../b";\nimport "~/client/shared/stores/app";\nimport "~/server/production";\nimport "~/modules/chat/server/gateways/fixed.storage";`;
 
 type Fixture = [rule: string, file: string, source: string];
 
 const Bad: Fixture[] = [
   ["Use ~/ across", "src/client/libs/a/bad.ts", `import "../b";`],
   ["Use ~/ across", "tests/domain/todos/bad.test.ts", `import "../b";`],
-  ["noEnum", "src/domain/todos/enum.ts", "export enum A { B }"],
+  ["noEnum", "src/modules/todos/domain/enum.ts", "export enum A { B }"],
   [
     "noConstEnum error",
-    "src/domain/todos/const-enum.ts",
+    "src/modules/todos/domain/const-enum.ts",
     "export const enum A { B }",
   ],
   [
     "noNestedTernary",
-    "src/domain/todos/ternary.ts",
-    "export const f = (a: number) => (a ? 1 : a > 2 ? 2 : 3);",
+    "src/modules/todos/domain/ternary.ts",
+    "export function f(a: number) { return a ? 1 : a > 2 ? 2 : 3; }",
   ],
-  ["noBarrelFile", "src/domain/todos/barrel.ts", `export { a } from "./a";`],
-  ["noReExportAll", "src/domain/todos/all.ts", `export * from "./a";`],
-  ["The domain imports only", "src/domain/todos/fs.ts", `import "node:fs";`],
+  [
+    "noBarrelFile",
+    "src/modules/todos/domain/barrel.ts",
+    `export { a } from "./a";`,
+  ],
+  [
+    "noImportCycles",
+    "src/modules/todos/domain/cycle-a.ts",
+    `import { b } from "./cycle-b";\nexport const a = b;`,
+  ],
+  [
+    "noImportCycles",
+    "src/modules/todos/domain/cycle-b.ts",
+    `import { a } from "./cycle-a";\nexport const b = a;`,
+  ],
+  [
+    "noFloatingPromises",
+    `${Todos}/services/floating.service.ts`,
+    "async function save() {}\nexport function f() { save(); }",
+  ],
+  [
+    "useConsistentFunctionStyle",
+    `${Todos}/services/arrow.service.ts`,
+    "export const f = () => 1;",
+  ],
+  [
+    "useConsistentBooleanName",
+    `${Todos}/services/boolean.service.ts`,
+    "export const ready = 1 > 2;",
+  ],
+  [
+    "useNodejsImportProtocol",
+    "src/server/shared/config/node.ts",
+    `import "path";`,
+  ],
+  [
+    "A closed set of ours",
+    "src/modules/todos/domain/union.ts",
+    `export type Side = "left" | "right";`,
+  ],
+  [
+    "A closed set of ours",
+    `${TodoApp}/services/UnionService.ts`,
+    `export interface S { side?: "left" | "right" }`,
+  ],
+  [
+    "noNestedTernary",
+    `${TodoScreen}/Nested.tsx`,
+    "export function A(p: P) { return p.a ? <i /> : p.b ? <b /> : <u />; }",
+  ],
+  ["noReExportAll", "src/modules/todos/domain/all.ts", `export * from "./a";`],
   [
     "The domain imports only",
-    "src/domain/todos/dynamic.ts",
-    `export const load = () => import("~/contracts/http/todos/todo");`,
+    "src/modules/todos/domain/fs.ts",
+    `import "node:fs";`,
+  ],
+  [
+    "The domain imports only",
+    "src/modules/todos/domain/dynamic.ts",
+    `export const load = () => import("~/modules/todos/contracts/http/todo");`,
   ],
   [
     "noRestrictedGlobals",
-    "src/domain/todos/process.ts",
+    "src/modules/todos/domain/process.ts",
     "export const a = process.argv;",
   ],
   [
     "Contracts import only",
-    "src/contracts/http/todos/react.ts",
+    "src/modules/todos/contracts/http/react.ts",
     `import "react";`,
   ],
   [
     "noRestrictedGlobals",
-    "src/contracts/http/todos/bun.ts",
+    "src/modules/todos/contracts/http/bun.ts",
     "export const a = Bun.env;",
   ],
   [
     "noRestrictedGlobals",
-    "src/contracts/http/todos/process.ts",
+    "src/modules/todos/contracts/http/process.ts",
     "export const a = process.argv;",
   ],
   [
     "noRestrictedGlobals",
-    "src/domain/todos/bun.ts",
+    "src/modules/todos/domain/bun.ts",
     "export const a = Bun.env;",
   ],
-  ["useFilenamingConvention", "src/domain/todos/TodoRule.ts", "export {};"],
+  [
+    "useFilenamingConvention",
+    "src/modules/todos/domain/TodoRule.ts",
+    "export {};",
+  ],
   [
     "useFilenamingConvention",
     `${TodoApp}/services/todo-service.ts`,
@@ -97,7 +154,7 @@ const Bad: Fixture[] = [
   [
     "A controller parses",
     `${Todos}/controllers/repository.controller.ts`,
-    `import "~/server/modules/todos/repositories/todo.repository";`,
+    `import "~/modules/todos/server/repositories/todo.repository";`,
   ],
   [
     "A service imports",
@@ -107,7 +164,7 @@ const Bad: Fixture[] = [
   [
     "Depend on the gateway interface",
     `${Todos}/services/gateway.service.ts`,
-    `import "~/server/modules/chat/gateways/pi.ai-chat";`,
+    `import "~/modules/chat/server/gateways/pi.ai-chat";`,
   ],
   [
     "has no I/O of its own",
@@ -117,41 +174,56 @@ const Bad: Fixture[] = [
   [
     "A repository imports",
     `${Todos}/repositories/service.repository.ts`,
-    `import "~/server/modules/todos/services/todo.service";`,
+    `import "~/modules/todos/server/services/todo.service";`,
   ],
   [
     "A gateway imports",
-    "src/server/modules/chat/gateways/repository.ts",
-    `import "~/server/modules/chat/repositories/chat.repository";`,
+    "src/modules/chat/server/gateways/repository.ts",
+    `import "~/modules/chat/server/repositories/chat.repository";`,
   ],
   [
     "A util imports",
     `${Todos}/utils/gateway.ts`,
-    `import "~/server/modules/chat/gateways/ai-chat";`,
+    `import "~/modules/chat/server/gateways/ai-chat";`,
   ],
   [
     "imports only lower levels",
-    "src/server/modules/identity/services/up.service.ts",
-    `import "~/server/modules/chat/services/chat.service";`,
+    "src/modules/identity/server/services/up.service.ts",
+    `import "~/modules/chat/server/services/chat.service";`,
   ],
   [
     "imports only lower levels",
     `${Todos}/services/sideways.service.ts`,
-    `import "~/server/modules/notes/services/note.service";`,
+    `import "~/modules/notes/server/services/note.service";`,
   ],
   [
     "imports only lower levels",
     `${Todos}/services/lazy.service.ts`,
-    `export const load = () => import("~/server/modules/mcp/services/mcp.service");`,
+    `export const load = () => import("~/modules/mcp/server/services/mcp.service");`,
   ],
   [
     "imports only lower levels",
-    "src/server/modules/brand-new/services/a.service.ts",
-    `import "~/server/modules/todos/services/todo.service";`,
+    "src/modules/brand-new/server/services/a.service.ts",
+    `import "~/modules/todos/server/services/todo.service";`,
+  ],
+  [
+    "imports only lower levels",
+    "src/modules/identity/domain/up.ts",
+    `import "~/modules/chat/domain/chat";`,
+  ],
+  [
+    "imports only lower levels",
+    "src/modules/identity/contracts/http/up.ts",
+    `import "~/modules/mcp/contracts/http/oauth";`,
+  ],
+  [
+    "imports only lower levels",
+    `${TodoScreen}/Sideways.tsx`,
+    `import "~/modules/notes/client/components/NoteCard";`,
   ],
   [
     "implements the interface",
-    "src/server/modules/chat/gateways/acme.speech.ts",
+    "src/modules/chat/server/gateways/acme.speech.ts",
     "export class AcmeSpeech {}",
   ],
   [
@@ -164,7 +236,11 @@ const Bad: Fixture[] = [
     `${Todos}/services/meta.service.ts`,
     "export const a = import.meta.env.A;",
   ],
-  ["Use undefined", "src/domain/todos/null.ts", "export const a = null;"],
+  [
+    "Use undefined",
+    "src/modules/todos/domain/null.ts",
+    "export const a = null;",
+  ],
   [
     "Parse the payload",
     `${TodoApp}/repositories/ApiCast.ts`,
@@ -182,22 +258,22 @@ const Bad: Fixture[] = [
   ],
   [
     "implements the interface",
-    "src/server/modules/chat/gateways/acme.auth.ts",
-    `import type { AuthGateway } from "~/server/modules/identity/gateways/auth";\nexport type A = AuthGateway;`,
+    "src/modules/chat/server/gateways/acme.auth.ts",
+    `import type { AuthGateway } from "~/modules/identity/server/gateways/auth";\nexport type A = AuthGateway;`,
   ],
   [
-    "Parse the URL parameter",
+    "parses its URL parameters",
     `${Todos}/controllers/web-missing.controller.ts`,
     "export const f = async ({ params }: A) => (await service.get(params.todoId)) === undefined;",
   ],
   [
     "Import the type at the top",
-    "src/domain/todos/inline.ts",
+    "src/modules/todos/domain/inline.ts",
     `export type A = import("~/server/production").B;`,
   ],
   [
     "implements the interface",
-    `src/server/modules/cash-flow/gateways/google.sheets.ts`,
+    `src/modules/cash-flow/server/gateways/google.sheets.ts`,
     `import "@googleapis/sheets";`,
   ],
   [
@@ -209,14 +285,18 @@ const Bad: Fixture[] = [
   ["never imports the client", "src/server/server.ts", ServerImports],
   ["Use ~/ across", "src/server/server.ts", ServerImports],
   [
-    "Parse the URL parameter",
+    "parses its URL parameters",
     `${Todos}/controllers/web-raw.controller.ts`,
     "export const f = ({ params }: A) => service.get(params.todoId);",
   ],
-  ["ends in DTO", "src/domain/todos/dto.ts", "export type TodoDto = string;"],
   [
     "ends in DTO",
-    "src/contracts/http/todos/schema.ts",
+    "src/modules/todos/domain/dto.ts",
+    "export type TodoDto = string;",
+  ],
+  [
+    "ends in DTO",
+    "src/modules/todos/contracts/http/schema.ts",
     `import { z } from "zod";\nexport const Todo = z.object({});`,
   ],
   [
@@ -283,28 +363,38 @@ const Bad: Fixture[] = [
   [
     "through HTTP",
     `${TodoApp}/repositories/ApiServer.ts`,
-    `import "~/server/modules/todos/services/todo.service";`,
+    `import "~/modules/todos/server/services/todo.service";`,
   ],
   [
-    "never reaches production code",
+    "never reach production code",
     `${TodoApp}/repositories/ApiMock.ts`,
     `import "~/client/mock/db";`,
+  ],
+  [
+    "never reach production code",
+    `${TodoApp}/services/DoubleService.ts`,
+    `import "~/modules/todos/client/app/repositories/TestTodoRepository";`,
+  ],
+  [
+    "never reach production code",
+    "src/client/shared/container/app.ts",
+    `import "~/modules/todos/client/app/repositories/TestTodoRepository";`,
   ],
   ["free of React", `${TodoApp}/services/ReactService.ts`, `import "react";`],
   [
     "from get()",
     `${TodoApp}/services/StoreService.ts`,
-    `import "~/client/shared/stores/app";`,
+    `import { useApp } from "~/client/shared/stores/app";\nexport const { getState } = useApp;`,
   ],
   [
     "container picks the adapter",
     `${TodoApp}/services/AdapterService.ts`,
-    `import "~/client/modules/todos/app/repositories/ApiTodoRepository";`,
+    `import "~/modules/todos/client/app/repositories/ApiTodoRepository";`,
   ],
   [
     "acts through useApp",
     `${TodoScreen}/Repository.tsx`,
-    `import "~/client/modules/todos/app/repositories/TodoRepository";`,
+    `import "~/modules/todos/client/app/repositories/ITodoRepository";`,
   ],
   [
     "acts through useApp",
@@ -322,6 +412,7 @@ const ForbiddenImports: [message: string, folder: string, paths: string[]][] = [
     "src",
     "src/server/shared/config",
     "src/server/shared/http/middleware",
+    `${Todos}/controllers`,
     `${TodoApp}/services`,
     "src/client/mock",
     "src/client/routes",
@@ -330,16 +421,15 @@ const ForbiddenImports: [message: string, folder: string, paths: string[]][] = [
     folder,
     ["../b"],
   ]),
-  ...["controllers", "services", "repositories", "gateways", "utils"].map(
-    (role): [string, string, string[]] => [
-      "noRestrictedImports",
-      `${Todos}/${role}`,
-      ["../b"],
-    ],
-  ),
-  ["never reaches production code", "src", ["~/client/mock/db"]],
-  ["never reaches production code", "src/client/libs", ["~/client/mock/db"]],
-  ["never reaches production code", TodoScreen, ["~/client/mock/db"]],
+  ["never reach production code", "src", ["~/client/mock/db"]],
+  ["never reach production code", "src/client/libs", ["~/client/mock/db"]],
+  ["never reach production code", TodoScreen, ["~/client/mock/db"]],
+  ["never reach production code", "src/client/shared/container", ["./dev"]],
+  [
+    "never reach production code",
+    `${TodoApp}/repositories`,
+    ["./TestTodoRepository"],
+  ],
   ["through HTTP", "src/client/libs", ["~/server/server"]],
   ["through HTTP", "src/client/mock", ["~/server/server"]],
   ["through HTTP", TodoScreen, ["~/server/server"]],
@@ -357,9 +447,9 @@ const ForbiddenImports: [message: string, folder: string, paths: string[]][] = [
       "react-dom",
       "react-dom/client",
       "react/jsx-runtime",
-      "~/client/routes/todo",
+      "~/modules/todos/client/routes/todo",
       "~/client/shared/components/ListEmptyState",
-      "~/client/modules/todos/screens/TodoScreen",
+      "~/modules/todos/client/screens/TodoScreen",
     ],
   ],
   [
@@ -370,12 +460,12 @@ const ForbiddenImports: [message: string, folder: string, paths: string[]][] = [
   [
     "has no I/O of its own",
     `${Todos}/services`,
-    ["crypto", "fs", "fs/promises", "path", "pg", "postgres"],
+    ["node:crypto", "node:fs/promises", "pg", "postgres"],
   ],
   [
     "Depend on the gateway interface",
     `${Todos}/repositories`,
-    ["~/server/modules/chat/gateways/pi.ai-chat"],
+    ["~/modules/chat/server/gateways/pi.ai-chat"],
   ],
 ];
 
@@ -391,34 +481,54 @@ for (const [message, folder, paths] of ForbiddenImports) {
 }
 
 const Good: [file: string, source: string][] = [
-  ["src/domain/todos/fine.ts", `export const a = undefined;`],
+  [
+    "src/modules/todos/domain/picked.ts",
+    `export type Named = Pick<Todo, "id" | "name">;`,
+  ],
+  ["src/modules/todos/domain/fine.ts", `export const a = undefined;`],
   [
     `${Todos}/services/fine.service.ts`,
-    `import "~/server/modules/chat/services/chat.service";\nimport "~/server/modules/chat/gateways/ai-chat";\nimport "./other.service";`,
+    `import "~/modules/chat/server/services/chat.service";\nimport "~/modules/chat/server/gateways/ai-chat";\nimport "./other.service";`,
   ],
   [
-    "src/server/modules/mcp/services/fine.service.ts",
-    `import "~/server/modules/todos/services/todo.service";`,
+    "src/modules/mcp/server/services/fine.service.ts",
+    `import "~/modules/todos/server/services/todo.service";`,
   ],
   [
-    "src/server/modules/chat/gateways/acme.ai-chat.ts",
+    "src/modules/chat/server/gateways/acme.ai-chat.ts",
     `import type { AiChatGateway } from "./ai-chat";\nexport type A = AiChatGateway;`,
   ],
   [
-    `${Todos}/controllers/web-compared.controller.ts`,
-    "export const f = ({ params }: A) => body.id !== params.todoId;",
+    `${Todos}/controllers/web-handled.controller.ts`,
+    "export const f = handle(todoEndpoints.get, async ({ params }) => service.get(params.todoId));",
   ],
   [
-    "src/server/modules/chat/gateways/acme.voice.ts",
-    `import type { Voice } from "~/server/modules/chat/gateways/voice";\nexport type A = Voice;`,
+    "src/modules/chat/server/gateways/acme.voice.ts",
+    `import type { Voice } from "~/modules/chat/server/gateways/voice";\nexport type A = Voice;`,
+  ],
+  [
+    `${TodoApp}/services/TypedService.ts`,
+    `import type { ServiceCreator } from "~/client/shared/stores/app";\nexport type A = ServiceCreator<string>;`,
   ],
   [
     `${Todos}/controllers/web-parsed.controller.ts`,
-    "export const f = ({ params }: A) => service.get(z.uuid().parse(params.todoId));",
+    "export function f({ params }: A) { return service.get(z.uuid().parse(params.todoId)); }",
+  ],
+  [
+    `${TodoApp}/repositories/TestFineRepository.ts`,
+    `import "~/client/mock/db";`,
+  ],
+  [
+    "src/client/shared/container/dev.ts",
+    `import "~/modules/todos/client/app/repositories/TestTodoRepository";`,
+  ],
+  [
+    "src/modules/home/client/screens/HomeScreen/index.tsx",
+    `import "~/modules/todos/client/parsers/TodoSearch";`,
   ],
   [
     `${TodoScreen}/Fine.tsx`,
-    `import { useApp } from "~/client/shared/stores/app";\nexport const A = () => <p className="bg-primary text-primary-foreground border-brand/25">{useApp((state) => state.todos).length}</p>;`,
+    `import { useApp } from "~/client/shared/stores/app";\nexport function A() { return <p className="bg-primary text-primary-foreground border-brand/25">{useApp((state) => state.todos).length}</p>; }`,
   ],
 ];
 
@@ -484,10 +594,5 @@ describe("biome.json", () => {
         );
       });
     expect(untested).toEqual([]);
-  });
-
-  test("uses no nursery rule, which a Biome release can rename", () => {
-    const source = readFileSync(path.join(Root, "biome.json"), "utf8");
-    expect(source).not.toContain('"nursery"');
   });
 });

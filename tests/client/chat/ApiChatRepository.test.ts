@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { apiChatRepository } from "~/client/modules/chat/app/repositories/ApiChatRepository";
-import type { WebChatResponseEventDTO } from "~/contracts/http/chat/chat";
+import { ApiClient } from "~/client/shared/app/gateways/ApiClient";
+import { ApiChatRepository } from "~/modules/chat/client/app/repositories/ApiChatRepository";
+import type { WebChatResponseEventDTO } from "~/modules/chat/contracts/http/chat";
+
+const apiChatRepository = new ApiChatRepository(new ApiClient(vi.fn()));
 
 function encodeEvent(event: WebChatResponseEventDTO): Uint8Array {
   return new TextEncoder().encode(`${JSON.stringify(event)}\n`);

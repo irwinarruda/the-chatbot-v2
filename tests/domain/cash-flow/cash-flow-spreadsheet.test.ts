@@ -1,5 +1,5 @@
-import { CashFlowSpreadsheet } from "~/domain/cash-flow/cash-flow-spreadsheet";
-import { CashFlowSpreadsheetType } from "~/domain/cash-flow/cash-flow-spreadsheet-type";
+import { CashFlowSpreadsheet } from "~/modules/cash-flow/domain/cash-flow-spreadsheet";
+import { CashFlowSpreadsheetType } from "~/modules/cash-flow/domain/cash-flow-spreadsheet-type";
 
 describe("CashFlowSpreadsheet", () => {
   test("serializes spreadsheet ownership", () => {

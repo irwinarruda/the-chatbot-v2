@@ -1,9 +1,11 @@
 import { createRouter } from "@tanstack/react-router";
 import { bootstrapAppContainer } from "~/client/shared/container/app";
+import { useApp } from "~/client/shared/stores/app";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-  bootstrapAppContainer();
+  const { expireSession } = useApp.getState();
+  bootstrapAppContainer({ onUnauthorized: expireSession });
   const router = createRouter({ routeTree, scrollRestoration: true });
   return router;
 }

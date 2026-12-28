@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { ARTIFACT_MAX_SOURCE_BYTES } from "~/domain/artifacts/artifact-limits";
-import { compileArtifactHtml } from "~/server/modules/artifacts/utils/artifact-html-compiler";
+import { ARTIFACT_MAX_SOURCE_BYTES } from "~/modules/artifacts/domain/artifact-limits";
+import { compileArtifactHtml } from "~/modules/artifacts/server/utils/artifact-html-compiler";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
@@ -42,12 +42,12 @@ describe("the published artifact skill matches the server", () => {
     expect(Number(limit?.replaceAll("_", ""))).toBe(ARTIFACT_MAX_SOURCE_BYTES);
     const token = /TOKEN_PATTERN = (\/.+\/);/.exec(config)?.[1] ?? "missing";
     expect(
-      read("src/server/modules/artifacts/services/artifact.service.ts"),
+      read("src/modules/artifacts/server/services/artifact.service.ts"),
     ).toContain(`UPLOAD_TOKEN_PATTERN = ${token};`);
     const label = /CONFIG_LABEL = "([^"]+)"/.exec(config)?.[1] ?? "missing";
     expect(
       read(
-        "src/client/modules/artifacts/screens/ArtifactsScreen/UploadTokenCard.tsx",
+        "src/modules/artifacts/client/screens/ArtifactsScreen/UploadTokenCard.tsx",
       ),
     ).toContain(`"${label}"`);
   });

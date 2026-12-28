@@ -6,8 +6,6 @@ import {
 } from "@tanstack/react-router";
 import { FileQuestion } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
-import { SessionBoundary } from "~/client/modules/identity/components/SessionBoundary";
-import type { Prefs } from "~/client/shared/app/entities/Prefs";
 import { ListEmptyState } from "~/client/shared/components/ListEmptyState";
 import { AppShell } from "~/client/shared/components/terminal/AppShell";
 import { Button } from "~/client/shared/components/ui/button";
@@ -16,18 +14,20 @@ import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
 import tailwindHref from "~/client/shared/styles/tailwind.css?url";
+import { SessionBoundary } from "~/modules/identity/client/components/SessionBoundary";
+import type { PrefsDTO } from "~/shared/contracts/http/prefs";
 import {
   DEFAULT_PREFS,
   resolvePrefs,
-} from "~/contracts/http/shared/prefs-cookie";
+} from "~/shared/contracts/http/prefs-cookie";
 
 type PrefsRouteContext = {
   serverContext?: {
-    prefs?: Prefs;
+    prefs?: PrefsDTO;
   };
 };
 
-function resolveRoutePrefs({ serverContext }: PrefsRouteContext): Prefs {
+function resolveRoutePrefs({ serverContext }: PrefsRouteContext): PrefsDTO {
   if (serverContext?.prefs) return serverContext.prefs;
   if (typeof document !== "undefined") {
     return resolvePrefs(document.cookie);

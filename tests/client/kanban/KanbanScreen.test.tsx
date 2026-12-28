@@ -9,17 +9,17 @@ import {
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { getDictionary } from "~/client/shared/i18n/dictionary";
+import { useApp } from "~/client/shared/stores/app";
 import {
   KanbanCardDetailDialog,
   type KanbanCardFormValues,
-} from "~/client/modules/kanban/components/KanbanCardDetailDialog";
-import { KanbanScreen } from "~/client/modules/kanban/screens/KanbanScreen";
-import { getDictionary } from "~/client/shared/i18n/dictionary";
-import { useApp } from "~/client/shared/stores/app";
+} from "~/modules/kanban/client/components/KanbanCardDetailDialog";
+import { KanbanScreen } from "~/modules/kanban/client/screens/KanbanScreen";
 import type {
   KanbanBoardResponseDTO,
   KanbanTagResponseDTO,
-} from "~/contracts/http/kanban/kanban";
+} from "~/modules/kanban/contracts/http/kanban";
 import { createDeferred } from "~/tests/support/create-deferred";
 
 const navigateMock = vi.fn();

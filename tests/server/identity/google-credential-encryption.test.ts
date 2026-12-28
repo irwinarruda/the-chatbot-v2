@@ -1,5 +1,5 @@
-import { Credential } from "~/domain/identity/credentials";
-import { GoogleCredentialEncryptionService } from "~/server/modules/identity/utils/google-credential-encryption";
+import { Credential } from "~/modules/identity/domain/credentials";
+import { GoogleCredentialEncryptionService } from "~/modules/identity/server/utils/google-credential-encryption";
 
 describe("GoogleCredentialEncryptionService", () => {
   test("round-trips both tokens with nondeterministic ciphertext", () => {
@@ -36,6 +36,24 @@ describe("GoogleCredentialEncryptionService", () => {
     expect(() =>
       service.decrypt(encrypted, credential.id, "another-user"),
     ).toThrow("Stored Google credential could not be decrypted");
+  });
+
+  test("opens an envelope stored before the cipher code was shared", () => {
+    expect(
+      createService().decrypt(
+        {
+          nonce: "9AZl92t9/DcorHJ+",
+          ciphertext:
+            "MY9eVsX5OsL0RMrlRgrPklajXiFLTyGkM0VPAamw5pzZReTlyjdIvJqrkQw77mUJBwB4n9fkS7v8q7l9HrjF0zsJkqHr8DSZgVdO",
+          authenticationTag: "xTCO/RakDUhiRrHwUN85LA==",
+        },
+        "7f95aa11-8129-4be6-99cf-c7ef51f06864",
+        "c433048b-d626-4e57-b40c-373135661380",
+      ),
+    ).toEqual({
+      accessToken: "stored-access-token",
+      refreshToken: "stored-refresh-token",
+    });
   });
 });
 

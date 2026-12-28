@@ -2,16 +2,16 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { OAuthConsentRepository } from "~/client/modules/mcp/app/repositories/OAuthConsentRepository";
-import { OAuthConsentScreen } from "~/client/modules/mcp/screens/OAuthConsentScreen";
-import type { Prefs } from "~/client/shared/app/entities/Prefs";
 import { container } from "~/client/shared/container";
 import { ApiError } from "~/client/shared/error/ApiError";
 import { useApp } from "~/client/shared/stores/app";
-import { DEFAULT_PREFS } from "~/contracts/http/shared/prefs-cookie";
+import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/IOAuthConsentRepository";
+import { OAuthConsentScreen } from "~/modules/mcp/client/screens/OAuthConsentScreen";
+import type { PrefsDTO } from "~/shared/contracts/http/prefs";
+import { DEFAULT_PREFS } from "~/shared/contracts/http/prefs-cookie";
 
 const mockedPrefs = vi.hoisted(() => ({
-  current: { locale: "pt-BR", theme: "dark", palette: "barro" } as Prefs,
+  current: { locale: "pt-BR", theme: "dark", palette: "barro" } as PrefsDTO,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -33,13 +33,13 @@ const prompt = {
   userEmail: "irwin@example.com",
 };
 
-function register(overrides: Partial<OAuthConsentRepository> = {}) {
-  const repository: OAuthConsentRepository = {
+function register(overrides: Partial<IOAuthConsentRepository> = {}) {
+  const repository: IOAuthConsentRepository = {
     getPrompt: vi.fn(async () => prompt),
     decide: vi.fn(async () => ({ redirectUrl: "https://cursor.com/cb" })),
     ...overrides,
   };
-  container.register("OAuthConsentRepository", repository);
+  container.register("IOAuthConsentRepository", repository);
   return repository;
 }
 

@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
-import type { ChatResponseProgressDTO } from "~/client/modules/chat/app/dtos/ChatResponseProgressDTO";
-import { ChatResponseProgress } from "~/client/modules/chat/screens/ChatScreen/ChatResponseProgress";
+import type { ChatProgress } from "~/modules/chat/client/app/entities/ChatProgress";
+import { ChatResponseProgress } from "~/modules/chat/client/screens/ChatScreen/ChatResponseProgress";
 
 const labels = {
   traceShow: "Show trace",
@@ -24,7 +24,7 @@ const labels = {
 describe("ChatResponseProgress", () => {
   test("shows full live reasoning and discloses tool details on demand", async () => {
     const user = userEvent.setup();
-    const progress: ChatResponseProgressDTO = {
+    const progress: ChatProgress = {
       rounds: [
         {
           round: 1,
@@ -82,7 +82,7 @@ describe("ChatResponseProgress", () => {
     expect(screen.getByText("input")).toBeInTheDocument();
     expect(screen.getAllByText(/"status": "Pending"/)).toHaveLength(1);
 
-    const completed: ChatResponseProgressDTO = {
+    const completed: ChatProgress = {
       rounds: [
         {
           ...progress.rounds[0],

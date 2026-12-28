@@ -1,4 +1,4 @@
-import { AiModelPreferenceRepository } from "~/server/modules/chat/repositories/ai-model-preference.repository";
+import { AiModelPreferenceRepository } from "~/modules/chat/server/repositories/ai-model-preference.repository";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 describe("AiModelPreferenceRepository", () => {
@@ -33,7 +33,9 @@ describe("AiModelPreferenceRepository", () => {
       modelId: "gpt-5.3-codex",
     });
 
-    await service.clearForUser(user.id);
+    await orquestrator.database.sql`
+      DELETE FROM ai_model_preferences WHERE id_user = ${user.id}
+    `;
     expect(await service.getForUser(user.id)).toBeUndefined();
   });
 

@@ -4,7 +4,7 @@ import {
   formatCashFlowSpreadsheetDate,
   getCashFlowMonth,
   parseCashFlowSpreadsheetDate,
-} from "~/domain/cash-flow/cash-flow-date";
+} from "~/modules/cash-flow/domain/cash-flow-date";
 
 afterEach(() => {
   vi.useRealTimers();

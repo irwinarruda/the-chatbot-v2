@@ -1,6 +1,6 @@
-import { TestAiChatGateway } from "~/server/modules/chat/gateways/test.ai-chat";
-import { AiModelPreferenceRepository } from "~/server/modules/chat/repositories/ai-model-preference.repository";
-import { AiModelService } from "~/server/modules/chat/services/ai-model.service";
+import { ScriptedAiChatGateway } from "~/modules/chat/server/gateways/scripted.ai-chat";
+import { AiModelPreferenceRepository } from "~/modules/chat/server/repositories/ai-model-preference.repository";
+import { AiModelService } from "~/modules/chat/server/services/ai-model.service";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 
 describe("AiModelService", () => {
@@ -60,7 +60,7 @@ describe("AiModelService", () => {
 
 function createService() {
   const preferences = new AiModelPreferenceRepository({} as DatabaseGateway);
-  const gateway = new TestAiChatGateway();
+  const gateway = new ScriptedAiChatGateway();
   return {
     gateway,
     preferences,

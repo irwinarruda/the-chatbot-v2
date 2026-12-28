@@ -1,4 +1,4 @@
-import { Credential } from "~/domain/identity/credentials";
+import { Credential } from "~/modules/identity/domain/credentials";
 
 describe("Credential", () => {
   test("Credential constructor and update handle expiration with and without ttl", () => {

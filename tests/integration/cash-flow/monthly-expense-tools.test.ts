@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { Chat } from "~/domain/chat/chat";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
+import { Chat } from "~/modules/chat/domain/chat";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 describe("monthly expense AI tools", () => {

@@ -10,6 +10,6 @@ or {
 } as $cast where {
   register_diagnostic(
     span = $cast,
-    message = "Parse the payload with its schema from src/contracts; never cast it."
+    message = "Parse the payload with its schema from the module's contracts; never cast it."
   )
 }

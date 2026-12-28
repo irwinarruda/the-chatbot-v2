@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import { MonthlyExpenseForm } from "~/client/modules/cash-flow/screens/BillsScreen/MonthlyExpenseForm";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
+import { MonthlyExpenseForm } from "~/modules/cash-flow/client/screens/BillsScreen/MonthlyExpenseForm";
 
 const t = getDictionary("en").billsPage;
 const expense = {

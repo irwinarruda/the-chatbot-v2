@@ -1,15 +1,15 @@
-import type { ArtifactViewerDTO } from "~/contracts/http/artifacts/artifact";
-import type { CashFlowDashboardResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
-import type { MonthlyExpenseResponseDTO } from "~/contracts/http/cash-flow/monthly-expense";
-import type { WebChatDTO } from "~/contracts/http/chat/chat";
-import type { CurrentUserDTO } from "~/contracts/http/identity/identity";
-import type { KanbanBoardResponseDTO } from "~/contracts/http/kanban/kanban";
-import type { NoteResponseDTO } from "~/contracts/http/notes/note";
-import type { TodoResponseDTO } from "~/contracts/http/todos/todo";
-import { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
-import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
-import { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
+import type { ArtifactViewerDTO } from "~/modules/artifacts/contracts/http/artifact";
+import { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
+import type { CashFlowDashboardResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
+import type { MonthlyExpenseResponseDTO } from "~/modules/cash-flow/contracts/http/monthly-expense";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
+import type { WebChatDTO } from "~/modules/chat/contracts/http/chat";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import type { CurrentUserDTO } from "~/modules/identity/contracts/http/identity";
+import type { KanbanBoardResponseDTO } from "~/modules/kanban/contracts/http/kanban";
+import { KanbanTagColor } from "~/modules/kanban/domain/kanban-tag-color";
+import type { NoteResponseDTO } from "~/modules/notes/contracts/http/note";
+import type { TodoResponseDTO } from "~/modules/todos/contracts/http/todo";
 
 export const DemoNow = "2026-11-03T15:00:00.000Z";
 export const DemoMonth = "2026-11";

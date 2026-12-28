@@ -71,9 +71,17 @@ export const PackageBoundaries = {
     name: "Server-only code in the browser",
     limit: "none",
     forbidden:
-      /^(src\/server\/(?!shared\/http\/(middleware|functions)\/)|(@aws-sdk|@smithy|@googleapis|@opentelemetry|@earendil-works|@anthropic-ai|@google|@vercel|@shikijs)\/|(googleapis|googleapis-common|google-auth-library|openai|postgres|pg|node-pg-migrate|jsdom|css-tree|dompurify|jose|crypto-js|marked|nitro)$)/,
+      /^(src\/modules\/[^/]+\/server\/|src\/server\/(?!shared\/http\/(middleware|functions)\/)|(@aws-sdk|@smithy|@googleapis|@opentelemetry|@earendil-works|@anthropic-ai|@google|@vercel|@shikijs)\/|(googleapis|googleapis-common|google-auth-library|openai|postgres|pg|node-pg-migrate|jsdom|css-tree|dompurify|jose|crypto-js|marked|nitro)$)/,
     protects: "Client size, and server rules staying on the server",
-    fix: "Follow the import from the client file that reaches it, and move the shared part to src/domain or src/contracts.",
+    fix: "Follow the import from the client file that reaches it, and move the shared part to the module's domain or contracts.",
+  },
+  "production-demo-code": {
+    name: "Demo data and test doubles in the built app",
+    limit: "none",
+    forbidden:
+      /^src\/(client\/(mock\/|shared\/container\/dev\.ts$)|modules\/[^/]+\/client\/app\/(repositories|gateways)\/Test|(.+\/)?gateways\/(fixed|memory|scripted|test)\.)/,
+    protects: "Users seeing their own data, never the demo's",
+    fix: "Only dev:mock and tests wire a double. Import the port, and let the container or server/production.ts pick the adapter.",
   },
   "client-editor-on-demand": {
     name: "Note editor code in a page's first load",

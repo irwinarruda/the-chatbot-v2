@@ -43,8 +43,8 @@ describe("ApiClient", () => {
   );
 
   test("expires the current session on unauthorized errors with empty bodies", async () => {
-    const client = new ApiClient();
-    client.onUnauthorized = vi.fn();
+    const onUnauthorized = vi.fn();
+    const client = new ApiClient(onUnauthorized);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 401 })),
@@ -52,11 +52,11 @@ describe("ApiClient", () => {
     await expect(client.request("/api/v1/web/notes")).rejects.toMatchObject({
       statusCode: 401,
     });
-    expect(client.onUnauthorized).toHaveBeenCalledOnce();
+    expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 
   test("cancels a request that has its own time limit when the session ends", async () => {
-    const client = new ApiClient();
+    const client = new ApiClient(vi.fn());
     vi.stubGlobal(
       "fetch",
       (_url: string, init: RequestInit) =>
@@ -76,7 +76,7 @@ describe("ApiClient", () => {
     vi.spyOn(AbortSignal, "any").mockImplementation(() => {
       throw new TypeError("AbortSignal.any is not a function");
     });
-    const client = new ApiClient();
+    const client = new ApiClient(vi.fn());
     const fetchMock = vi.fn(async () => Response.json({}));
     vi.stubGlobal("fetch", fetchMock);
     const { signal } = new AbortController();
@@ -86,8 +86,8 @@ describe("ApiClient", () => {
 
   test("a cancelled session's late 401 cannot expire its replacement", async () => {
     const oldResponse = createDeferred<Response>();
-    const client = new ApiClient();
-    client.onUnauthorized = vi.fn();
+    const onUnauthorized = vi.fn();
+    const client = new ApiClient(onUnauthorized);
     vi.stubGlobal(
       "fetch",
       vi
@@ -102,6 +102,6 @@ describe("ApiClient", () => {
     );
     oldResponse.resolve(new Response(null, { status: 401 }));
     await expect(oldRequest).rejects.toMatchObject({ name: "AbortError" });
-    expect(client.onUnauthorized).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });

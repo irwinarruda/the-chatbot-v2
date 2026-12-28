@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { parseMonthlyExpense } from "~/client/modules/cash-flow/app/repositories/ApiMonthlyExpenseRepository";
 import {
   CreateMonthlyExpenseRequestDTO,
+  MonthlyExpenseResponseDTO,
   PayMonthlyExpenseRequestDTO,
   UpdateMonthlyExpenseRequestDTO,
-} from "~/contracts/http/cash-flow/monthly-expense";
-import { toMonthlyExpenseResponse } from "~/contracts/http/cash-flow/monthly-expense-mapper";
-import { MonthlyExpense } from "~/domain/cash-flow/monthly-expense";
-import type { MonthlyExpenseItemDTO } from "~/domain/cash-flow/monthly-expense-commands";
+} from "~/modules/cash-flow/contracts/http/monthly-expense";
+import { toMonthlyExpenseResponse } from "~/modules/cash-flow/contracts/http/monthly-expense-mapper";
+import { MonthlyExpense } from "~/modules/cash-flow/domain/monthly-expense";
+import type { MonthlyExpenseItemDTO } from "~/modules/cash-flow/domain/monthly-expense-commands";
 
 describe("Monthly expense contracts", () => {
   test("maps serialized monthly bills through the client contract", () => {
@@ -35,7 +35,7 @@ describe("Monthly expense contracts", () => {
       isPaid: true,
       paidAt: "2026-07-10T12:00:00.000Z",
     });
-    expect(parseMonthlyExpense(wireResponse)).toEqual(response);
+    expect(MonthlyExpenseResponseDTO.parse(wireResponse)).toEqual(response);
   });
 
   test("accepts a bill category and default account on create and clears them with null on update", () => {

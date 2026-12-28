@@ -3,24 +3,23 @@ import {
   CreateKanbanCardRequestDTO,
   CreateKanbanColumnRequestDTO,
   CreateKanbanTagRequestDTO,
+  KanbanBoardResponseDTO,
   KanbanCardItemResponseDTO,
   KanbanCardPositionsResponseDTO,
   MoveKanbanCardRequestDTO,
   ReorderKanbanColumnsRequestDTO,
   UpdateKanbanCardRequestDTO,
-} from "~/contracts/http/kanban/kanban";
-import {
-  toKanbanBoardResponse,
-  toKanbanDueDate,
-} from "~/contracts/http/kanban/kanban-mapper";
-import { KanbanBoard } from "~/domain/kanban/kanban-board";
+} from "~/modules/kanban/contracts/http/kanban";
+import { toKanbanBoardResponse } from "~/modules/kanban/contracts/http/kanban-mapper";
+import { KanbanBoard } from "~/modules/kanban/domain/kanban-board";
 import {
   KanbanCard,
   MAX_KANBAN_CARD_DESCRIPTION_LENGTH,
-} from "~/domain/kanban/kanban-card";
-import { KanbanColumn } from "~/domain/kanban/kanban-column";
-import { KanbanTag } from "~/domain/kanban/kanban-tag";
-import { KanbanTagColor } from "~/domain/kanban/kanban-tag-color";
+} from "~/modules/kanban/domain/kanban-card";
+import { KanbanColumn } from "~/modules/kanban/domain/kanban-column";
+import { KanbanTag } from "~/modules/kanban/domain/kanban-tag";
+import { KanbanTagColor } from "~/modules/kanban/domain/kanban-tag-color";
+import { calendarDate } from "~/shared/domain/calendar-date";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 const columnId = "22222222-2222-4222-8222-222222222222";
@@ -140,17 +139,19 @@ describe("Kanban HTTP contracts", () => {
       idColumn: column.id,
       title: "Ship kanban",
       description: "**Ready** to review",
-      dueDate: toKanbanDueDate("2026-12-05"),
+      dueDate: calendarDate("2026-12-05"),
       position: 0,
       tagIds: [tag.id],
     });
 
-    const response = toKanbanBoardResponse({
-      board,
-      columns: [column],
-      tags: [tag],
-      cards: [card],
-    });
+    const response = KanbanBoardResponseDTO.parse(
+      toKanbanBoardResponse({
+        board,
+        columns: [column],
+        tags: [tag],
+        cards: [card],
+      }),
+    );
 
     expect(response).toMatchObject({
       id: board.id,

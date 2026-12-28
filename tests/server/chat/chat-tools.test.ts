@@ -1,17 +1,25 @@
 import { describe, expect, test } from "vitest";
-import { Chat } from "~/domain/chat/chat";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { createChatTools } from "~/server/modules/chat/controllers/chat.tools";
-import { ToolExecutor } from "~/server/modules/chat/services/tool-executor.service";
-import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
+import { Chat } from "~/modules/chat/domain/chat";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import { registerChatTools } from "~/modules/chat/server/controllers/chat.tools";
+import { ToolExecutor } from "~/modules/chat/server/services/tool-executor.service";
+import { ToolRouter } from "~/modules/chat/server/services/tool-router.service";
+import type { AuthService } from "~/modules/identity/server/services/auth.service";
+import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
+
+function createChatTools(clock: () => Date = () => new Date()) {
+  const router = new ToolRouter({} as AuthService);
+  registerChatTools(router, clock);
+  return router.tools;
+}
 
 describe("chat tools", () => {
   test("returns the current date in the application time zone", async () => {
     const now = new Date("2026-07-14T01:30:00.000Z");
     const tools = new ToolExecutor(
       createChatTools(() => now),
-      new TestLoggerGateway(),
+      new MemoryLoggerGateway(),
     );
     const chat = new Chat();
     const sourceMessage = chat.addUserTextMessage("Que dia é hoje?");
@@ -37,7 +45,10 @@ describe("chat tools", () => {
   });
 
   test("tells the model which button label is too long, so it can call again", async () => {
-    const tools = new ToolExecutor(createChatTools(), new TestLoggerGateway());
+    const tools = new ToolExecutor(
+      createChatTools(),
+      new MemoryLoggerGateway(),
+    );
     const chat = new Chat();
     const sourceMessage = chat.addUserTextMessage("Paguei a academia");
 
@@ -63,7 +74,10 @@ describe("chat tools", () => {
   });
 
   test("tells the model to call the options reply alone when it arrives with other tools", async () => {
-    const tools = new ToolExecutor(createChatTools(), new TestLoggerGateway());
+    const tools = new ToolExecutor(
+      createChatTools(),
+      new MemoryLoggerGateway(),
+    );
     const chat = new Chat();
     const sourceMessage = chat.addUserTextMessage("Paguei a academia");
 

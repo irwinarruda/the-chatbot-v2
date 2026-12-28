@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import { ChatMessage } from "~/client/modules/chat/screens/ChatScreen/ChatMessage";
-import type { ChatMessageDTO } from "~/contracts/http/chat/chat";
+import { ChatMessage } from "~/modules/chat/client/screens/ChatScreen/ChatMessage";
+import type { ChatMessageDTO } from "~/modules/chat/contracts/http/chat";
 
 const labels = {
   traceShow: "Show trace",

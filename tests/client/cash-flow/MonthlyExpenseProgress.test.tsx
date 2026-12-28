@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, test } from "vitest";
-import { MonthlyExpenseProgress } from "~/client/modules/cash-flow/screens/BillsScreen/MonthlyExpenseProgress";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
-import type { MonthlyExpenseDTO } from "~/contracts/http/cash-flow/monthly-expense";
+import { MonthlyExpenseProgress } from "~/modules/cash-flow/client/screens/BillsScreen/MonthlyExpenseProgress";
+import type { MonthlyExpenseDTO } from "~/modules/cash-flow/contracts/http/monthly-expense";
 
 function createExpense(
   expectedAmount: number,

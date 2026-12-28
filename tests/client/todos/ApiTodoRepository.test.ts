@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { apiTodoRepository } from "~/client/modules/todos/app/repositories/ApiTodoRepository";
-import { toTodoDueDateRequestValue } from "~/client/modules/todos/parsers/TodoDueDate";
-import { apiClient } from "~/client/shared/app/gateways/ApiClient";
+import { ApiClient } from "~/client/shared/app/gateways/ApiClient";
+import { ApiTodoRepository } from "~/modules/todos/client/app/repositories/ApiTodoRepository";
+import { toTodoDueDateRequestValue } from "~/modules/todos/client/parsers/TodoDueDate";
+
+const apiClient = new ApiClient(vi.fn());
+const apiTodoRepository = new ApiTodoRepository(apiClient);
 
 const todoId = "d8749e8c-57a9-4b9c-b6f7-392238f63312";
 const todoResponse = {

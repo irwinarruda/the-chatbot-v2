@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { JSDOM } from "jsdom";
 import { describe, expect, test } from "vitest";
-import { compileArtifactHtml } from "~/server/modules/artifacts/utils/artifact-html-compiler";
-import { ArtifactValidationException } from "~/server/modules/artifacts/utils/artifact-validation-exception";
+import { compileArtifactHtml } from "~/modules/artifacts/server/utils/artifact-html-compiler";
+import { ArtifactValidationException } from "~/modules/artifacts/server/utils/artifact-validation-exception";
 
 describe("compileArtifactHtml", () => {
   test("keeps expressive static HTML, SVG, CSS animation, and highlighted code", async () => {
@@ -119,7 +119,7 @@ describe("compileArtifactHtml", () => {
   test("compiles a page under Bun, not only under Node", () => {
     const source = `<style>.card { color: red; }</style><main class="card"><svg viewBox="0 0 2 2"><circle r="1" /></svg><pre><code class="language-ts">const value = 1;</code></pre></main>`;
     const script = `
-      import { compileArtifactHtml } from "~/server/modules/artifacts/utils/artifact-html-compiler";
+      import { compileArtifactHtml } from "~/modules/artifacts/server/utils/artifact-html-compiler";
       const compiled = await compileArtifactHtml(${JSON.stringify(source)}, "Bun page");
       process.stdout.write(compiled.html);
     `;

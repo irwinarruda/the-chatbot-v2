@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
 import { orquestrator } from "~/tests/support/orchestrator";
 
 describe("note AI tools", () => {
@@ -10,10 +10,9 @@ describe("note AI tools", () => {
 
   test("creates, lists, reads, and appends to a note", async () => {
     const user = await orquestrator.createUser();
-    const page = await orquestrator.messagingService.receiveWebMessage(
-      user.email ?? "",
-      { text: "Anota minha ideia para um editor Markdown" },
-    );
+    const page = await orquestrator.receiveWebMessage(user.email ?? "", {
+      text: "Anota minha ideia para um editor Markdown",
+    });
     const chat = page?.chat;
     const sourceMessage = chat?.messages[0];
     expect(chat).toBeDefined();

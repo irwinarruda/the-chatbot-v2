@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
+import { ToolTopic } from "~/modules/chat/domain/tool-exposure";
+import { User } from "~/modules/identity/domain/user";
 import {
   JsonRpcErrorCode,
   McpToolCallResultDTO,
-} from "~/contracts/http/mcp/json-rpc";
-import { ToolTopic } from "~/domain/chat/tool-exposure";
-import { User } from "~/domain/identity/user";
+} from "~/modules/mcp/contracts/http/json-rpc";
 import { createAppGoogleLoginState } from "~/tests/support/create-app-google-login-state";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -34,7 +35,7 @@ async function createUserWithSpreadsheet() {
   const phoneNumber = "5511987654321";
   const user = new User("Finance tester", phoneNumber);
   user.bsuid = phoneNumber;
-  await orquestrator.authService.createUser(user);
+  await orquestrator.userRepository.create(user);
   const state = await createAppGoogleLoginState(
     orquestrator.authService,
     phoneNumber,
@@ -489,7 +490,8 @@ describe("McpService", () => {
       [40, "Pizza"],
       [15, "Sorvete"],
     ] as const) {
-      await orquestrator.cashFlowService.addExpense({
+      await orquestrator.cashFlowService.addTransaction({
+        type: CashFlowTransactionType.Expense,
         phoneNumber,
         date: new Date("2026-09-04T12:00:00.000Z"),
         value,
@@ -550,7 +552,8 @@ describe("McpService", () => {
     const { user, phoneNumber } = await createUserWithSpreadsheet();
     expect(await listTransactions(user)).toEqual([]);
     for (const description of ["Primeira", "Segunda"]) {
-      await orquestrator.cashFlowService.addEarning({
+      await orquestrator.cashFlowService.addTransaction({
+        type: CashFlowTransactionType.Earning,
         phoneNumber,
         date: new Date("2026-09-04T12:00:00.000Z"),
         value: 10,

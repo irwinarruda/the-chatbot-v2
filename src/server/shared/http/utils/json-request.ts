@@ -1,8 +1,8 @@
-import { ValidationException } from "~/domain/shared/domain-errors";
 import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from "~/server/shared/errors/application-errors";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 interface ParseJsonRequestOptions {
   maxBytes?: number;

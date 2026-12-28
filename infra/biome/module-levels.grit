@@ -1,22 +1,22 @@
 language js
 
-// A server module imports only lower levels: system < identity < chat <
-// features (every module not named here) < mcp.
+// A module imports only lower levels, in every layer: system < identity < chat
+// < features (every module not named here) < mcp and home.
 or { JsModuleSource(), JsImportCallExpression() } as $source where {
-  $filename <: r".*src/server/modules/([^/]+)/.*"($from),
-  $source <: r"(?s).*~/server/modules/([^/]+)/.*"($to),
+  $filename <: r".*src/modules/([^/]+)/.*"($from),
+  $source <: r"(?s).*~/modules/([^/]+)/.*"($to),
   not $from <: $to,
   or {
     $from <: r"system",
     and { $from <: r"identity", not $to <: r"system" },
     and { $from <: r"chat", not $to <: r"system|identity" },
     and {
-      not $from <: r"system|identity|chat|mcp",
+      not $from <: r"system|identity|chat|mcp|home",
       not $to <: r"system|identity|chat"
     }
   },
   register_diagnostic(
     span = $source,
-    message = "A server module imports only lower levels: system < identity < chat < features < mcp. Move a flow that changes two modules to a higher one, as accounts does."
+    message = "A module imports only lower levels: system < identity < chat < features < mcp and home. Move a flow that changes two modules to a higher one, as accounts does."
   )
 }

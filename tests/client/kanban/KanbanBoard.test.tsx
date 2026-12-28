@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { KanbanBoard } from "~/client/modules/kanban/screens/KanbanScreen/KanbanBoard";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
-import type { KanbanCardResponseDTO } from "~/contracts/http/kanban/kanban";
+import { KanbanBoard } from "~/modules/kanban/client/screens/KanbanScreen/KanbanBoard";
+import type { KanbanCardResponseDTO } from "~/modules/kanban/contracts/http/kanban";
 
 const t = getDictionary("en").kanbanPage;
 const columnId = "22222222-2222-4222-8222-222222222222";

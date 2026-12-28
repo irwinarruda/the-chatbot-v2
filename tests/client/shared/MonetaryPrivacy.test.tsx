@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { storageMonetaryPrivacyGateway } from "~/client/shared/app/gateways/StorageMonetaryPrivacyGateway";
+import { StorageMonetaryPrivacyGateway } from "~/client/shared/app/gateways/StorageMonetaryPrivacyGateway";
 import { MonetaryValue } from "~/client/shared/components/MonetaryValue";
 import { MonetaryPrivacyControl } from "~/client/shared/components/terminal/MonetaryPrivacyControl";
 import { Input } from "~/client/shared/components/ui/input";
@@ -72,7 +72,9 @@ describe("Monetary privacy", () => {
       screen.getByRole("button", { name: "Hide monetary values" }),
     );
 
-    expect(storageMonetaryPrivacyGateway.resolveIsMoneyHidden()).toBe(true);
+    expect(new StorageMonetaryPrivacyGateway().resolveIsMoneyHidden()).toBe(
+      true,
+    );
 
     act(() => {
       useApp.setState({

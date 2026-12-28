@@ -1,24 +1,22 @@
 import { describe, expect, test } from "vitest";
 import {
-  parseChatMessage,
-  parseChatMessages,
-} from "~/client/modules/chat/app/repositories/ApiChatRepository";
-import {
+  ChannelMessageResponseDTO,
+  ChatMessagesResponseDTO,
   ChatOlderCursorDTO,
   SendWebMessageRequestDTO,
   WebChatResponseEventDTO,
-} from "~/contracts/http/chat/chat";
+} from "~/modules/chat/contracts/http/chat";
 import {
   toChannelMessageResponse,
   toChatMessagesResponse,
-} from "~/contracts/http/chat/chat-mapper";
-import type { AiModelConfigurationDTO } from "~/domain/chat/ai-chat";
-import { Chat } from "~/domain/chat/chat";
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { MessageAudience } from "~/domain/chat/message-audience";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
+} from "~/modules/chat/contracts/http/chat-mapper";
+import type { AiModelConfigurationDTO } from "~/modules/chat/domain/ai-chat";
+import { Chat } from "~/modules/chat/domain/chat";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import { MessageAudience } from "~/modules/chat/domain/message-audience";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
 
 function createModelConfiguration(
   supportedReasoningEfforts: ReasoningEffort[],
@@ -53,7 +51,7 @@ describe("Chat contracts", () => {
       clientMessageId: message.channelMessageId,
       userType: "user",
     });
-    expect(parseChatMessage(wireResponse)).toMatchObject({
+    expect(ChannelMessageResponseDTO.parse(wireResponse)).toMatchObject({
       id: message.id,
       clientMessageId: message.channelMessageId,
       text: "hello",
@@ -103,7 +101,7 @@ describe("Chat contracts", () => {
     );
     const wireResponse = JSON.parse(JSON.stringify(response));
 
-    const messages = parseChatMessages(wireResponse);
+    const messages = ChatMessagesResponseDTO.parse(wireResponse).messages;
 
     expect(wireResponse).toMatchObject({
       currentModel: {
@@ -234,7 +232,9 @@ describe("Chat contracts", () => {
       { chat },
       createModelConfiguration([ReasoningEffort.Off, ReasoningEffort.High]),
     );
-    const parsed = parseChatMessages(JSON.parse(JSON.stringify(response)));
+    const parsed = ChatMessagesResponseDTO.parse(
+      JSON.parse(JSON.stringify(response)),
+    ).messages;
 
     expect(parsed.at(-1)?.trace).toEqual([
       expect.objectContaining({
@@ -300,7 +300,9 @@ describe("Chat contracts", () => {
       { chat },
       createModelConfiguration([ReasoningEffort.High]),
     );
-    const parsed = parseChatMessages(JSON.parse(JSON.stringify(response)));
+    const parsed = ChatMessagesResponseDTO.parse(
+      JSON.parse(JSON.stringify(response)),
+    ).messages;
 
     expect(parsed.at(-1)).toMatchObject({
       id: fallback.id,

@@ -1,5 +1,5 @@
-import { DomainError } from "~/domain/shared/domain-errors";
 import { AppError } from "~/server/shared/errors/application-errors";
+import { DomainError } from "~/shared/domain/domain-errors";
 
 const messageLimit = 500;
 

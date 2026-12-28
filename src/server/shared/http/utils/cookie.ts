@@ -29,8 +29,7 @@ export class Cookie {
     if (options.secure) {
       parts.push("Secure");
     }
-    const sameSite = options.sameSite ?? "Lax";
-    parts.push(`SameSite=${sameSite}`);
+    parts.push("SameSite=Lax");
     headers.append("Set-Cookie", parts.join("; "));
   }
 
@@ -43,5 +42,8 @@ export interface CookieOptions {
   path?: string;
   maxAge?: number;
   secure?: boolean;
-  sameSite?: "Strict" | "Lax" | "None";
+}
+
+export function isSecureRequest(request: Request): boolean {
+  return new URL(request.url).protocol === "https:";
 }

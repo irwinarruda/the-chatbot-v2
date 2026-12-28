@@ -1,14 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import { computed } from "zustand-computed-state";
-import type { KanbanRepository } from "~/client/modules/kanban/app/repositories/KanbanRepository";
-import {
-  createKanbanService,
-  type KanbanService,
-} from "~/client/modules/kanban/app/services/KanbanService";
-import { getColumnCards } from "~/client/modules/kanban/parsers/KanbanBoardOrder";
 import { container } from "~/client/shared/container";
 import { ApiError } from "~/client/shared/error/ApiError";
+import { getColumnCards } from "~/modules/kanban/client/app/entities/KanbanBoard";
+import type { IKanbanRepository } from "~/modules/kanban/client/app/repositories/IKanbanRepository";
+import { createKanbanService } from "~/modules/kanban/client/app/services/KanbanService";
 import type {
   KanbanBoardResponseDTO,
   KanbanCardItemResponseDTO,
@@ -16,8 +11,9 @@ import type {
   KanbanCardResponseDTO,
   KanbanColumnResponseDTO,
   KanbanTagResponseDTO,
-} from "~/contracts/http/kanban/kanban";
+} from "~/modules/kanban/contracts/http/kanban";
 import { createDeferred } from "~/tests/support/create-deferred";
+import { createServiceStore } from "~/tests/support/create-service-store";
 
 const colA: KanbanColumnResponseDTO = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -66,33 +62,35 @@ const baseBoard: KanbanBoardResponseDTO = {
 };
 
 function createFakeRepository(): {
-  [K in keyof KanbanRepository]: ReturnType<typeof vi.fn<KanbanRepository[K]>>;
+  [K in keyof IKanbanRepository]: ReturnType<
+    typeof vi.fn<IKanbanRepository[K]>
+  >;
 } {
   return {
-    getBoard: vi.fn<KanbanRepository["getBoard"]>(async () => baseBoard),
-    createColumn: vi.fn<KanbanRepository["createColumn"]>(async () => colB),
-    renameColumn: vi.fn<KanbanRepository["renameColumn"]>(async () => colA),
-    reorderColumns: vi.fn<KanbanRepository["reorderColumns"]>(async () => [
+    getBoard: vi.fn<IKanbanRepository["getBoard"]>(async () => baseBoard),
+    createColumn: vi.fn<IKanbanRepository["createColumn"]>(async () => colB),
+    renameColumn: vi.fn<IKanbanRepository["renameColumn"]>(async () => colA),
+    reorderColumns: vi.fn<IKanbanRepository["reorderColumns"]>(async () => [
       colB,
       colA,
     ]),
-    deleteColumn: vi.fn<KanbanRepository["deleteColumn"]>(async () => [colB]),
-    createTag: vi.fn<KanbanRepository["createTag"]>(async () => tagUrgent),
-    updateTag: vi.fn<KanbanRepository["updateTag"]>(async () => tagUrgent),
-    deleteTag: vi.fn<KanbanRepository["deleteTag"]>(async () => {}),
-    createCard: vi.fn<KanbanRepository["createCard"]>(async () => ({
+    deleteColumn: vi.fn<IKanbanRepository["deleteColumn"]>(async () => [colB]),
+    createTag: vi.fn<IKanbanRepository["createTag"]>(async () => tagUrgent),
+    updateTag: vi.fn<IKanbanRepository["updateTag"]>(async () => tagUrgent),
+    deleteTag: vi.fn<IKanbanRepository["deleteTag"]>(async () => {}),
+    createCard: vi.fn<IKanbanRepository["createCard"]>(async () => ({
       card: cardOne,
       positions: [],
     })),
-    updateCard: vi.fn<KanbanRepository["updateCard"]>(async () => ({
+    updateCard: vi.fn<IKanbanRepository["updateCard"]>(async () => ({
       card: cardOne,
       positions: [],
     })),
-    moveCard: vi.fn<KanbanRepository["moveCard"]>(async () => [
+    moveCard: vi.fn<IKanbanRepository["moveCard"]>(async () => [
       { ...cardOne, columnId: colB.id, position: 0 },
       { ...cardTwo, columnId: colA.id, position: 0 },
     ]),
-    deleteCard: vi.fn<KanbanRepository["deleteCard"]>(async () => []),
+    deleteCard: vi.fn<IKanbanRepository["deleteCard"]>(async () => []),
   };
 }
 
@@ -103,8 +101,8 @@ describe("KanbanService", () => {
     repo.getBoard
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(baseBoard);
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
 
     const firstLoad = store.getState().bootstrapKanban();
     await store.getState().bootstrapKanban();
@@ -120,8 +118,8 @@ describe("KanbanService", () => {
 
   test("preserves kanbanColumns array reference when unrelated state updates", async () => {
     const repo = createFakeRepository();
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     const initialColumnsRef = store.getState().kanbanColumns;
@@ -129,12 +127,29 @@ describe("KanbanService", () => {
     expect(store.getState().kanbanColumns).toBe(initialColumnsRef);
   });
 
+  test("keeps the kanbanColumns array when only a card changes", async () => {
+    const repo = createFakeRepository();
+    repo.updateCard.mockResolvedValueOnce({
+      card: { ...cardOne, title: "Ship it" },
+      positions: [],
+    });
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
+    await store.getState().bootstrapKanban();
+    const { kanbanColumns } = store.getState();
+
+    await store.getState().updateKanbanCard(cardOne.id, { title: "Ship it" });
+
+    expect(store.getState().kanbanCards[0].title).toBe("Ship it");
+    expect(store.getState().kanbanColumns).toBe(kanbanColumns);
+  });
+
   test("applies optimistic card moves and rolls back if persistence fails", async () => {
     const move = createDeferred<KanbanCardPositionResponseDTO[]>();
     const repo = createFakeRepository();
     repo.moveCard.mockReturnValueOnce(move.promise);
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     const pendingMove = store.getState().moveKanbanCard(cardOne.id, colB.id, 0);
@@ -165,8 +180,8 @@ describe("KanbanService", () => {
     repo.moveCard
       .mockReturnValueOnce(firstMove.promise)
       .mockReturnValueOnce(secondMove.promise);
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     const firstPromise = store
@@ -203,8 +218,8 @@ describe("KanbanService", () => {
     const repo = createFakeRepository();
     const saved = { ...cardOne, description: "Edited" };
     repo.updateCard.mockResolvedValueOnce({ card: saved, positions: [] });
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     await store
@@ -238,8 +253,8 @@ describe("KanbanService", () => {
         position,
       })),
     );
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     const orderedIds = () =>
       getColumnCards(store.getState().kanbanCards, colA.id).map(
@@ -263,8 +278,8 @@ describe("KanbanService", () => {
     const repo = createFakeRepository();
     repo.updateCard.mockReturnValueOnce(autosave.promise);
     repo.moveCard.mockReturnValueOnce(move.promise);
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     const cardOnScreen = () =>
       store.getState().kanbanCards.find((card) => card.id === cardOne.id);
@@ -300,8 +315,8 @@ describe("KanbanService", () => {
     repo.moveCard
       .mockReturnValueOnce(firstMove.promise)
       .mockReturnValueOnce(secondMove.promise);
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     const columnOnScreen = (cardId: string) =>
       store.getState().kanbanCards.find((card) => card.id === cardId)?.columnId;
@@ -341,8 +356,8 @@ describe("KanbanService", () => {
       ...baseBoard,
       cards: [{ ...cardOne, columnId: colB.id, position: 0 }, saved],
     });
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     const columnOnScreen = (cardId: string) =>
       store.getState().kanbanCards.find((card) => card.id === cardId)?.columnId;
@@ -372,8 +387,8 @@ describe("KanbanService", () => {
       ...baseBoard,
       cards: [...baseBoard.cards, hidden, added],
     });
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     const input = { columnId: colA.id, title: "Ship board" };
@@ -395,8 +410,8 @@ describe("KanbanService", () => {
       .mockResolvedValueOnce(baseBoard)
       .mockRejectedValueOnce(new Error("network down"))
       .mockResolvedValueOnce({ ...baseBoard, cards: [cardOne] });
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     await store.getState().deleteKanbanCard(cardTwo.id);
 
@@ -416,8 +431,8 @@ describe("KanbanService", () => {
   test("does not read the board again after successful or rejected writes", async () => {
     const repo = createFakeRepository();
     repo.updateCard.mockRejectedValueOnce(new ApiError("Invalid title", 400));
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     await store.getState().updateKanbanCard(cardOne.id, { title: "" });
@@ -429,8 +444,8 @@ describe("KanbanService", () => {
 
   test("strips deleted tag ids from board cards and removes deleted column cards", async () => {
     const repo = createFakeRepository();
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     await store.getState().deleteKanbanTag(tagUrgent.id);
@@ -448,8 +463,8 @@ describe("KanbanService", () => {
     const reorder = createDeferred<KanbanColumnResponseDTO[]>();
     const repo = createFakeRepository();
     repo.reorderColumns.mockReturnValueOnce(reorder.promise);
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     const pending = store.getState().reorderKanbanColumns([colB.id, colA.id]);
@@ -480,8 +495,8 @@ describe("KanbanService", () => {
       card: renamed,
       positions: [],
     });
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
 
     const refresh = store.getState().bootstrapKanban();
@@ -503,8 +518,8 @@ describe("KanbanService", () => {
     repo.getBoard
       .mockResolvedValueOnce(baseBoard)
       .mockRejectedValueOnce(new Error("Offline"));
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     expect(store.getState().isKanbanStale).toBe(false);
     await store.getState().bootstrapKanban();
@@ -520,8 +535,8 @@ describe("KanbanService", () => {
   test("does not redraw the board when fetching it again brings the same data", async () => {
     const repo = createFakeRepository();
     repo.getBoard.mockImplementation(async () => structuredClone(baseBoard));
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     const { kanbanBoard } = store.getState();
     await store.getState().bootstrapKanban();
@@ -534,8 +549,8 @@ describe("KanbanService", () => {
     const boardArrives = createDeferred<undefined>();
     let serverCards = [cardOne, cardTwo];
     const repo = createFakeRepository();
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     repo.getBoard.mockImplementation(async () => {
       const board = { ...baseBoard, cards: serverCards };
@@ -576,8 +591,8 @@ describe("KanbanService", () => {
   test("does not read the board once more for a lost answer that a refresh already covered", async () => {
     const repo = createFakeRepository();
     repo.updateCard.mockRejectedValueOnce(new Error("Connection lost"));
-    container.register("KanbanRepository", repo);
-    const store = create<KanbanService>()(computed(createKanbanService));
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
     await store.getState().bootstrapKanban();
     await store.getState().updateKanbanCard(cardOne.id, { title: "Lost" });
     await store.getState().bootstrapKanban();

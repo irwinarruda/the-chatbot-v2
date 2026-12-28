@@ -1,15 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   CreateNoteRequestDTO,
+  NoteResponseDTO,
   NotesResponseDTO,
   RefineNoteRequestDTO,
   SaveNoteRequestDTO,
-} from "~/contracts/http/notes/note";
-import {
-  toNoteResponse,
-  toNoteSummaryResponse,
-} from "~/contracts/http/notes/note-mapper";
-import { Note } from "~/domain/notes/note";
+} from "~/modules/notes/contracts/http/note";
+import { Note } from "~/modules/notes/domain/note";
 
 describe("Note contracts", () => {
   test("maps exact Markdown through the wire response", () => {
@@ -19,7 +16,7 @@ describe("Note contracts", () => {
       name: "Reference",
       markdown,
     });
-    const response = toNoteResponse(note);
+    const response = NoteResponseDTO.parse(note.toJSON());
     const wire = JSON.parse(JSON.stringify(response));
 
     expect(wire.markdown).toBe(markdown);
@@ -37,9 +34,7 @@ describe("Note contracts", () => {
       createdAt: new Date("2026-07-01T00:00:00.000Z"),
       updatedAt: new Date("2026-07-02T00:00:00.000Z"),
     };
-    const wire = JSON.parse(
-      JSON.stringify({ notes: [toNoteSummaryResponse(summary)] }),
-    );
+    const wire = JSON.parse(JSON.stringify({ notes: [summary] }));
 
     expect(NotesResponseDTO.parse(wire).notes).toEqual([
       {

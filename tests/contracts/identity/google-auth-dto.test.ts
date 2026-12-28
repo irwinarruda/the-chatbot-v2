@@ -1,4 +1,4 @@
-import { StartAppGoogleLoginRequestDTO } from "~/contracts/http/identity/google-auth";
+import { StartAppGoogleLoginRequestDTO } from "~/modules/identity/contracts/http/google-auth";
 
 describe("StartAppGoogleLoginRequestDTO", () => {
   test("accepts a 16-byte base64url challenge", () => {

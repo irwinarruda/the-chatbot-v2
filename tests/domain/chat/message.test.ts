@@ -1,9 +1,9 @@
-import { Message } from "~/domain/chat/message";
-import { MessageAudience } from "~/domain/chat/message-audience";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageRole } from "~/domain/chat/message-role";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { Message } from "~/modules/chat/domain/message";
+import { MessageAudience } from "~/modules/chat/domain/message-audience";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("Message", () => {
   test("Message validates content, role, and audience combinations", () => {

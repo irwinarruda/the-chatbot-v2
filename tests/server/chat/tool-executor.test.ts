@@ -1,21 +1,21 @@
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
 import {
   type AfterRoundLoader,
   type AiToolContext,
   type RegisteredTool,
   ToolExecutor,
-} from "~/server/modules/chat/services/tool-executor.service";
+} from "~/modules/chat/server/services/tool-executor.service";
 import { TooManyRequestsException } from "~/server/shared/errors/application-errors";
 import { LogSeverity } from "~/server/shared/gateways/logger";
-import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
+import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 function createExecutor(
   tools: RegisteredTool[],
-  logger = new TestLoggerGateway(),
+  logger = new MemoryLoggerGateway(),
 ) {
   return new ToolExecutor(tools, logger);
 }
@@ -23,7 +23,7 @@ function createExecutor(
 async function executeFailingTool(
   error: Error,
   mutating: boolean,
-  logger = new TestLoggerGateway(),
+  logger = new MemoryLoggerGateway(),
 ) {
   const executor = createExecutor(
     [
@@ -94,7 +94,7 @@ describe("ToolExecutor", () => {
   });
 
   test("logs an unexpected failure with the tool name and the error", async () => {
-    const logger = new TestLoggerGateway();
+    const logger = new MemoryLoggerGateway();
 
     await executeFailingTool(new Error("Connection lost"), true, logger);
 
@@ -112,7 +112,7 @@ describe("ToolExecutor", () => {
   });
 
   test("logs why another service refused a call", async () => {
-    const logger = new TestLoggerGateway();
+    const logger = new MemoryLoggerGateway();
 
     await executeFailingTool(
       new TooManyRequestsException(
@@ -138,7 +138,7 @@ describe("ToolExecutor", () => {
   });
 
   test("does not log a failure the model can correct", async () => {
-    const logger = new TestLoggerGateway();
+    const logger = new MemoryLoggerGateway();
 
     await executeFailingTool(
       new ValidationException("Todo name is required"),

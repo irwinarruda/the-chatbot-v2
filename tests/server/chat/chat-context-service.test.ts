@@ -1,22 +1,22 @@
 import { describe, expect, test } from "vitest";
+import type { AiChatContextMessageDTO } from "~/modules/chat/domain/ai-chat";
 import {
   type AiContextCompactionPolicy,
   createAiContextCompactionPolicy,
-} from "~/domain/chat/ai-context-compaction-policy";
-import { Chat } from "~/domain/chat/chat";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import type { AiChatContextMessageDTO } from "~/server/modules/chat/gateways/ai-chat";
-import { TestAiChatGateway } from "~/server/modules/chat/gateways/test.ai-chat";
-import type { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
-import { ChatContextService } from "~/server/modules/chat/services/chat-context.service";
-import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
+} from "~/modules/chat/domain/ai-context-compaction-policy";
+import { Chat } from "~/modules/chat/domain/chat";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import { ScriptedAiChatGateway } from "~/modules/chat/server/gateways/scripted.ai-chat";
+import type { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
+import { ChatContextService } from "~/modules/chat/server/services/chat-context.service";
+import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
 
 const channelAddress = "user@example.com";
 
 class ChatConversation {
   readonly chat = new Chat();
-  readonly aiGateway = new TestAiChatGateway();
+  readonly aiGateway = new ScriptedAiChatGateway();
   readonly context: ChatContextService;
 
   constructor() {
@@ -24,7 +24,7 @@ class ChatConversation {
     this.context = new ChatContextService(
       { saveSummary: async () => {} } as unknown as ChatRepository,
       this.aiGateway,
-      new TestLoggerGateway(),
+      new MemoryLoggerGateway(),
     );
   }
 

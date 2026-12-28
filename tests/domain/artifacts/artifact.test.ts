@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { Artifact } from "~/domain/artifacts/artifact";
-import { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import { Artifact } from "~/modules/artifacts/domain/artifact";
+import { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("Artifact", () => {
   test("replaces its document while preserving identity and incrementing version", () => {

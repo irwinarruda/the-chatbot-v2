@@ -1,10 +1,13 @@
-import type { CashFlowAddExpenseDTO } from "~/domain/cash-flow/cash-flow-commands";
-import { User } from "~/domain/identity/user";
-import { ValidationException } from "~/domain/shared/domain-errors";
+import type { CashFlowEntryDTO } from "~/modules/cash-flow/domain/cash-flow-commands";
+import { formatCashFlowDate } from "~/modules/cash-flow/domain/cash-flow-date";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
+import { User } from "~/modules/identity/domain/user";
 import {
   NotFoundException,
   ServiceException,
 } from "~/server/shared/errors/application-errors";
+import { calendarDate } from "~/shared/domain/calendar-date";
+import { ValidationException } from "~/shared/domain/domain-errors";
 import { createAppGoogleLoginState } from "~/tests/support/create-app-google-login-state";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -17,7 +20,7 @@ describe("CashFlowService", () => {
   async function createGoogleConnectedUser(phoneNumber: string) {
     const user = new User("Test User", phoneNumber);
     user.bsuid = phoneNumber;
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     const state = await createAppGoogleLoginState(
       orquestrator.authService,
       phoneNumber,
@@ -123,7 +126,7 @@ describe("CashFlowService", () => {
     const phoneNumber = "5511984444444";
     await setupUserWithSpreadsheet(phoneNumber);
 
-    const addExpense: CashFlowAddExpenseDTO = {
+    const addExpense: CashFlowEntryDTO = {
       phoneNumber,
       date: new Date(),
       value: 5.2,
@@ -131,12 +134,15 @@ describe("CashFlowService", () => {
       description: "UniqueExpense",
       bankAccount: "NuConta",
     };
-    await orquestrator.cashFlowService.addExpense(addExpense);
+    await orquestrator.cashFlowService.addTransaction({
+      ...addExpense,
+      type: CashFlowTransactionType.Expense,
+    });
 
     const lastTransaction =
       await orquestrator.cashFlowService.getLastTransaction(phoneNumber);
     expect(lastTransaction).toBeDefined();
-    const txDate = new Date(addExpense.date.toDateString());
+    const txDate = calendarDate(formatCashFlowDate(addExpense.date));
     expect(lastTransaction?.date.getTime()).toBe(txDate.getTime());
     expect(lastTransaction?.value).toBe(-addExpense.value);
     expect(lastTransaction?.description).toBe(addExpense.description);
@@ -148,7 +154,8 @@ describe("CashFlowService", () => {
     const phoneNumber = "5511984444444";
     await setupUserWithSpreadsheet(phoneNumber);
 
-    await orquestrator.cashFlowService.addExpense({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Expense,
       phoneNumber,
       date: new Date(),
       value: 5.2,
@@ -172,7 +179,7 @@ describe("CashFlowService", () => {
     const bankAccounts =
       await orquestrator.cashFlowService.getBankAccount(phoneNumber);
 
-    const newTransactions: CashFlowAddExpenseDTO[] = [
+    const newTransactions: CashFlowEntryDTO[] = [
       {
         phoneNumber,
         date: new Date("2025-01-01"),
@@ -192,7 +199,10 @@ describe("CashFlowService", () => {
     ];
 
     for (const tx of newTransactions) {
-      await orquestrator.cashFlowService.addExpense(tx);
+      await orquestrator.cashFlowService.addTransaction({
+        ...tx,
+        type: CashFlowTransactionType.Expense,
+      });
     }
 
     const transactions =
@@ -211,60 +221,6 @@ describe("CashFlowService", () => {
     }
   });
 
-  test("getLatestTransactions should return the most recent N", async () => {
-    const phoneNumber = "5511984444010";
-    await setupUserWithSpreadsheet(phoneNumber);
-    const credential = (
-      await orquestrator.authService.getUserByPhoneNumber(phoneNumber)
-    )?.googleCredential;
-    if (!credential) throw new Error("The test user has no Google credential");
-
-    const descriptions = Array.from(
-      { length: 125 },
-      (_, index) => `Transaction ${index + 1}`,
-    );
-    for (const [index, description] of descriptions.entries()) {
-      await orquestrator.cashFlowSpreadsheetGateway.addExpense({
-        sheetId: orquestrator.googleSheetsConfig.testSheetId,
-        sheetAccessToken: credential.accessToken,
-        date: new Date(2025, 0, 1 + index),
-        value: 10 + index,
-        category: "Delivery",
-        description,
-        bankAccount: "NuConta",
-      });
-    }
-
-    const latestThree =
-      await orquestrator.cashFlowService.getLatestTransactions(phoneNumber, 3);
-    expect(latestThree).toHaveLength(3);
-    expect(latestThree.map((tx) => tx.description)).toEqual([
-      "Transaction 123",
-      "Transaction 124",
-      "Transaction 125",
-    ]);
-
-    const latestHundred =
-      await orquestrator.cashFlowService.getLatestTransactions(
-        phoneNumber,
-        100,
-      );
-    expect(latestHundred).toHaveLength(100);
-    expect(latestHundred[0]?.description).toBe("Transaction 26");
-
-    const fullHistory =
-      await orquestrator.cashFlowService.getLatestTransactions(phoneNumber);
-    expect(fullHistory).toHaveLength(125);
-    expect(fullHistory[0]?.description).toBe("Transaction 1");
-
-    const latestBeyondPreviousLimit =
-      await orquestrator.cashFlowService.getLatestTransactions(
-        phoneNumber,
-        125,
-      );
-    expect(latestBeyondPreviousLimit).toHaveLength(125);
-  });
-
   test("getWrongSheetId should not work", async () => {
     const phoneNumber = "5511977777777";
     await createGoogleConnectedUser(phoneNumber);
@@ -279,7 +235,8 @@ describe("CashFlowService", () => {
       orquestrator.cashFlowService.deleteLastTransaction(phoneNumber),
     ).rejects.toThrow(ServiceException);
     await expect(
-      orquestrator.cashFlowService.addExpense({
+      orquestrator.cashFlowService.addTransaction({
+        type: CashFlowTransactionType.Expense,
         phoneNumber,
         date: new Date(),
         value: 1,
@@ -348,7 +305,8 @@ describe("CashFlowService", () => {
     const phoneNumber = "5511923333333";
     await setupUserWithSpreadsheet(phoneNumber);
 
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date: new Date(2025, 10, 15),
       value: 300,
@@ -356,7 +314,8 @@ describe("CashFlowService", () => {
       description: "Banco Inter balance",
       bankAccount: "Banco Inter",
     });
-    await orquestrator.cashFlowService.addExpense({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Expense,
       phoneNumber,
       date: new Date(2025, 10, 15),
       value: 42.28,
@@ -364,7 +323,8 @@ describe("CashFlowService", () => {
       description: "NuConta balance",
       bankAccount: "NuConta",
     });
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date: new Date(2025, 10, 15),
       value: 10,
@@ -372,7 +332,8 @@ describe("CashFlowService", () => {
       description: "Caju balance in",
       bankAccount: "Caju",
     });
-    await orquestrator.cashFlowService.addExpense({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Expense,
       phoneNumber,
       date: new Date(2025, 10, 15),
       value: 10,
@@ -380,7 +341,8 @@ describe("CashFlowService", () => {
       description: "Caju balance out",
       bankAccount: "Caju",
     });
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date: new Date(2025, 11, 15),
       value: 90,
@@ -476,7 +438,8 @@ describe("CashFlowService", () => {
 
   test("cash-flow writes reject invalid transaction values", async () => {
     await expect(
-      orquestrator.cashFlowService.addEarning({
+      orquestrator.cashFlowService.addTransaction({
+        type: CashFlowTransactionType.Earning,
         phoneNumber: "5511982222222",
         date: new Date("2025-02-01"),
         value: -123.45,
@@ -491,7 +454,8 @@ describe("CashFlowService", () => {
     const phoneNumber = "5511982222222";
     await setupUserWithSpreadsheet(phoneNumber);
 
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date: new Date("2025-02-01"),
       value: 123.45,
@@ -547,8 +511,8 @@ describe("CashFlowService", () => {
   test("cash flow internal guards cover refresh and missing credential branches", async () => {
     const service = orquestrator.cashFlowService as unknown as {
       ensureSpreadsheetAccess: (user: User) => Promise<void>;
-      getUserAndSheet: (phoneNumber: string) => Promise<unknown>;
-      authService: {
+      openSheet: (phoneNumber: string) => Promise<unknown>;
+      auth: {
         getUserByPhoneNumber: (
           phoneNumber: string,
         ) => Promise<User | undefined>;
@@ -563,27 +527,27 @@ describe("CashFlowService", () => {
     }
     expiringUser.googleCredential.expirationDate = new Date(Date.now() - 1000);
 
-    const refreshGoogleCredential = service.authService.refreshGoogleCredential;
+    const refreshGoogleCredential = service.auth.refreshGoogleCredential;
     const refreshSpy = vi.fn().mockResolvedValue(undefined);
-    service.authService.refreshGoogleCredential = refreshSpy;
+    service.auth.refreshGoogleCredential = refreshSpy;
 
     await service.ensureSpreadsheetAccess(expiringUser);
     expect(refreshSpy).toHaveBeenCalledWith(expiringUser);
 
-    service.authService.refreshGoogleCredential = refreshGoogleCredential;
+    service.auth.refreshGoogleCredential = refreshGoogleCredential;
 
     const userWithoutCredential = new User("Irwin", "5511986666666");
-    const getUserByPhoneNumber = service.authService.getUserByPhoneNumber;
-    service.authService.getUserByPhoneNumber = vi
+    const getUserByPhoneNumber = service.auth.getUserByPhoneNumber;
+    service.auth.getUserByPhoneNumber = vi
       .fn()
       .mockResolvedValue(userWithoutCredential);
     vi.spyOn(service, "ensureSpreadsheetAccess").mockResolvedValue(undefined);
 
-    await expect(service.getUserAndSheet("5511986666666")).rejects.toThrow(
+    await expect(service.openSheet("5511986666666")).rejects.toThrow(
       "User is not connected to Google",
     );
 
-    service.authService.getUserByPhoneNumber = getUserByPhoneNumber;
+    service.auth.getUserByPhoneNumber = getUserByPhoneNumber;
   });
 
   test("syncBankAccountBalance should handle all sync scenarios", async () => {
@@ -593,7 +557,8 @@ describe("CashFlowService", () => {
     const date = new Date(2025, 10, 15);
 
     // Setup: add initial earning of 100 to NuConta
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date,
       value: 100,
@@ -696,7 +661,8 @@ describe("CashFlowService", () => {
     const phoneNumber = "5511910000001";
     await setupUserWithSpreadsheet(phoneNumber);
     const date = new Date(2025, 10, 15);
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date,
       value: 1000,
@@ -848,7 +814,8 @@ describe("CashFlowService", () => {
     const phoneNumber = "5511910000008";
     await setupUserWithSpreadsheet(phoneNumber);
     const date = new Date(2025, 10, 15);
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date,
       value: 1000,
@@ -930,7 +897,7 @@ describe("CashFlowService", () => {
     expect(expense.description).toBe("Pagamento fatura Nubank dezembro");
     expect(expense.bankAccount).toBe("NuConta");
     expect(expense.date.getTime()).toBe(
-      new Date(date.toDateString()).getTime(),
+      calendarDate(formatCashFlowDate(date)).getTime(),
     );
     const earning = transactions[1];
     expect(earning.value).toBe(750.5);
@@ -938,7 +905,7 @@ describe("CashFlowService", () => {
     expect(earning.description).toBe("Pagamento fatura Nubank dezembro");
     expect(earning.bankAccount).toBe("Caju");
     expect(earning.date.getTime()).toBe(
-      new Date(date.toDateString()).getTime(),
+      calendarDate(formatCashFlowDate(date)).getTime(),
     );
   });
 

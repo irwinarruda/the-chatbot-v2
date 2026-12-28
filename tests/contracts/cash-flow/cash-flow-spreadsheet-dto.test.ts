@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   CashFlowSpreadsheetPickerResponseDTO,
   ConnectCashFlowSpreadsheetRequestDTO,
-} from "~/contracts/http/cash-flow/cash-flow-spreadsheet";
+} from "~/modules/cash-flow/contracts/http/cash-flow-spreadsheet";
 
 describe("Cash flow spreadsheet contracts", () => {
   test("accepts a picker with or without a linked spreadsheet", () => {

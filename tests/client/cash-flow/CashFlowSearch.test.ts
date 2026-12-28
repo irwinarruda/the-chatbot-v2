@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import {
   filterCashFlowTransactions,
   normalizeCashFlowSearch,
-} from "~/client/modules/cash-flow/parsers/CashFlowSearch";
-import type { CashFlowTransactionResponseDTO } from "~/contracts/http/cash-flow/cash-flow";
-import { CashFlowTransactionType } from "~/domain/cash-flow/cash-flow-transaction-type";
+} from "~/modules/cash-flow/client/parsers/CashFlowSearch";
+import type { CashFlowTransactionResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
 
 const transactions: CashFlowTransactionResponseDTO[] = [
   {

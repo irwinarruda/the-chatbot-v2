@@ -2,12 +2,12 @@ import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { MessageLocale } from "~/domain/chat/message-locale";
-import { ChatTemplateLoader } from "~/server/modules/chat/utils/chat-template-loader";
+import { MessageLocale } from "~/modules/chat/domain/message-locale";
+import { ChatTemplateLoader } from "~/modules/chat/server/utils/chat-template-loader";
 import {
   MessageLoader,
   MessageTemplate,
-} from "~/server/modules/chat/utils/message-loader";
+} from "~/modules/chat/server/utils/message-loader";
 import { NotFoundException } from "~/server/shared/errors/application-errors";
 
 const directories: string[] = [];

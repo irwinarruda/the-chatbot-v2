@@ -1,10 +1,10 @@
 import { act, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { HomeScreen } from "~/client/modules/home/screens/HomeScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
-import type { TodoDTO } from "~/contracts/http/todos/todo";
+import { HomeScreen } from "~/modules/home/client/screens/HomeScreen";
+import type { TodoDTO } from "~/modules/todos/contracts/http/todo";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,

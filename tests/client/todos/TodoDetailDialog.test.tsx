@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { TodoDetailDialog } from "~/client/modules/todos/components/TodoDetailDialog";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
-import type { TodoDTO } from "~/contracts/http/todos/todo";
+import { TodoDetailDialog } from "~/modules/todos/client/components/TodoDetailDialog";
+import type { TodoDTO } from "~/modules/todos/contracts/http/todo";
 
 vi.mock("~/client/shared/hooks/usePrefs", () => ({
   usePrefs: () => ({ locale: "en", theme: "dark", palette: "barro" }),

@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { BillsScreen } from "~/client/modules/cash-flow/screens/BillsScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
+import { BillsScreen } from "~/modules/cash-flow/client/screens/BillsScreen";
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),

@@ -1,12 +1,9 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { MetaWhatsAppMessagingGateway } from "~/server/modules/chat/gateways/meta.whatsapp-messaging";
+import { MetaWhatsAppMessagingGateway } from "~/modules/chat/server/gateways/meta.whatsapp-messaging";
 
 const appSecret = "test-app-secret";
 const gateway = new MetaWhatsAppMessagingGateway({
-  accountId: "test-account-id",
-  businessId: "test-business-id",
-  appName: "test-app",
   accessToken: "test-access-token",
   phoneNumberId: "test-phone-number-id",
   version: "v1",
@@ -168,7 +165,7 @@ describe("MetaWhatsAppMessagingGateway media metadata", () => {
         .fn()
         .mockResolvedValue(new Response(JSON.stringify(metadata)));
       vi.stubGlobal("fetch", fetch);
-      await expect(gateway.downloadMediaAsync("media-1")).rejects.toThrow(
+      await expect(gateway.downloadMedia("media-1")).rejects.toThrow(
         "missing or invalid 'url'",
       );
       expect(fetch).toHaveBeenCalledOnce();
@@ -183,7 +180,7 @@ describe("MetaWhatsAppMessagingGateway media metadata", () => {
       )
       .mockResolvedValueOnce(new Response("audio-bytes"));
     vi.stubGlobal("fetch", fetch);
-    await expect(gateway.downloadMediaAsync("media-1")).resolves.toEqual(
+    await expect(gateway.downloadMedia("media-1")).resolves.toEqual(
       Buffer.from("audio-bytes"),
     );
     expect(fetch).toHaveBeenLastCalledWith("https://media.example/audio", {
@@ -229,7 +226,7 @@ describe("MetaWhatsAppMessagingGateway failures", () => {
       vi.fn().mockResolvedValue(new Response("Bad gateway", { status: 502 })),
     );
 
-    await expect(gateway.downloadMediaAsync("media-1")).rejects.toThrow(
+    await expect(gateway.downloadMedia("media-1")).rejects.toThrow(
       /^WhatsApp media metadata failed with status 502$/,
     );
   });

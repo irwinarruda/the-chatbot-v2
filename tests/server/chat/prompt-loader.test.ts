@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   PromptLoader,
   PromptLocale,
-} from "~/server/modules/chat/utils/prompt-loader";
+} from "~/modules/chat/server/utils/prompt-loader";
 
 describe("PromptLoader", () => {
   test("requires the clock tool before interpreting relative dates", () => {

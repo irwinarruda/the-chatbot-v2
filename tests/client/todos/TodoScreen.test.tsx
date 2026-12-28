@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { TodoScreen } from "~/client/modules/todos/screens/TodoScreen";
 import { useApp } from "~/client/shared/stores/app";
-import type { TodoDTO } from "~/contracts/http/todos/todo";
+import { TodoScreen } from "~/modules/todos/client/screens/TodoScreen";
+import type { TodoDTO } from "~/modules/todos/contracts/http/todo";
 
 vi.mock("@tanstack/react-router", () => ({
   Outlet: () => null,

@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { CashFlowConnectScreen } from "~/client/modules/cash-flow/screens/CashFlowConnectScreen";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
+import { CashFlowConnectScreen } from "~/modules/cash-flow/client/screens/CashFlowConnectScreen";
 
 const navigate = vi.fn();
 

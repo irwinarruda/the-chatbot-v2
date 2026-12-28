@@ -1,13 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import type { MonthlyExpenseRepository } from "~/client/modules/cash-flow/app/repositories/MonthlyExpenseRepository";
-import {
-  createMonthlyExpenseService,
-  type MonthlyExpenseService,
-} from "~/client/modules/cash-flow/app/services/MonthlyExpenseService";
 import { container } from "~/client/shared/container";
-import type { MonthlyExpenseDTO } from "~/contracts/http/cash-flow/monthly-expense";
+import type { IMonthlyExpenseRepository } from "~/modules/cash-flow/client/app/repositories/IMonthlyExpenseRepository";
+import { createMonthlyExpenseService } from "~/modules/cash-flow/client/app/services/MonthlyExpenseService";
+import type { MonthlyExpenseDTO } from "~/modules/cash-flow/contracts/http/monthly-expense";
 import { createDeferred } from "~/tests/support/create-deferred";
+import { createServiceStore } from "~/tests/support/create-service-store";
 
 function createExpense(
   patch: Partial<MonthlyExpenseDTO> = {},
@@ -32,7 +29,7 @@ describe("monthlyExpenseSlice", () => {
     let createdMonth: string | undefined;
     let updatedMonth: string | undefined;
     const listedMonths: Array<string | undefined> = [];
-    const service: MonthlyExpenseRepository = {
+    const service: IMonthlyExpenseRepository = {
       async payFromAccount() {
         return rent;
       },
@@ -66,8 +63,8 @@ describe("monthlyExpenseSlice", () => {
         };
       },
     };
-    container.register("MonthlyExpenseRepository", service);
-    const store = create<MonthlyExpenseService>()(createMonthlyExpenseService);
+    container.register("IMonthlyExpenseRepository", service);
+    const store = createServiceStore(createMonthlyExpenseService);
 
     await store.getState().bootstrapMonthlyExpenses("2026-06");
     await store.getState().createMonthlyExpense({ name: "Internet" });
@@ -88,7 +85,7 @@ describe("monthlyExpenseSlice", () => {
   });
 });
 
-function createService(): MonthlyExpenseRepository {
+function createService(): IMonthlyExpenseRepository {
   return {
     async list(month) {
       return { month: month ?? "2026-07", expenses: [] };
@@ -124,8 +121,8 @@ describe("monthly expense navigation", () => {
       if (month === "2026-06") return june.promise;
       return july.promise;
     };
-    container.register("MonthlyExpenseRepository", service);
-    const store = create<MonthlyExpenseService>()(createMonthlyExpenseService);
+    container.register("IMonthlyExpenseRepository", service);
+    const store = createServiceStore(createMonthlyExpenseService);
     const juneLoad = store.getState().bootstrapMonthlyExpenses("2026-06");
     const julyLoad = store.getState().bootstrapMonthlyExpenses("2026-07");
     june.resolve({
@@ -148,10 +145,8 @@ describe("monthly expense navigation", () => {
       const expense = createExpense({ month: "2026-06" });
       const service = createService();
       service[operation] = () => result.promise;
-      container.register("MonthlyExpenseRepository", service);
-      const store = create<MonthlyExpenseService>()(
-        createMonthlyExpenseService,
-      );
+      container.register("IMonthlyExpenseRepository", service);
+      const store = createServiceStore(createMonthlyExpenseService);
       await store.getState().bootstrapMonthlyExpenses("2026-06");
       let mutation: Promise<MonthlyExpenseDTO | undefined>;
       if (operation === "create")
@@ -174,8 +169,8 @@ describe("monthly expense navigation", () => {
     const archived = createDeferred<void>();
     const service = createService();
     service.archive = () => archived.promise;
-    container.register("MonthlyExpenseRepository", service);
-    const store = create<MonthlyExpenseService>()(createMonthlyExpenseService);
+    container.register("IMonthlyExpenseRepository", service);
+    const store = createServiceStore(createMonthlyExpenseService);
     await store.getState().bootstrapMonthlyExpenses("2026-06");
     const mutation = store.getState().archiveMonthlyExpense("rent");
     await store.getState().bootstrapMonthlyExpenses("2026-07");
@@ -187,7 +182,7 @@ describe("monthly expense navigation", () => {
   test("reset ignores an earlier payment even when the same month is reopened", async () => {
     const internet = createExpense({ name: "Internet" });
     const payment = createDeferred<MonthlyExpenseDTO>();
-    const service: MonthlyExpenseRepository = {
+    const service: IMonthlyExpenseRepository = {
       async list() {
         return { month: "2026-07", expenses: [internet] };
       },
@@ -203,8 +198,8 @@ describe("monthly expense navigation", () => {
       },
       setPaid: () => payment.promise,
     };
-    container.register("MonthlyExpenseRepository", service);
-    const store = create<MonthlyExpenseService>()(createMonthlyExpenseService);
+    container.register("IMonthlyExpenseRepository", service);
+    const store = createServiceStore(createMonthlyExpenseService);
     await store.getState().bootstrapMonthlyExpenses("2026-07");
     const old = store.getState().setMonthlyExpensePaid(internet.id, true);
     store.getState().resetMonthlyExpenses();
@@ -232,10 +227,8 @@ describe("monthly expense list and write ordering", () => {
         .mockReturnValueOnce(list.promise)
         .mockResolvedValue({ month: "2026-07", expenses: [rent, internet] });
       service.create = () => write.promise;
-      container.register("MonthlyExpenseRepository", service);
-      const store = create<MonthlyExpenseService>()(
-        createMonthlyExpenseService,
-      );
+      container.register("IMonthlyExpenseRepository", service);
+      const store = createServiceStore(createMonthlyExpenseService);
       const loading = store.getState().bootstrapMonthlyExpenses();
       const creating = store
         .getState()
@@ -265,10 +258,10 @@ describe("monthly expense list and write ordering", () => {
   test("keeps a month while it is fetched again and clears it for another month", async () => {
     const july = createExpense();
     const list = vi
-      .fn<MonthlyExpenseRepository["list"]>()
+      .fn<IMonthlyExpenseRepository["list"]>()
       .mockResolvedValueOnce({ month: "2026-07", expenses: [july] })
       .mockRejectedValue(new Error("Offline"));
-    container.register("MonthlyExpenseRepository", {
+    container.register("IMonthlyExpenseRepository", {
       list,
       create: vi.fn(),
       update: vi.fn(),
@@ -276,7 +269,7 @@ describe("monthly expense list and write ordering", () => {
       setPaid: vi.fn(),
       payFromAccount: vi.fn(),
     });
-    const store = create<MonthlyExpenseService>()(createMonthlyExpenseService);
+    const store = createServiceStore(createMonthlyExpenseService);
     await store.getState().bootstrapMonthlyExpenses("2026-07");
     const again = store.getState().bootstrapMonthlyExpenses("2026-07");
     expect(store.getState().monthlyExpenses).toEqual([july]);

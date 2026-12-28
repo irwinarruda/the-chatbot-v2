@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { CashFlowSyncForm } from "~/client/modules/cash-flow/screens/CashFlowScreen/CashFlowSyncForm";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
+import { CashFlowSyncForm } from "~/modules/cash-flow/client/screens/CashFlowScreen/CashFlowSyncForm";
 
 describe("CashFlowSyncForm", () => {
   beforeEach(() => {

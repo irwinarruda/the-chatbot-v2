@@ -1,12 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { ValidationException } from "~/domain/shared/domain-errors";
 import {
   ForbiddenException,
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from "~/server/shared/errors/application-errors";
 import { requiresWebAuthentication } from "~/server/shared/http/middleware/auth";
-import { enforceWebRequestSecurity } from "~/server/shared/http/middleware/web-request-security";
 import { requireBearerToken } from "~/server/shared/http/utils/bearer-token";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
 import {
@@ -14,6 +12,8 @@ import {
   getWebAuthToken,
   setWebAuthCookie,
 } from "~/server/shared/http/utils/web-auth-cookie";
+import { enforceWebRequestSecurity } from "~/server/shared/http/utils/web-request-security";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 describe("web request security", () => {
   test("new web API routes require authentication by default", () => {

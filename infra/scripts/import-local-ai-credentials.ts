@@ -2,9 +2,9 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { z } from "zod";
-import type { AiProviderCredentialDTO } from "~/domain/chat/ai-provider-credential";
-import { PostgresAiCredentialStore } from "~/server/modules/chat/gateways/postgres.ai-credential-store";
-import { AiCredentialEncryption } from "~/server/modules/chat/utils/ai-credential-encryption";
+import type { AiProviderCredentialDTO } from "~/modules/chat/domain/ai-provider-credential";
+import { AiCredentialRepository } from "~/modules/chat/server/repositories/ai-credential.repository";
+import { AiCredentialEncryption } from "~/modules/chat/server/utils/ai-credential-encryption";
 import { loadConfig } from "~/server/shared/config/config";
 import { Database } from "~/server/shared/database/postgres.database";
 import { loadModeEnv, resolveMode } from "../../plugins/env";
@@ -146,12 +146,12 @@ try {
     userIdArgument(),
     userEmailArgument(),
   );
-  const encryption = new AiCredentialEncryption(
-    config.credentialEncryption.key,
+  const credentials = new AiCredentialRepository(
+    database,
+    new AiCredentialEncryption(config.credentialEncryption.key),
   );
-  const store = new PostgresAiCredentialStore(database, encryption, idUser);
   for (const { providerId, credential } of await localCredentials()) {
-    await store.modify(providerId, async () => credential);
+    await credentials.modify(idUser, providerId, async () => credential);
     console.log(`[imported] ${providerId}: ${credential.type}`);
   }
 } catch (error) {

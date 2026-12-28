@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { browserAudioInputGateway } from "~/client/modules/chat/app/gateways/BrowserAudioInputGateway";
+import { BrowserAudioInputGateway } from "~/modules/chat/client/app/gateways/BrowserAudioInputGateway";
+
+const browserAudioInputGateway = new BrowserAudioInputGateway();
 
 describe("browserAudioInputGateway", () => {
   test("keeps the stored device when it still exists", () => {

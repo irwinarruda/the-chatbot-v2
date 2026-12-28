@@ -3,7 +3,7 @@ import {
   DEFAULT_PREFS,
   PREFS_COOKIE_NAME,
   resolvePrefs,
-} from "~/contracts/http/shared/prefs-cookie";
+} from "~/shared/contracts/http/prefs-cookie";
 
 function prefsCookie(prefs: unknown) {
   return `${PREFS_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(prefs))}`;

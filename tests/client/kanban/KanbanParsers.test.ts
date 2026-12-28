@@ -4,23 +4,23 @@ import {
   applyKanbanColumnReorder,
   resolveKanbanDropTarget,
   resolveUnfilteredCardPosition,
-} from "~/client/modules/kanban/parsers/KanbanBoardOrder";
+} from "~/modules/kanban/client/app/entities/KanbanBoard";
 import {
   getKanbanDueStatus,
   getLocalDateStringOffset,
   KanbanDueUrgency,
-} from "~/client/modules/kanban/parsers/KanbanDueDate";
-import { filterKanbanCards } from "~/client/modules/kanban/parsers/KanbanFilters";
-import { toggleMarkdownChecklistItem } from "~/client/modules/kanban/parsers/KanbanMarkdown";
+} from "~/modules/kanban/client/parsers/KanbanDueDate";
+import { filterKanbanCards } from "~/modules/kanban/client/parsers/KanbanFilters";
+import { toggleMarkdownChecklistItem } from "~/modules/kanban/client/parsers/KanbanMarkdown";
 import {
   KanbanDueFilter,
   normalizeKanbanSearch,
   toKanbanRouteSearch,
-} from "~/client/modules/kanban/parsers/KanbanSearch";
+} from "~/modules/kanban/client/parsers/KanbanSearch";
 import type {
   KanbanCardResponseDTO,
   KanbanColumnResponseDTO,
-} from "~/contracts/http/kanban/kanban";
+} from "~/modules/kanban/contracts/http/kanban";
 
 const colA = "11111111-1111-4111-8111-111111111111";
 const colB = "22222222-2222-4222-8222-222222222222";

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { parseChatMessage } from "~/client/modules/chat/app/repositories/ApiChatRepository";
+import { ChannelMessageResponseDTO } from "~/modules/chat/contracts/http/chat";
 
 describe("webChatService", () => {
   test("parses message payloads into the shared message shape", () => {
     const messages = [
-      parseChatMessage({
+      ChannelMessageResponseDTO.parse({
         id: "00000000-0000-4000-8000-000000000001",
         type: "interactive",
         userType: "bot",
@@ -27,7 +27,7 @@ describe("webChatService", () => {
   });
 
   test("maps nullable wire fields to undefined", () => {
-    const message = parseChatMessage({
+    const message = ChannelMessageResponseDTO.parse({
       id: "00000000-0000-4000-8000-000000000001",
       type: "text",
       userType: "user",

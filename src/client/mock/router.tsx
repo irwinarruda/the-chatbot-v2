@@ -1,9 +1,15 @@
 import { createRouter } from "@tanstack/react-router";
-import { bootstrapMockContainer } from "~/client/mock/container";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { bootstrapDevContainer } from "~/client/shared/container/dev";
 import { routeTree } from "~/routeTree.gen";
 
+const currentPath = createIsomorphicFn()
+  .server(() => new URL(getRequest().url).pathname)
+  .client(() => window.location.pathname);
+
 export function getRouter() {
-  bootstrapMockContainer();
+  bootstrapDevContainer(currentPath);
   const router = createRouter({ routeTree, scrollRestoration: true });
   return router;
 }

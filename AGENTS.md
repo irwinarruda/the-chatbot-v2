@@ -1,6 +1,6 @@
 # The Chatbot
 
-A personal assistant on WhatsApp and the web, in one TanStack Start app: `src/domain` and `src/contracts` are pure and shared, `src/server` is the backend, `src/client` is the web app, and `src/routes.ts` maps every URL. `src/server/modules/todos` and `src/client/modules/todos` show a feature end to end.
+A personal assistant on WhatsApp and the web, in one TanStack Start app. A feature is one folder, `src/modules/<feature>`: `domain` and `contracts` are pure and shared by both sides, `server` is its backend and `client` its web app. `src/server` and `src/client` are the two hosts that wire the features together, and `src/routes.ts` maps every URL. `src/modules/todos` shows a feature end to end.
 
 Structure and style are enforced, not described: `biome.json` and `infra/biome` say what each folder may hold and import, and the message of a failed check says where the code goes instead.
 

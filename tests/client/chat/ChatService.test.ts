@@ -1,27 +1,24 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import { computed } from "zustand-computed-state";
-import type { SendWebMessageDTO } from "~/client/modules/chat/app/dtos/SendWebMessageDTO";
-import type {
-  ChatProgressListener,
-  ChatRepository,
-} from "~/client/modules/chat/app/repositories/ChatRepository";
-import {
-  type ChatService,
-  createChatService,
-} from "~/client/modules/chat/app/services/ChatService";
-import type { apiSessionRepository } from "~/client/modules/identity/app/repositories/ApiSessionRepository";
-import {
-  createSessionService,
-  type SessionService,
-} from "~/client/modules/identity/app/services/SessionService";
 import { container } from "~/client/shared/container";
 import { ApiError } from "~/client/shared/error/ApiError";
-import type { ChatMessageDTO, WebChatDTO } from "~/contracts/http/chat/chat";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
+import type {
+  ChatProgressListener,
+  IChatRepository,
+} from "~/modules/chat/client/app/repositories/IChatRepository";
+import { createChatService } from "~/modules/chat/client/app/services/ChatService";
+import type {
+  ChatMessageDTO,
+  SendWebMessageRequestDTO,
+  WebChatDTO,
+} from "~/modules/chat/contracts/http/chat";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import type { ISessionRepository } from "~/modules/identity/client/app/repositories/ISessionRepository";
+import { createSessionService } from "~/modules/identity/client/app/services/SessionService";
 import { createDeferred } from "~/tests/support/create-deferred";
-
-type TestChatState = ChatService & SessionService;
+import {
+  createResetsBesidesChat,
+  createServiceStore,
+} from "~/tests/support/create-service-store";
 
 function createMessage(patch: Partial<ChatMessageDTO> = {}): ChatMessageDTO {
   return {
@@ -76,21 +73,20 @@ function createAnsweredChat(
 }
 
 function createStore(
-  service: ChatRepository &
-    Pick<typeof apiSessionRepository, "getCurrentUser" | "logout">,
+  service: IChatRepository &
+    Pick<ISessionRepository, "getCurrentUser" | "logout">,
 ) {
-  container.register("ChatRepository", service);
-  container.register("SessionRepository", {
+  container.register("IChatRepository", service);
+  container.register("ISessionRepository", {
     hasWebAccess: async () => true,
     getCurrentUser: service.getCurrentUser,
     logout: service.logout,
     cancelPendingRequests() {},
   });
-  return create<TestChatState>()(
-    computed((...args) => ({
-      ...createChatService(...args),
-      ...createSessionService(() => args[1]().resetChat())(...args),
-    })),
+  return createServiceStore(
+    createChatService,
+    createSessionService,
+    createResetsBesidesChat,
   );
 }
 
@@ -102,9 +98,9 @@ describe("chatSlice", () => {
     const sendResult = new Promise<WebChatDTO>((resolve) => {
       resolveSend = resolve;
     });
-    let sentMessage: SendWebMessageDTO | undefined;
-    const service: ChatRepository &
-      Pick<typeof apiSessionRepository, "getCurrentUser" | "logout"> = {
+    let sentMessage: SendWebMessageRequestDTO | undefined;
+    const service: IChatRepository &
+      Pick<ISessionRepository, "getCurrentUser" | "logout"> = {
       async getCurrentUser() {
         return {
           id: crypto.randomUUID(),
@@ -156,8 +152,8 @@ describe("chatSlice", () => {
 
   test("refreshes a stale chat from the authoritative snapshot", async () => {
     let messages = [createMessage({ text: "before" })];
-    const service: ChatRepository &
-      Pick<typeof apiSessionRepository, "getCurrentUser" | "logout"> = {
+    const service: IChatRepository &
+      Pick<ISessionRepository, "getCurrentUser" | "logout"> = {
       async getCurrentUser() {
         return {
           id: crypto.randomUUID(),
@@ -188,8 +184,8 @@ describe("chatSlice", () => {
   test("keeps the next draft editable while the assistant is responding", async () => {
     const sending = createDeferred<WebChatDTO>();
     let answered = createChat([]);
-    const service: ChatRepository &
-      Pick<typeof apiSessionRepository, "getCurrentUser" | "logout"> = {
+    const service: IChatRepository &
+      Pick<ISessionRepository, "getCurrentUser" | "logout"> = {
       async getCurrentUser() {
         return {
           id: crypto.randomUUID(),
@@ -228,11 +224,11 @@ describe("chatSlice", () => {
 
   test("reduces live reasoning and tool events until the snapshot replaces them", async () => {
     vi.useFakeTimers();
-    let onProgress: Parameters<ChatRepository["sendMessage"]>[1] | undefined;
+    let onProgress: Parameters<IChatRepository["sendMessage"]>[1] | undefined;
     const sendResult = createDeferred<WebChatDTO>();
     let answered = createChat([]);
-    const service: ChatRepository &
-      Pick<typeof apiSessionRepository, "getCurrentUser" | "logout"> = {
+    const service: IChatRepository &
+      Pick<ISessionRepository, "getCurrentUser" | "logout"> = {
       async getCurrentUser() {
         return {
           id: crypto.randomUUID(),
@@ -323,10 +319,10 @@ describe("chatSlice", () => {
   });
 
   test("effort selector sends the same durable slash command", async () => {
-    let sentMessage: SendWebMessageDTO | undefined;
+    let sentMessage: SendWebMessageRequestDTO | undefined;
     let commandHistory: ChatMessageDTO[] = [];
-    const service: ChatRepository &
-      Pick<typeof apiSessionRepository, "getCurrentUser" | "logout"> = {
+    const service: IChatRepository &
+      Pick<ISessionRepository, "getCurrentUser" | "logout"> = {
       async getCurrentUser() {
         return {
           id: crypto.randomUUID(),
@@ -367,13 +363,13 @@ describe("chatSlice", () => {
   });
 
   test("model selector sends the same durable slash command", async () => {
-    let sentMessage: SendWebMessageDTO | undefined;
+    let sentMessage: SendWebMessageRequestDTO | undefined;
     const selectedModel = {
       provider: "zai-coding-cn",
       model: "glm-5.2",
     };
-    const service: ChatRepository &
-      Pick<typeof apiSessionRepository, "getCurrentUser" | "logout"> = {
+    const service: IChatRepository &
+      Pick<ISessionRepository, "getCurrentUser" | "logout"> = {
       async getCurrentUser() {
         return {
           id: crypto.randomUUID(),
@@ -417,8 +413,8 @@ describe("chat refresh during sending", () => {
       const before = createChat([createMessage({ text: "Before" })]);
       let after = createChat([createMessage({ text: "After" })]);
       let chatReads = 0;
-      const service: ChatRepository &
-        Pick<typeof apiSessionRepository, "getCurrentUser" | "logout"> = {
+      const service: IChatRepository &
+        Pick<ISessionRepository, "getCurrentUser" | "logout"> = {
         async getCurrentUser() {
           return { id: "user", name: "Irwin", phoneNumber: "5511999999999" };
         },
@@ -471,7 +467,7 @@ describe("chat refresh during sending", () => {
           return createChat([]);
         },
         async sendMessage(
-          _dto: SendWebMessageDTO,
+          _dto: SendWebMessageRequestDTO,
           onProgress?: ChatProgressListener,
         ) {
           progress = onProgress;
@@ -521,7 +517,7 @@ describe("chat send recovery", () => {
   afterEach(() => vi.useRealTimers());
 
   function createRecoveryStore(
-    repository: Pick<ChatRepository, "getChat" | "sendMessage">,
+    repository: Pick<IChatRepository, "getChat" | "sendMessage">,
   ) {
     return createStore({
       async getCurrentUser() {
@@ -537,7 +533,7 @@ describe("chat send recovery", () => {
 
   test("waits for the reply when the connection drops after the message arrived", async () => {
     vi.useFakeTimers();
-    const sent: SendWebMessageDTO[] = [];
+    const sent: SendWebMessageRequestDTO[] = [];
     let reads = 0;
     const store = createRecoveryStore({
       async sendMessage(dto) {
@@ -578,7 +574,7 @@ describe("chat send recovery", () => {
 
   test("sends the same message again when it never reached the server", async () => {
     vi.useFakeTimers();
-    const sent: SendWebMessageDTO[] = [];
+    const sent: SendWebMessageRequestDTO[] = [];
     const store = createRecoveryStore({
       async sendMessage(dto) {
         sent.push(dto);
@@ -603,7 +599,7 @@ describe("chat send recovery", () => {
 
   test("keeps waiting while the server cannot be reached", async () => {
     vi.useFakeTimers();
-    const sent: SendWebMessageDTO[] = [];
+    const sent: SendWebMessageRequestDTO[] = [];
     let reads = 0;
     const store = createRecoveryStore({
       async sendMessage(dto) {
@@ -631,7 +627,7 @@ describe("chat send recovery", () => {
 
   test("reports a missing reply at the deadline and keeps the delivered message", async () => {
     vi.useFakeTimers();
-    const sent: SendWebMessageDTO[] = [];
+    const sent: SendWebMessageRequestDTO[] = [];
     const store = createRecoveryStore({
       async sendMessage(dto) {
         sent.push(dto);
@@ -665,7 +661,7 @@ describe("chat send recovery", () => {
 
   test("reads the chat once more when the connection is lost after the deadline", async () => {
     vi.useFakeTimers();
-    const sent: SendWebMessageDTO[] = [];
+    const sent: SendWebMessageRequestDTO[] = [];
     const store = createRecoveryStore({
       async sendMessage(dto) {
         sent.push(dto);
@@ -693,7 +689,7 @@ describe("chat send recovery", () => {
 
   test("a failure reported after the server saved the message keeps it and does not give the draft back", async () => {
     const failure = new ApiError("The chat response failed.", 500);
-    const sent: SendWebMessageDTO[] = [];
+    const sent: SendWebMessageRequestDTO[] = [];
     const store = createRecoveryStore({
       async sendMessage(dto) {
         sent.push(dto);
@@ -723,7 +719,7 @@ describe("chat send recovery", () => {
   });
 
   test("a failure reported after the reply was saved shows the reply without an error", async () => {
-    const sent: SendWebMessageDTO[] = [];
+    const sent: SendWebMessageRequestDTO[] = [];
     const store = createRecoveryStore({
       async sendMessage(dto) {
         sent.push(dto);

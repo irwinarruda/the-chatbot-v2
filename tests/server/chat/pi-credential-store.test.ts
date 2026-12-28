@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import type { AiProviderCredentialDTO } from "~/domain/chat/ai-provider-credential";
-import type { AiCredentialStore } from "~/server/modules/chat/gateways/ai-credential-store";
-import { createPiCredentialStore } from "~/server/modules/chat/gateways/pi.credential-store";
+import type { AiProviderCredentialDTO } from "~/modules/chat/domain/ai-provider-credential";
+import type { AiCredentialStore } from "~/modules/chat/server/gateways/ai-credential-store";
+import { createPiCredentialStore } from "~/modules/chat/server/gateways/pi.credential-store";
 
 function createStore(credential: AiProviderCredentialDTO) {
   let current: AiProviderCredentialDTO | undefined = credential;
@@ -11,7 +11,7 @@ function createStore(credential: AiProviderCredentialDTO) {
       if (!current) return [];
       return [{ providerId: "provider", type: current.type }];
     },
-    modify: async (_providerId, update) => {
+    modify: async (_idUser, _providerId, update) => {
       const next = await update(current);
       if (next !== undefined) current = next;
       return current;
@@ -20,7 +20,7 @@ function createStore(credential: AiProviderCredentialDTO) {
       current = undefined;
     },
   };
-  return { store, adapter: createPiCredentialStore(store) };
+  return { store, adapter: createPiCredentialStore(store, "user-id") };
 }
 
 describe("Pi credential adapter", () => {
@@ -70,7 +70,7 @@ describe("Pi credential adapter", () => {
       refresh: "new-refresh",
       expires: 123_456,
     });
-    await expect(store.read("provider")).resolves.toEqual(result);
+    await expect(store.read("user-id", "provider")).resolves.toEqual(result);
   });
 
   test("rejects invalid SDK updates before replacing the stored credential", async () => {
@@ -87,6 +87,6 @@ describe("Pi credential adapter", () => {
         expires: Number.NaN,
       })),
     ).rejects.toThrow();
-    await expect(store.read("provider")).resolves.toEqual(original);
+    await expect(store.read("user-id", "provider")).resolves.toEqual(original);
   });
 });

@@ -1,5 +1,5 @@
-import type { AiProviderCredentialDTO } from "~/domain/chat/ai-provider-credential";
-import { AiCredentialEncryption } from "~/server/modules/chat/utils/ai-credential-encryption";
+import type { AiProviderCredentialDTO } from "~/modules/chat/domain/ai-provider-credential";
+import { AiCredentialEncryption } from "~/modules/chat/server/utils/ai-credential-encryption";
 
 describe("AiCredentialEncryption", () => {
   test("round trips provider credentials without exposing their secrets", () => {
@@ -52,6 +52,21 @@ describe("AiCredentialEncryption", () => {
         "zai",
       ),
     ).toThrow("Stored AI provider credential could not be decrypted");
+  });
+
+  test("opens an envelope stored before the cipher code was shared", () => {
+    expect(
+      createEncryption().decrypt(
+        {
+          nonce: "MxJ+eWThzvpfFDxF",
+          ciphertext:
+            "Bp76TQVkd2Ob4Egqet7Gv/mAju5rZLGBvnTsBJ9jkTAIBKyB23hh9lM=",
+          authenticationTag: "d65Eszf4JeeZm3883yUrqQ==",
+        },
+        "c433048b-d626-4e57-b40c-373135661380",
+        "zai",
+      ),
+    ).toEqual({ type: "api_key", key: "stored-zai-key" });
   });
 
   test("rejects invalid key lengths and credential shapes", () => {

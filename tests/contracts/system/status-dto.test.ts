@@ -1,5 +1,5 @@
-import { toStatusResponse } from "~/contracts/http/system/status-mapper";
-import { Status } from "~/domain/system/status";
+import { toStatusResponse } from "~/modules/system/contracts/http/status-mapper";
+import { Status } from "~/modules/system/domain/status";
 
 describe("StatusResponseDTO", () => {
   test("maps the application and deployment status", () => {

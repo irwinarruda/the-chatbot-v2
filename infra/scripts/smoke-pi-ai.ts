@@ -1,8 +1,8 @@
-import { resolve } from "path";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { MessageRole } from "~/domain/chat/message-role";
-import { ReasoningEffort } from "~/domain/chat/reasoning-effort";
-import { PiAiChatGateway } from "~/server/modules/chat/gateways/pi.ai-chat";
+import { resolve } from "node:path";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
+import { PiAiChatGateway } from "~/modules/chat/server/gateways/pi.ai-chat";
 import { loadConfig } from "~/server/shared/config/config";
 import { loadModeEnv, resolveMode } from "../../plugins/env";
 

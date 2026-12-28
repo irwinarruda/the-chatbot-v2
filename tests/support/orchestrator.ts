@@ -1,34 +1,38 @@
 import { faker } from "@faker-js/faker";
 import { v4 as uuidv4 } from "uuid";
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { BsuidUtils } from "~/domain/identity/bsuid";
-import { PhoneNumberUtils } from "~/domain/identity/phone-number";
-import { User } from "~/domain/identity/user";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import type { AccountsService } from "~/server/modules/accounts/services/accounts.service";
-import type { ArtifactService } from "~/server/modules/artifacts/services/artifact.service";
-import { TestCashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/test.cash-flow-spreadsheet";
-import type { CashFlowService } from "~/server/modules/cash-flow/services/cash-flow.service";
-import type { MonthlyExpenseService } from "~/server/modules/cash-flow/services/monthly-expense.service";
-import { TestAiChatGateway } from "~/server/modules/chat/gateways/test.ai-chat";
-import { TestSpeechToTextGateway } from "~/server/modules/chat/gateways/test.speech-to-text";
-import { TestStorageGateway } from "~/server/modules/chat/gateways/test.storage";
-import { TestWebMessagingGateway } from "~/server/modules/chat/gateways/test.web-messaging";
-import { TestWhatsAppMessagingGateway } from "~/server/modules/chat/gateways/test.whatsapp-messaging";
-import type { ChatDeliveryService } from "~/server/modules/chat/services/chat-delivery.service";
-import type { MessagingService } from "~/server/modules/chat/services/messaging.service";
-import type { ToolExecutor } from "~/server/modules/chat/services/tool-executor.service";
-import { TestAuthGateway } from "~/server/modules/identity/gateways/test.auth";
-import type { AuthService } from "~/server/modules/identity/services/auth.service";
-import type { KanbanService } from "~/server/modules/kanban/services/kanban.service";
-import type { McpService } from "~/server/modules/mcp/services/mcp.service";
-import type { McpOAuthService } from "~/server/modules/mcp/services/mcp-oauth.service";
-import type { NoteService } from "~/server/modules/notes/services/note.service";
-import { NodePgMigrationsGateway } from "~/server/modules/system/gateways/node-pg.migrations";
-import type { MigrationService } from "~/server/modules/system/services/migration.service";
-import type { StatusService } from "~/server/modules/system/services/status.service";
-import type { TodoService } from "~/server/modules/todos/services/todo.service";
-import { createServer } from "~/server/server";
+import type { AccountsService } from "~/modules/accounts/server/services/accounts.service";
+import type { ArtifactService } from "~/modules/artifacts/server/services/artifact.service";
+import { MemoryCashFlowSpreadsheetGateway } from "~/modules/cash-flow/server/gateways/memory.cash-flow-spreadsheet";
+import type { CashFlowService } from "~/modules/cash-flow/server/services/cash-flow.service";
+import type { MonthlyExpenseService } from "~/modules/cash-flow/server/services/monthly-expense.service";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import type { MessageLocale } from "~/modules/chat/domain/message-locale";
+import { FixedSpeechToTextGateway } from "~/modules/chat/server/gateways/fixed.speech-to-text";
+import { FixedStorageGateway } from "~/modules/chat/server/gateways/fixed.storage";
+import { LocalWebMessagingGateway } from "~/modules/chat/server/gateways/local.web-messaging";
+import { ScriptedAiChatGateway } from "~/modules/chat/server/gateways/scripted.ai-chat";
+import { ScriptedWhatsAppMessagingGateway } from "~/modules/chat/server/gateways/scripted.whatsapp-messaging";
+import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
+import type { ChatResponseProgressListener } from "~/modules/chat/server/services/ai-agent.service";
+import type { ChatDeliveryService } from "~/modules/chat/server/services/chat-delivery.service";
+import type { MessagingService } from "~/modules/chat/server/services/messaging.service";
+import type { ToolExecutor } from "~/modules/chat/server/services/tool-executor.service";
+import { BsuidUtils } from "~/modules/identity/domain/bsuid";
+import { PhoneNumberUtils } from "~/modules/identity/domain/phone-number";
+import { User } from "~/modules/identity/domain/user";
+import { ScriptedAuthGateway } from "~/modules/identity/server/gateways/scripted.auth";
+import { UserRepository } from "~/modules/identity/server/repositories/user.repository";
+import type { AuthService } from "~/modules/identity/server/services/auth.service";
+import { GoogleCredentialEncryptionService } from "~/modules/identity/server/utils/google-credential-encryption";
+import type { KanbanService } from "~/modules/kanban/server/services/kanban.service";
+import type { McpService } from "~/modules/mcp/server/services/mcp.service";
+import type { McpOAuthService } from "~/modules/mcp/server/services/mcp-oauth.service";
+import type { NoteService } from "~/modules/notes/server/services/note.service";
+import { NodePgMigrationsGateway } from "~/modules/system/server/gateways/node-pg.migrations";
+import type { MigrationService } from "~/modules/system/server/services/migration.service";
+import type { StatusService } from "~/modules/system/server/services/status.service";
+import type { TodoService } from "~/modules/todos/server/services/todo.service";
+import { createServer, type Server } from "~/server/server";
 import type {
   AiConfig,
   AuthConfig,
@@ -41,7 +45,8 @@ import type {
 } from "~/server/shared/config/config";
 import { loadConfig } from "~/server/shared/config/config";
 import { Database } from "~/server/shared/database/postgres.database";
-import { TestLoggerGateway } from "~/server/shared/gateways/test.logger";
+import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
+import { ValidationException } from "~/shared/domain/domain-errors";
 
 export interface TranscriptDTO {
   id: string;
@@ -54,6 +59,8 @@ export interface TranscriptDTO {
 export class Orquestrator {
   config: Config;
   database: Database;
+  chatRepository: ChatRepository;
+  server: Server;
 
   databaseConfig: DatabaseConfig;
   googleConfig: GoogleConfig;
@@ -63,6 +70,7 @@ export class Orquestrator {
   openAiConfig: OpenAiConfig;
   jwtConfig: JwtConfig;
 
+  userRepository: UserRepository;
   authService: AuthService;
   accountsService: AccountsService;
   deliveryService: ChatDeliveryService;
@@ -78,18 +86,18 @@ export class Orquestrator {
   mcpService: McpService;
   mcpOAuthService: McpOAuthService;
   aiToolService: ToolExecutor;
-  aiGateway: TestAiChatGateway;
-  cashFlowSpreadsheetGateway: TestCashFlowSpreadsheetGateway;
-  googleAuthGateway: TestAuthGateway;
-  webMessagingGateway: TestWebMessagingGateway;
-  whatsAppMessagingGateway: TestWhatsAppMessagingGateway;
-  loggerGateway: TestLoggerGateway;
+  aiGateway: ScriptedAiChatGateway;
+  cashFlowSpreadsheetGateway: MemoryCashFlowSpreadsheetGateway;
+  googleAuthGateway: ScriptedAuthGateway;
+  whatsAppMessagingGateway: ScriptedWhatsAppMessagingGateway;
+  loggerGateway: MemoryLoggerGateway;
 
   constructor() {
     this.config = loadConfig(process.env);
     this.database = new Database(this.config.database.connectionString, {
       onnotice: () => {},
     });
+    this.chatRepository = new ChatRepository(this.database);
 
     this.databaseConfig = this.config.database;
     this.googleConfig = this.config.google;
@@ -98,15 +106,14 @@ export class Orquestrator {
     this.authConfig = this.config.auth;
     this.openAiConfig = this.config.openAi;
     this.jwtConfig = this.config.jwt;
-    this.aiGateway = new TestAiChatGateway();
-    this.cashFlowSpreadsheetGateway = new TestCashFlowSpreadsheetGateway(
+    this.aiGateway = new ScriptedAiChatGateway();
+    this.cashFlowSpreadsheetGateway = new MemoryCashFlowSpreadsheetGateway(
       this.googleSheetsConfig,
     );
-    this.googleAuthGateway = new TestAuthGateway(this.googleConfig);
-    this.webMessagingGateway = new TestWebMessagingGateway();
-    this.whatsAppMessagingGateway = new TestWhatsAppMessagingGateway();
-    this.loggerGateway = new TestLoggerGateway();
-    const application = createServer(
+    this.googleAuthGateway = new ScriptedAuthGateway(this.googleConfig);
+    this.whatsAppMessagingGateway = new ScriptedWhatsAppMessagingGateway();
+    this.loggerGateway = new MemoryLoggerGateway();
+    this.server = createServer(
       this.config,
       {
         database: this.database,
@@ -118,28 +125,34 @@ export class Orquestrator {
           this.database,
           this.databaseConfig,
         ),
-        speechToText: new TestSpeechToTextGateway(),
-        storage: new TestStorageGateway(),
-        webMessaging: this.webMessagingGateway,
+        speechToText: new FixedSpeechToTextGateway(),
+        storage: new FixedStorageGateway(),
+        webMessaging: new LocalWebMessagingGateway(),
         whatsAppMessaging: this.whatsAppMessagingGateway,
       },
-      { isDevelopment: import.meta.env.DEV },
+      { isDevelopment: import.meta.env.DEV, clock: () => new Date() },
     );
-    this.authService = application.services.auth;
-    this.accountsService = application.services.accounts;
-    this.deliveryService = application.services.delivery;
-    this.artifactService = application.services.artifacts;
-    this.messagingService = application.services.messaging;
-    this.statusService = application.services.status;
-    this.cashFlowService = application.services.cashFlow;
-    this.monthlyExpenseService = application.services.monthlyExpenses;
-    this.kanbanService = application.services.kanban;
-    this.todoService = application.services.todos;
-    this.noteService = application.services.notes;
-    this.migrationService = application.services.migration;
-    this.aiToolService = application.services.tools;
-    this.mcpService = application.services.mcp;
-    this.mcpOAuthService = application.services.mcpOAuth;
+    this.userRepository = new UserRepository(
+      this.database,
+      new GoogleCredentialEncryptionService(
+        this.config.credentialEncryption.key,
+      ),
+    );
+    this.authService = this.server.services.auth;
+    this.accountsService = this.server.services.accounts;
+    this.deliveryService = this.server.services.delivery;
+    this.artifactService = this.server.services.artifacts;
+    this.messagingService = this.server.services.messaging;
+    this.statusService = this.server.services.status;
+    this.cashFlowService = this.server.services.cashFlow;
+    this.monthlyExpenseService = this.server.services.monthlyExpenses;
+    this.kanbanService = this.server.services.kanban;
+    this.todoService = this.server.services.todos;
+    this.noteService = this.server.services.notes;
+    this.migrationService = this.server.services.migration;
+    this.aiToolService = this.server.services.tools;
+    this.mcpService = this.server.services.mcp;
+    this.mcpOAuthService = this.server.services.mcpOAuth;
   }
 
   async wipeDatabase(): Promise<void> {
@@ -193,12 +206,45 @@ export class Orquestrator {
     if (options?.bsuid) {
       user.bsuid = options.bsuid;
     }
-    await this.authService.createUser(user);
+    await this.userRepository.create(user);
     return user;
   }
 
+  receiveWebMessage(
+    webAddress: string,
+    body: Record<string, unknown>,
+    onProgress?: ChatResponseProgressListener,
+    locale?: MessageLocale,
+  ) {
+    return this.messagingService.receiveWebMessage(
+      webAddress,
+      { ...body, clientMessageId: body.clientMessageId ?? uuidv4() },
+      onProgress,
+      locale,
+    );
+  }
+
+  async getChatByPhoneNumber(phoneNumber: string) {
+    return this.chatRepository.findByChannelAddress(
+      PhoneNumberUtils.addDigitNine(phoneNumber),
+      ChatChannel.WhatsApp,
+    );
+  }
+
+  async listUsers(): Promise<User[]> {
+    const rows = await this.database.sql<{ id: string }[]>`
+      SELECT id FROM users
+    `;
+    const users = await Promise.all(
+      rows.map(({ id }) => this.userRepository.findById(id)),
+    );
+    return users.filter((user) => user !== undefined);
+  }
+
   async deleteUser(channelAddress: string): Promise<void> {
-    await this.accountsService.deleteAccountByChannelAddress(channelAddress);
+    const user = await this.userRepository.findByChannelAddress(channelAddress);
+    if (!user) throw new Error("The user to delete must exist");
+    await this.accountsService.deleteAccount(user.id, channelAddress);
   }
 
   async addAllowedNumber(phoneNumber: string): Promise<void> {

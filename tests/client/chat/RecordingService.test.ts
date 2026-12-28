@@ -1,26 +1,22 @@
 import { describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import { computed } from "zustand-computed-state";
-import type { StartAudioRecordingServiceDTO } from "~/client/modules/chat/app/dtos/StartAudioRecordingServiceDTO";
-import { browserAudioInputGateway } from "~/client/modules/chat/app/gateways/BrowserAudioInputGateway";
-import { browserAudioRecordingGateway } from "~/client/modules/chat/app/gateways/BrowserAudioRecordingGateway";
-import type { ChatService } from "~/client/modules/chat/app/services/ChatService";
-import {
-  createRecordingService,
-  type RecordingService,
-} from "~/client/modules/chat/app/services/RecordingService";
 import { container } from "~/client/shared/container";
+import { BrowserAudioInputGateway } from "~/modules/chat/client/app/gateways/BrowserAudioInputGateway";
+import { BrowserAudioRecordingGateway } from "~/modules/chat/client/app/gateways/BrowserAudioRecordingGateway";
+import type { StartAudioRecordingDTO } from "~/modules/chat/client/app/gateways/IAudioRecordingGateway";
+import { createRecordingService } from "~/modules/chat/client/app/services/RecordingService";
 import { createDeferred } from "~/tests/support/create-deferred";
+import { createServiceStore } from "~/tests/support/create-service-store";
 
-type RecordingTestState = RecordingService &
-  Pick<ChatService, "chatError" | "isChatSubmitting" | "sendChatAudio">;
+const browserAudioInputGateway = new BrowserAudioInputGateway();
+
+const browserAudioRecordingGateway = new BrowserAudioRecordingGateway();
 
 describe("recordingSlice", () => {
   test("reset ignores pending microphone permission and late recorder callbacks", async () => {
     const permission = createDeferred<boolean>();
-    let callbacks: StartAudioRecordingServiceDTO | undefined;
+    let callbacks: StartAudioRecordingDTO | undefined;
     const recording = {
-      start: vi.fn((dto: StartAudioRecordingServiceDTO) => {
+      start: vi.fn((dto: StartAudioRecordingDTO) => {
         callbacks = dto;
         return permission.promise;
       }),
@@ -28,15 +24,12 @@ describe("recordingSlice", () => {
       isActive: () => false,
     };
     const sendChatAudio = vi.fn(async () => {});
-    container.register("AudioInputGateway", browserAudioInputGateway);
-    container.register("AudioRecordingGateway", recording);
-    const store = create<RecordingTestState>()(
-      computed((...args) => ({
-        ...createRecordingService(...args),
-        isChatSubmitting: false,
-        sendChatAudio,
-      })),
-    );
+    container.register("IAudioInputGateway", browserAudioInputGateway);
+    container.register("IAudioRecordingGateway", recording);
+    const store = createServiceStore(createRecordingService, () => ({
+      isChatSubmitting: false,
+      sendChatAudio,
+    }));
     const starting = store.getState().startRecording();
     store.getState().resetRecording();
     callbacks?.onTick(10);
@@ -58,20 +51,16 @@ describe("recordingSlice", () => {
       createDeferred<
         Awaited<ReturnType<typeof browserAudioInputGateway.listAudioInputs>>
       >();
-    const inputs = {
-      ...browserAudioInputGateway,
+    const inputs = Object.assign(new BrowserAudioInputGateway(), {
       listAudioInputs: () => devices.promise,
       storeDeviceId: vi.fn(),
-    };
-    container.register("AudioInputGateway", inputs);
-    container.register("AudioRecordingGateway", browserAudioRecordingGateway);
-    const store = create<RecordingTestState>()(
-      computed((...args) => ({
-        ...createRecordingService(...args),
-        isChatSubmitting: false,
-        async sendChatAudio() {},
-      })),
-    );
+    });
+    container.register("IAudioInputGateway", inputs);
+    container.register("IAudioRecordingGateway", browserAudioRecordingGateway);
+    const store = createServiceStore(createRecordingService, () => ({
+      isChatSubmitting: false,
+      async sendChatAudio() {},
+    }));
     const loading = store.getState().syncAudioInputs();
     store.getState().resetRecording();
     await store.getState().selectAudioInput("new-device");

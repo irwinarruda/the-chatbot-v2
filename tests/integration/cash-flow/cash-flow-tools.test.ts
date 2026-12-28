@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { Chat } from "~/domain/chat/chat";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { ToolResultStatus } from "~/domain/chat/tool-result-status";
-import { User } from "~/domain/identity/user";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
+import { Chat } from "~/modules/chat/domain/chat";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
+import { User } from "~/modules/identity/domain/user";
 import { createAppGoogleLoginState } from "~/tests/support/create-app-google-login-state";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -16,7 +17,7 @@ describe("cash-flow AI tools", () => {
   async function createUserWithSpreadsheet(phoneNumber: string) {
     const user = new User("Test User", phoneNumber);
     user.bsuid = phoneNumber;
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     const state = await createAppGoogleLoginState(
       orquestrator.authService,
       phoneNumber,
@@ -32,7 +33,8 @@ describe("cash-flow AI tools", () => {
   test("records a batch together, in call order, and returns the balance after every record", async () => {
     const phoneNumber = "5511987654321";
     const user = await createUserWithSpreadsheet(phoneNumber);
-    await orquestrator.cashFlowService.addEarning({
+    await orquestrator.cashFlowService.addTransaction({
+      type: CashFlowTransactionType.Earning,
       phoneNumber,
       date: new Date(),
       value: 1000,
@@ -90,11 +92,11 @@ describe("cash-flow AI tools", () => {
       "pizza",
       "sorvete",
     ]);
-    const rows = await orquestrator.cashFlowService.getLatestTransactions(
-      phoneNumber,
-      2,
-    );
-    expect(rows.map((row) => Math.abs(row.value))).toEqual([40, 25.5]);
+    const rows =
+      await orquestrator.cashFlowService.getAllTransactions(phoneNumber);
+    expect(rows.slice(-2).map((row) => Math.abs(row.value))).toEqual([
+      40, 25.5,
+    ]);
     for (const result of results) {
       expect(result.outcome).toMatchObject({
         status: ToolResultStatus.Succeeded,

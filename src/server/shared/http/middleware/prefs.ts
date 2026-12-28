@@ -1,5 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
-import { resolvePrefs } from "~/contracts/http/shared/prefs-cookie";
+import { resolvePrefs } from "~/shared/contracts/http/prefs-cookie";
 
 export const prefsMiddleware = createMiddleware({
   type: "request",

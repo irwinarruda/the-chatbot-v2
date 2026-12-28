@@ -1,6 +1,6 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { MessageContentType } from "~/domain/chat/message-content-type";
-import { mapPiAssistantResponse } from "~/server/modules/chat/gateways/pi.assistant-response";
+import { MessageContentType } from "~/modules/chat/domain/message-content-type";
+import { mapPiAssistantResponse } from "~/modules/chat/server/utils/pi-assistant-response";
 
 function createAssistantMessage(
   content: AssistantMessage["content"],

@@ -38,10 +38,6 @@ function getDesktopOverlaySnapshot() {
   return window.matchMedia(DESKTOP_OVERLAY_QUERY).matches;
 }
 
-function getDesktopOverlayServerSnapshot() {
-  return false;
-}
-
 export function TerminalResponsiveOverlay({
   bodyClassName,
   children,
@@ -73,7 +69,7 @@ export function TerminalResponsiveOverlay({
   const isDesktop = useSyncExternalStore(
     subscribeToDesktopOverlay,
     getDesktopOverlaySnapshot,
-    getDesktopOverlayServerSnapshot,
+    () => false,
   );
 
   if (isDesktop) {

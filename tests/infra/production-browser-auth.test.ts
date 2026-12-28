@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SignJWT } from "jose";
-import { Jwt } from "~/server/modules/identity/utils/jwt";
+import { Jwt } from "~/modules/identity/server/utils/jwt";
 
 const JWT_SECRET = "production-browser-auth-test-secret";
 

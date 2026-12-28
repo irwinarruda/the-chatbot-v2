@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { OpenAiSpeechToTextGateway } from "~/server/modules/chat/gateways/openai.speech-to-text";
+import { OpenAiSpeechToTextGateway } from "~/modules/chat/server/gateways/openai.speech-to-text";
 
 describe("OpenAiSpeechToTextGateway", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -18,11 +18,10 @@ describe("OpenAiSpeechToTextGateway", () => {
     );
     const gateway = new OpenAiSpeechToTextGateway({
       apiKey: "sk-test",
-      speechModel: "whisper-1",
     });
 
     const failure = await gateway
-      .transcribeAsync({
+      .transcribe({
         audioStream: Buffer.from("audio"),
         mimeType: "audio/ogg",
       })

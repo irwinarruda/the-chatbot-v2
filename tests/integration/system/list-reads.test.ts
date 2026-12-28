@@ -1,12 +1,12 @@
-import { ArtifactVisibility } from "~/domain/artifacts/artifact-visibility";
-import { NOTE_EXCERPT_LENGTH } from "~/domain/notes/note";
-import { ArtifactRepository } from "~/server/modules/artifacts/repositories/artifact.repository";
-import { MonthlyExpenseRepository } from "~/server/modules/cash-flow/repositories/monthly-expense.repository";
-import { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
-import { KanbanRepository } from "~/server/modules/kanban/repositories/kanban.repository";
-import { KanbanService } from "~/server/modules/kanban/services/kanban.service";
-import { NoteRepository } from "~/server/modules/notes/repositories/note.repository";
-import { TodoRepository } from "~/server/modules/todos/repositories/todo.repository";
+import { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
+import { ArtifactRepository } from "~/modules/artifacts/server/repositories/artifact.repository";
+import { MonthlyExpenseRepository } from "~/modules/cash-flow/server/repositories/monthly-expense.repository";
+import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
+import { KanbanRepository } from "~/modules/kanban/server/repositories/kanban.repository";
+import { KanbanService } from "~/modules/kanban/server/services/kanban.service";
+import { NOTE_EXCERPT_LENGTH } from "~/modules/notes/domain/note";
+import { NoteRepository } from "~/modules/notes/server/repositories/note.repository";
+import { TodoRepository } from "~/modules/todos/server/repositories/todo.repository";
 import { Database } from "~/server/shared/database/postgres.database";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -78,7 +78,11 @@ describe("list reads", () => {
     const user = await orquestrator.createUser();
     const month = "2026-12";
     const { columns } = await orquestrator.kanbanService.getBoard(user.id);
-    const kanban = new KanbanService(database, new KanbanRepository(database));
+    const kanban = new KanbanService(
+      database,
+      new KanbanRepository(database),
+      () => new Date(),
+    );
     const lists = {
       notes: () => new NoteRepository(database).list(user.id),
       artifacts: () => new ArtifactRepository(database).list(user.id),

@@ -2,7 +2,7 @@ import {
   DEFAULT_WEB_LOGIN_REDIRECT,
   getWebLoginActivePath,
   normalizeWebLoginRedirect,
-} from "~/contracts/http/identity/web-login-navigation";
+} from "~/modules/identity/contracts/http/web-login-navigation";
 
 describe("WebLoginNavigation", () => {
   test("preserves protected app destinations", () => {

@@ -1,5 +1,5 @@
-import { BsuidUtils } from "~/domain/identity/bsuid";
-import { PhoneNumberUtils } from "~/domain/identity/phone-number";
+import { BsuidUtils } from "~/modules/identity/domain/bsuid";
+import { PhoneNumberUtils } from "~/modules/identity/domain/phone-number";
 
 describe("IdentityValues", () => {
   test("normalizes phone numbers and distinguishes BSUID addresses", () => {

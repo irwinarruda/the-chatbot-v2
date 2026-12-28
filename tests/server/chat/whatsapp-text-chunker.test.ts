@@ -1,4 +1,4 @@
-import { WhatsAppTextChunker } from "~/server/modules/chat/utils/whatsapp-text-chunker";
+import { WhatsAppTextChunker } from "~/modules/chat/server/utils/whatsapp-text-chunker";
 
 describe("WhatsAppTextChunker", () => {
   test("short text returns one chunk", () => {

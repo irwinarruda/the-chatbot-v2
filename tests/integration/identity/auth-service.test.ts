@@ -1,7 +1,7 @@
-import { User } from "~/domain/identity/user";
-import { ChatRepository } from "~/server/modules/chat/repositories/chat.repository";
-import { GoogleAuthScopes } from "~/server/modules/identity/gateways/google.auth-scopes";
-import { Jwt } from "~/server/modules/identity/utils/jwt";
+import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
+import { User } from "~/modules/identity/domain/user";
+import { GoogleAuthScopes } from "~/modules/identity/server/utils/google-auth-scopes";
+import { Jwt } from "~/modules/identity/server/utils/jwt";
 import {
   NotFoundException,
   UnauthorizedException,
@@ -22,7 +22,7 @@ describe("AuthService", () => {
     );
     user.createGoogleCredential("plain-access-token", "plain-refresh-token");
 
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
 
     const rows = await orquestrator.database.sql<
       {
@@ -118,7 +118,7 @@ describe("AuthService", () => {
     await orquestrator.clearDatabase();
     const phoneNumber = "5511984444444";
     const user = new User("Irwin Arruda", phoneNumber);
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     expect(user.name).toBe("Irwin Arruda");
     expect(user.phoneNumber).toBe(phoneNumber);
     expect(user.googleCredential).toBeUndefined();
@@ -134,7 +134,7 @@ describe("AuthService", () => {
   test("getUsers", async () => {
     await orquestrator.clearDatabase();
     const user = await orquestrator.createUser();
-    const users = await orquestrator.authService.getUsers();
+    const users = await orquestrator.listUsers();
     expect(users.length).toBe(1);
     expect(users[0]?.id).toBe(user.id);
     expect(users[0]?.name).toBe(user.name);
@@ -164,7 +164,7 @@ describe("AuthService", () => {
       invalidCodeState,
       "rightCode",
     );
-    const users = await orquestrator.authService.getUsers();
+    const users = await orquestrator.listUsers();
     expect(users.length).toBe(1);
     expect(users[0]?.name).toBe("Save Google Credentials User");
     expect(users[0]?.phoneNumber).toBe("5511984444444");
@@ -206,7 +206,7 @@ describe("AuthService", () => {
     expect(
       results.filter((result) => result.status === "rejected"),
     ).toHaveLength(1);
-    expect(await orquestrator.authService.getUsers()).toHaveLength(1);
+    expect(await orquestrator.listUsers()).toHaveLength(1);
   });
 
   test("handleGoogleRedirect exchanges code with the app redirect target", async () => {
@@ -231,7 +231,7 @@ describe("AuthService", () => {
     );
 
     await orquestrator.authService.handleGoogleRedirect(state, "rightCode");
-    const users = await orquestrator.authService.getUsers();
+    const users = await orquestrator.listUsers();
     expect(users[0]?.googleCredential?.accessToken).toBe(
       "ya29.a0ARrdaM9test_access_token_123456789",
     );
@@ -316,7 +316,7 @@ describe("AuthService", () => {
       "rightCode",
     );
     expect(result.isNewUser).toBe(true);
-    let users = await orquestrator.authService.getUsers();
+    let users = await orquestrator.listUsers();
     expect(users.length).toBe(1);
     expect(users[0]?.googleCredential).toBeDefined();
 
@@ -332,7 +332,7 @@ describe("AuthService", () => {
     await expect(
       orquestrator.authService.handleGoogleRedirect(state, "rightCode"),
     ).rejects.toBeInstanceOf(UnauthorizedException);
-    users = await orquestrator.authService.getUsers();
+    users = await orquestrator.listUsers();
     expect(users.length).toBe(1);
     expect(users[0]?.googleCredential).toBeDefined();
   });
@@ -346,7 +346,7 @@ describe("AuthService", () => {
     );
 
     await orquestrator.authService.handleGoogleRedirect(state, "rightCode");
-    const users = await orquestrator.authService.getUsers();
+    const users = await orquestrator.listUsers();
     expect(users.length).toBe(1);
     expect(users[0]?.email).toBe("savegooglecredentials@example.com");
   });
@@ -354,7 +354,7 @@ describe("AuthService", () => {
   test("handleGoogleRedirect backfills email on an existing unlinked user", async () => {
     await orquestrator.clearDatabase();
     const id = "5511984444444";
-    await orquestrator.authService.createUser(new User("Existing User", id));
+    await orquestrator.userRepository.create(new User("Existing User", id));
     const state = await createAppGoogleLoginState(orquestrator.authService, id);
 
     await orquestrator.authService.handleGoogleRedirect(state, "rightCode");
@@ -367,7 +367,7 @@ describe("AuthService", () => {
     const id = "5511984444444";
     const user = new User("Irwin Arruda", id);
     user.email = "another@example.com";
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     const state = await createAppGoogleLoginState(orquestrator.authService, id);
 
     await expect(
@@ -390,7 +390,7 @@ describe("AuthService", () => {
     const email = "user@example.com";
     const user = new User("Irwin Arruda", phoneNumber);
     user.email = email;
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
 
     const found = await orquestrator.authService.getUserByEmail(email);
     expect(found).toBeDefined();
@@ -459,7 +459,7 @@ describe("AuthService", () => {
     await orquestrator.clearDatabase();
     const user = new User("Irwin Arruda", "5511984444444");
     user.email = "user@example.com";
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
 
     const token = await orquestrator.authService.createWebToken(user);
     expect(typeof token).toBe("string");
@@ -501,7 +501,7 @@ describe("AuthService", () => {
     await orquestrator.clearDatabase();
     const user = new User("Irwin Arruda", "5511984444444");
     user.email = "user@example.com";
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     const jwt = new Jwt(orquestrator.jwtConfig);
     const token = await jwt.sign({
       userId: user.id,
@@ -573,7 +573,7 @@ describe("AuthService", () => {
     await orquestrator.clearDatabase();
     const user = new User("Irwin Arruda", "5511984444444");
     user.email = "savegooglecredentials@example.com";
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
 
     const token =
       await orquestrator.accountsService.completeWebGoogleSignIn("rightCode");
@@ -592,14 +592,14 @@ describe("AuthService", () => {
     await expect(
       orquestrator.authService.handleWebGoogleRedirect("rightCode"),
     ).rejects.toBeInstanceOf(NotFoundException);
-    expect(await orquestrator.authService.getUsers()).toHaveLength(0);
+    expect(await orquestrator.listUsers()).toHaveLength(0);
   });
 
   test("authenticateWebUser returns authenticated user from token", async () => {
     await orquestrator.clearDatabase();
     const user = new User("Irwin Arruda", "5511984444444");
     user.email = "user@example.com";
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
 
     const token = await orquestrator.authService.createWebToken(user);
     const authenticatedUser =
@@ -619,7 +619,7 @@ describe("AuthService", () => {
 
     const user = new User("Irwin Arruda", "5511984444444");
     user.email = "user@example.com";
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
 
     const token = await orquestrator.authService.createWebToken(user);
     await orquestrator.database.sql`DELETE FROM users WHERE id = ${user.id}`;
@@ -633,7 +633,7 @@ describe("AuthService", () => {
     await orquestrator.clearDatabase();
     const user = new User("Irwin Arruda", "5511984444444");
     user.email = "user@example.com";
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     const token = await orquestrator.authService.createWebToken(user);
     await orquestrator.database.sql`
       UPDATE users
@@ -672,7 +672,7 @@ describe("AuthService", () => {
     );
 
     await orquestrator.authService.handleGoogleRedirect(state, "rightCode");
-    const user = await orquestrator.authService.getUserByBsuid(bsuid);
+    const user = await orquestrator.userRepository.findByChannelAddress(bsuid);
     expect(user?.email).toBe("savegooglecredentials@example.com");
     expect(user?.phoneNumber).toBeUndefined();
     expect(user?.bsuid).toBe(bsuid);
@@ -683,7 +683,7 @@ describe("AuthService", () => {
     const bsuid = "BR.13491208655302741918";
     const email = "savegooglecredentials@example.com";
     const existingUser = new User("Existing User", undefined, email);
-    await orquestrator.authService.createUser(existingUser);
+    await orquestrator.userRepository.create(existingUser);
     const state = await createAppGoogleLoginState(
       orquestrator.authService,
       bsuid,
@@ -691,9 +691,10 @@ describe("AuthService", () => {
 
     await orquestrator.authService.handleGoogleRedirect(state, "rightCode");
 
-    const users = await orquestrator.authService.getUsers();
+    const users = await orquestrator.listUsers();
     const userByEmail = await orquestrator.authService.getUserByEmail(email);
-    const userByBsuid = await orquestrator.authService.getUserByBsuid(bsuid);
+    const userByBsuid =
+      await orquestrator.userRepository.findByChannelAddress(bsuid);
     expect(users).toHaveLength(1);
     expect(userByEmail?.id).toBe(existingUser.id);
     expect(userByBsuid?.id).toBe(existingUser.id);
@@ -712,10 +713,10 @@ describe("AuthService", () => {
       undefined,
       "savegooglecredentials@example.com",
     );
-    await orquestrator.authService.createUser(emailUser);
+    await orquestrator.userRepository.create(emailUser);
     const aliasUser = new User("Alias User");
     aliasUser.bsuid = id;
-    await orquestrator.authService.createUser(aliasUser);
+    await orquestrator.userRepository.create(aliasUser);
     const state = await createAppGoogleLoginState(orquestrator.authService, id);
 
     await expect(
@@ -726,7 +727,7 @@ describe("AuthService", () => {
   test("authenticateWebUser accepts tokens without phone", async () => {
     await orquestrator.clearDatabase();
     const user = new User("Irwin Arruda", undefined, "user@example.com");
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     const token = await orquestrator.authService.createWebToken(user);
     const authenticated =
       await orquestrator.authService.authenticateWebUser(token);
@@ -741,9 +742,7 @@ describe("AuthService", () => {
     const deleteChatSpy = vi
       .spyOn(orquestrator.accountsService, "deleteChat")
       .mockResolvedValue(undefined);
-    await orquestrator.accountsService.deleteAccountByChannelAddress(
-      phoneNumber,
-    );
+    await orquestrator.deleteUser(phoneNumber);
     expect(
       await orquestrator.authService.getUserByPhoneNumber(phoneNumber),
     ).toBeUndefined();
@@ -756,13 +755,13 @@ describe("AuthService", () => {
     const bsuid = "BR.13491208655302741918";
     const user = new User("BSUID User");
     user.bsuid = bsuid;
-    await orquestrator.authService.createUser(user);
+    await orquestrator.userRepository.create(user);
     const deleteChatSpy = vi
       .spyOn(orquestrator.accountsService, "deleteChat")
       .mockResolvedValue(undefined);
-    await orquestrator.accountsService.deleteAccountByChannelAddress(bsuid);
+    await orquestrator.deleteUser(bsuid);
     expect(
-      await orquestrator.authService.getUserByBsuid(bsuid),
+      await orquestrator.userRepository.findByChannelAddress(bsuid),
     ).toBeUndefined();
     expect(deleteChatSpy).toHaveBeenCalledWith(bsuid);
     deleteChatSpy.mockRestore();
@@ -775,7 +774,7 @@ describe("AuthService", () => {
     const deleteChatSpy = vi
       .spyOn(orquestrator.accountsService, "deleteChat")
       .mockResolvedValue(undefined);
-    await orquestrator.accountsService.deleteAccountByChannelAddress(email);
+    await orquestrator.deleteUser(email);
     expect(
       await orquestrator.authService.getUserByEmail(email),
     ).toBeUndefined();

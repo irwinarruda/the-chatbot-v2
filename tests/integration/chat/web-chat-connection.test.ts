@@ -1,25 +1,20 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { create } from "zustand";
-import { computed } from "zustand-computed-state";
-import { apiChatRepository } from "~/client/modules/chat/app/repositories/ApiChatRepository";
-import {
-  type ChatService,
-  createChatService,
-} from "~/client/modules/chat/app/services/ChatService";
-import type { SessionService } from "~/client/modules/identity/app/services/SessionService";
+import { ApiClient } from "~/client/shared/app/gateways/ApiClient";
 import { container } from "~/client/shared/container";
-import { toChatMessagesResponse } from "~/contracts/http/chat/chat-mapper";
-import { ChatChannel } from "~/domain/chat/chat-channel";
-import { MessageLocale } from "~/domain/chat/message-locale";
-import { MessageRole } from "~/domain/chat/message-role";
-import { streamWebChatResponse } from "~/server/modules/chat/controllers/stream-web-chat-response.controller";
+import { ApiChatRepository } from "~/modules/chat/client/app/repositories/ApiChatRepository";
+import { createChatService } from "~/modules/chat/client/app/services/ChatService";
+import { toChatMessagesResponse } from "~/modules/chat/contracts/http/chat-mapper";
+import { ChatChannel } from "~/modules/chat/domain/chat-channel";
+import { MessageLocale } from "~/modules/chat/domain/message-locale";
+import { MessageRole } from "~/modules/chat/domain/message-role";
+import { streamWebChatResponse } from "~/modules/chat/server/controllers/stream-web-chat-response.controller";
 import { createDeferred } from "~/tests/support/create-deferred";
+import { createServiceStore } from "~/tests/support/create-service-store";
 import { orquestrator } from "~/tests/support/orchestrator";
 
-type TestChatState = ChatService &
-  Pick<SessionService, "currentUser" | "bootstrapSession">;
+const apiChatRepository = new ApiChatRepository(new ApiClient(vi.fn()));
 
 interface WebChatServer {
   server: Server;
@@ -29,7 +24,7 @@ interface WebChatServer {
 }
 
 async function serveWebChat(webAddress: string): Promise<WebChatServer> {
-  const messaging = orquestrator.messagingService;
+  const { messaging, aiModels } = orquestrator.server.services;
   const web: WebChatServer = {
     postCount: 0,
     shouldRefusePosts: false,
@@ -49,7 +44,7 @@ async function serveWebChat(webAddress: string): Promise<WebChatServer> {
           JSON.stringify(
             toChatMessagesResponse(
               page,
-              await messaging.getModelConfiguration(page?.chat.idUser),
+              await aiModels.getModelConfiguration(page?.chat.idUser),
             ),
           ),
         );
@@ -65,6 +60,7 @@ async function serveWebChat(webAddress: string): Promise<WebChatServer> {
       for await (const chunk of request) chunks.push(chunk);
       const stream = streamWebChatResponse(
         messaging,
+        aiModels,
         webAddress,
         JSON.parse(Buffer.concat(chunks).toString()),
         MessageLocale.PtBr,
@@ -87,14 +83,11 @@ async function serveWebChat(webAddress: string): Promise<WebChatServer> {
 }
 
 function createChatStore() {
-  container.register("ChatRepository", apiChatRepository);
-  return create<TestChatState>()(
-    computed((...args) => ({
-      ...createChatService(...args),
-      currentUser: undefined,
-      bootstrapSession: async () => "ok" as const,
-    })),
-  );
+  container.register("IChatRepository", apiChatRepository);
+  return createServiceStore(createChatService, () => ({
+    currentUser: undefined,
+    bootstrapSession: async () => "ok" as const,
+  }));
 }
 
 async function createWebUser() {
@@ -104,7 +97,7 @@ async function createWebUser() {
 }
 
 async function readSavedMessages(webAddress: string) {
-  const chat = await orquestrator.messagingService.getChatByChannelAddress(
+  const chat = await orquestrator.chatRepository.findByChannelAddress(
     webAddress,
     ChatChannel.Web,
   );

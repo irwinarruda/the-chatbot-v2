@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { toCashFlowDashboardResponse } from "~/contracts/http/cash-flow/cash-flow-mapper";
-import { User } from "~/domain/identity/user";
-import { ValidationException } from "~/domain/shared/domain-errors";
-import { TestCashFlowSpreadsheetGateway } from "~/server/modules/cash-flow/gateways/test.cash-flow-spreadsheet";
-import { CashFlowSpreadsheetRepository } from "~/server/modules/cash-flow/repositories/cash-flow-spreadsheet.repository";
-import { CashFlowService } from "~/server/modules/cash-flow/services/cash-flow.service";
-import { MonthlyExpensePaymentService } from "~/server/modules/cash-flow/services/monthly-expense-payment.service";
+import { toCashFlowDashboardResponse } from "~/modules/cash-flow/contracts/http/cash-flow-mapper";
+import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
+import { MemoryCashFlowSpreadsheetGateway } from "~/modules/cash-flow/server/gateways/memory.cash-flow-spreadsheet";
+import { CashFlowSpreadsheetRepository } from "~/modules/cash-flow/server/repositories/cash-flow-spreadsheet.repository";
+import { CashFlowService } from "~/modules/cash-flow/server/services/cash-flow.service";
+import { MonthlyExpensePaymentService } from "~/modules/cash-flow/server/services/monthly-expense-payment.service";
+import { User } from "~/modules/identity/domain/user";
 import { NotFoundException } from "~/server/shared/errors/application-errors";
+import { ValidationException } from "~/shared/domain/domain-errors";
 import { createAppGoogleLoginState } from "~/tests/support/create-app-google-login-state";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -23,7 +24,7 @@ const transfer = {
   description: "",
 };
 
-let gateway: TestCashFlowSpreadsheetGateway;
+let gateway: MemoryCashFlowSpreadsheetGateway;
 let cashFlow: CashFlowService;
 let bills: typeof orquestrator.monthlyExpenseService;
 let payments: MonthlyExpensePaymentService;
@@ -31,7 +32,7 @@ let payments: MonthlyExpensePaymentService;
 async function setupUser() {
   const user = new User("Finance tester", phoneNumber);
   user.bsuid = phoneNumber;
-  await orquestrator.authService.createUser(user);
+  await orquestrator.userRepository.create(user);
   const state = await createAppGoogleLoginState(
     orquestrator.authService,
     phoneNumber,
@@ -62,12 +63,15 @@ async function setupBill() {
 }
 
 beforeEach(async () => {
-  gateway = new TestCashFlowSpreadsheetGateway(orquestrator.googleSheetsConfig);
+  gateway = new MemoryCashFlowSpreadsheetGateway(
+    orquestrator.googleSheetsConfig,
+  );
   cashFlow = new CashFlowService(
     new CashFlowSpreadsheetRepository(orquestrator.database),
     orquestrator.authService,
     gateway,
     orquestrator.googleSheetsConfig,
+    () => new Date(),
   );
   bills = orquestrator.monthlyExpenseService;
   payments = new MonthlyExpensePaymentService(bills, cashFlow);
@@ -160,7 +164,8 @@ describe("Linked transfers", () => {
   test("deletes an older transfer without touching an unrelated expense", async () => {
     await setupUser();
     await cashFlow.transferBetweenBankAccounts(transfer);
-    await cashFlow.addExpense({
+    await cashFlow.addTransaction({
+      type: CashFlowTransactionType.Expense,
       phoneNumber,
       date,
       value: 20,
@@ -193,7 +198,8 @@ describe("Deleting any transaction", () => {
 
   async function addExpenses(descriptions: string[]) {
     for (const [index, description] of descriptions.entries()) {
-      await cashFlow.addExpense({
+      await cashFlow.addTransaction({
+        type: CashFlowTransactionType.Expense,
         phoneNumber,
         date,
         value: 10 + index,
@@ -315,7 +321,8 @@ describe("Editing any transaction", () => {
 
   async function addExpenses(descriptions: string[]) {
     for (const [index, description] of descriptions.entries()) {
-      await cashFlow.addExpense({
+      await cashFlow.addTransaction({
+        type: CashFlowTransactionType.Expense,
         phoneNumber,
         date,
         value: 10 + index,
