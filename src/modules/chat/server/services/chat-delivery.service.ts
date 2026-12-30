@@ -8,7 +8,7 @@ import type { WebMessagingGateway } from "~/modules/chat/server/gateways/web-mes
 import type { WhatsAppMessagingGateway } from "~/modules/chat/server/gateways/whatsapp-messaging";
 import type { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
 import {
-  MessageLoader,
+  getMessage,
   MessageTemplate,
 } from "~/modules/chat/server/utils/message-loader";
 import {
@@ -64,7 +64,7 @@ export class ChatDeliveryService {
   async sendSignedInMessage(channelAddress: string): Promise<void> {
     await this.sendTextMessage(
       channelAddress,
-      MessageLoader.getMessage(MessageTemplate.SignedIn),
+      getMessage(MessageTemplate.SignedIn),
     );
   }
 

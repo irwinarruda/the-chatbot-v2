@@ -12,9 +12,9 @@ import { Message } from "~/modules/chat/domain/message";
 import type { MessageAudience } from "~/modules/chat/domain/message-audience";
 import type { MessageRole } from "~/modules/chat/domain/message-role";
 import type { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
-import { BsuidUtils } from "~/modules/identity/domain/bsuid";
+import { hasLetter } from "~/modules/identity/domain/bsuid";
 import type { SyncUserChatAddressesDTO } from "~/modules/identity/domain/google-auth";
-import { PhoneNumberUtils } from "~/modules/identity/domain/phone-number";
+import { addDigitNine } from "~/modules/identity/domain/phone-number";
 import type {
   DatabaseGateway,
   DatabaseGatewayParameter,
@@ -339,9 +339,7 @@ export class ChatRepository {
     dto: SyncUserChatAddressesDTO,
     now: Date,
   ): Promise<void> {
-    const phoneNumber = dto.phoneNumber
-      ? PhoneNumberUtils.addDigitNine(dto.phoneNumber)
-      : null;
+    const phoneNumber = dto.phoneNumber ? addDigitNine(dto.phoneNumber) : null;
     await this.database.sql`
       UPDATE chats
       SET
@@ -361,9 +359,9 @@ export class ChatRepository {
   private async findByAnyAddress(
     channelAddress: string,
   ): Promise<Chat | undefined> {
-    const normalizedWhatsAppAddress = BsuidUtils.containsLetter(channelAddress)
+    const normalizedWhatsAppAddress = hasLetter(channelAddress)
       ? channelAddress
-      : PhoneNumberUtils.addDigitNine(channelAddress);
+      : addDigitNine(channelAddress);
     const dbChats = await this.database.sql<DbChat[]>`
       SELECT * FROM chats
       WHERE is_deleted = false
@@ -500,7 +498,7 @@ function parseJsonColumn(value: unknown): unknown {
   return value;
 }
 
-interface DbChat {
+type DbChat = {
   id: string;
   id_user: string | null;
   whatsapp_address: string | null;
@@ -511,14 +509,14 @@ interface DbChat {
   is_deleted: boolean;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbTurn {
+type DbTurn = {
   turn_id: string;
   sequence: string;
-}
+};
 
-interface DbMessage {
+type DbMessage = {
   id: string;
   id_chat: string;
   turn_id: string;
@@ -530,9 +528,9 @@ interface DbMessage {
   channel_message_id: string | null;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbAiGeneration {
+type DbAiGeneration = {
   id: string;
   id_chat: string;
   turn_id: string;
@@ -547,8 +545,8 @@ interface DbAiGeneration {
   usage: unknown;
   diagnostics: unknown;
   created_at: Date;
-}
+};
 
-interface DbUncompactedChat extends DbChat {
+type DbUncompactedChat = DbChat & {
   uncompacted_turn_ids: string[];
-}
+};

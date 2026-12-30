@@ -3,7 +3,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { AlignLeft, GripVertical } from "lucide-react";
 import type {
   ButtonHTMLAttributes,
+  KeyboardEvent,
+  MouseEvent,
   MouseEventHandler,
+  TouchEvent,
   TouchEventHandler,
 } from "react";
 import { cn } from "~/client/shared/components/ui/lib/utils";
@@ -71,7 +74,7 @@ export function KanbanCardSurface({
               color={tag.color}
               key={tag.id}
               name={tag.name}
-              size="xs"
+              isCompact
             />
           ))}
         </div>
@@ -173,6 +176,18 @@ export function KanbanCardItem({
     transition: prefersReducedMotion ? undefined : transition,
   };
 
+  function onHandleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (listeners?.onKeyDown) listeners.onKeyDown(event);
+  }
+
+  function onDragMouseDown(event: MouseEvent<HTMLElement>) {
+    if (listeners?.onMouseDown) listeners.onMouseDown(event);
+  }
+
+  function onDragTouchStart(event: TouchEvent<HTMLElement>) {
+    if (listeners?.onTouchStart) listeners.onTouchStart(event);
+  }
+
   if (isDragging) {
     return (
       <div
@@ -200,12 +215,12 @@ export function KanbanCardItem({
         card={card}
         dragHandleProps={{
           ...attributes,
-          onKeyDown: (event) => listeners?.onKeyDown?.(event),
+          onKeyDown: onHandleKeyDown,
         }}
         locale={locale}
         now={now}
-        onDragMouseDown={(event) => listeners?.onMouseDown?.(event)}
-        onDragTouchStart={(event) => listeners?.onTouchStart?.(event)}
+        onDragMouseDown={onDragMouseDown}
+        onDragTouchStart={onDragTouchStart}
         onOpen={onOpen}
         t={t}
         tagsById={tagsById}

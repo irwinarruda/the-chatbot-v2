@@ -3,7 +3,7 @@ import { type ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
 import type { ICashFlowRepository } from "~/modules/cash-flow/client/app/repositories/ICashFlowRepository";
 import type {
@@ -25,7 +25,7 @@ export const CashFlowErrorCode = {
 } as const;
 export type CashFlowErrorCode = ValueOf<typeof CashFlowErrorCode>;
 
-export interface CashFlowService {
+export type CashFlowService = {
   cashFlowDashboard: CashFlowDashboardResponseDTO;
   isCashFlowBootstrapping: boolean;
   isCashFlowStale: boolean;
@@ -53,7 +53,7 @@ export interface CashFlowService {
   ): Promise<boolean>;
   deleteCashFlowTransfer(id: string): Promise<boolean>;
   connectCashFlowSpreadsheet(spreadsheetId?: string): Promise<boolean>;
-}
+};
 
 const initialCashFlowState = {
   cashFlowDashboard: {
@@ -211,7 +211,7 @@ export const createCashFlowService: ServiceCreator<CashFlowService> = (
 };
 
 async function _mutateCashFlow(
-  set: SetApp,
+  set: SetOwn<CashFlowService>,
   get: () => AppServices,
   requests: CashFlowRequests,
   errorCode: CashFlowErrorCode,
@@ -230,7 +230,7 @@ async function _mutateCashFlow(
   try {
     await send(container.get("ICashFlowRepository"));
     if (request !== requests.generation) return false;
-    show?.();
+    if (show) show();
     await _refreshDashboard(set, requests, CashFlowErrorCode.Refreshing);
     return request === requests.generation;
   } catch (error) {
@@ -246,7 +246,7 @@ async function _mutateCashFlow(
 }
 
 async function _refreshDashboard(
-  set: SetApp,
+  set: SetOwn<CashFlowService>,
   requests: CashFlowRequests,
   failure: CashFlowErrorCode | ApiError,
 ) {

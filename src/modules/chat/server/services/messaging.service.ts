@@ -16,15 +16,9 @@ import type { StorageGateway } from "~/modules/chat/server/gateways/storage";
 import type { WebMessagingGateway } from "~/modules/chat/server/gateways/web-messaging";
 import type { WhatsAppMessagingGateway } from "~/modules/chat/server/gateways/whatsapp-messaging";
 import type { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
-import type {
-  AiAgentService,
-  ChatResponseProgressListener,
-} from "~/modules/chat/server/services/ai-agent.service";
-import type { ChatCommandService } from "~/modules/chat/server/services/chat-command.service";
-import type { ChatDeliveryService } from "~/modules/chat/server/services/chat-delivery.service";
 import { audioExtensionFor } from "~/modules/chat/server/utils/audio-extension";
 import {
-  MessageLoader,
+  getMessage,
   MessageTemplate,
 } from "~/modules/chat/server/utils/message-loader";
 import type { AuthService } from "~/modules/identity/server/services/auth.service";
@@ -42,6 +36,12 @@ import {
   LogSeverity,
 } from "~/server/shared/gateways/logger";
 import { assertValid } from "~/shared/domain/domain-errors";
+import type {
+  AiAgentService,
+  ChatResponseProgressListener,
+} from "./ai-agent.service";
+import type { ChatCommandService } from "./chat-command.service";
+import type { ChatDeliveryService } from "./chat-delivery.service";
 
 const webChatPageTurns = 20;
 
@@ -207,11 +207,7 @@ export class MessagingService {
   ): Promise<void> {
     await this.delivery.sendTextMessage(
       recipient,
-      MessageLoader.getMessage(
-        MessageTemplate.ProcessingAudio,
-        undefined,
-        locale,
-      ),
+      getMessage(MessageTemplate.ProcessingAudio, undefined, locale),
       chat,
       { audience: MessageAudience.Channel },
     );
@@ -254,7 +250,7 @@ export class MessagingService {
     let text =
       error instanceof AppError
         ? `⚠️ ${error.message}\n${error.action}`
-        : MessageLoader.getMessage(template, undefined, locale);
+        : getMessage(template, undefined, locale);
     if (this.isDevelopment) {
       const detail =
         error instanceof Error
@@ -275,7 +271,7 @@ export class MessagingService {
     const loginUrl = await this.auth.getAppLoginUrl(receiveMessage.fromAddress);
     await this.delivery.sendTextMessage(
       { channel: ChatChannel.WhatsApp, toAddress: receiveMessage.fromAddress },
-      MessageLoader.getMessage(MessageTemplate.ThankYou, {
+      getMessage(MessageTemplate.ThankYou, {
         loginUrl,
       }),
       chat,

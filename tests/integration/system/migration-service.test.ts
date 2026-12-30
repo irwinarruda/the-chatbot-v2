@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { runner } from "node-pg-migrate";
-import { Paths } from "~/server/shared/config/paths";
+import { migrationsDir } from "~/server/shared/config/paths";
 import { UnauthorizedException } from "~/server/shared/errors/application-errors";
 import { orquestrator } from "~/tests/support/orchestrator";
 
@@ -9,7 +9,7 @@ const noopLogger = { debug: noop, info: noop, warn: noop, error: noop };
 const migrationFilePattern = /^\d+_.+\.(?:js|ts)$/;
 
 function listMigrationNames(): string[] {
-  return readdirSync(Paths.migrationsDir())
+  return readdirSync(migrationsDir())
     .filter((file) => migrationFilePattern.test(file))
     .sort()
     .map((file) => file.replace(/\.(?:js|ts)$/, ""));
@@ -78,7 +78,7 @@ describe("MigrationService", { timeout: 120_000 }, () => {
     await orquestrator.clearDatabase();
     await runner({
       databaseUrl: orquestrator.databaseConfig.connectionString,
-      dir: Paths.migrationsDir(),
+      dir: migrationsDir(),
       direction: "down",
       migrationsTable: "pgmigrations",
       count: rollbackCountFrom(
@@ -136,7 +136,7 @@ describe("MigrationService", { timeout: 120_000 }, () => {
     await orquestrator.clearDatabase();
     await runner({
       databaseUrl: orquestrator.databaseConfig.connectionString,
-      dir: Paths.migrationsDir(),
+      dir: migrationsDir(),
       direction: "down",
       migrationsTable: "pgmigrations",
       count: rollbackCountFrom(

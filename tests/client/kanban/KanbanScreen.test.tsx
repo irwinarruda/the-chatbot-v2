@@ -523,7 +523,6 @@ function renderEditDialog({
       card={card}
       columns={board.columns}
       isSubmitting={false}
-      mode="edit"
       onClose={onClose}
       onCreateTag={vi.fn().mockResolvedValue(undefined)}
       onDelete={vi.fn()}
@@ -619,7 +618,6 @@ describe("KanbanCardDetailDialog", () => {
         card={board.cards[0]}
         columns={board.columns}
         isSubmitting={false}
-        mode="edit"
         onClose={vi.fn()}
         onCreateTag={onCreateTag}
         onDelete={vi.fn()}

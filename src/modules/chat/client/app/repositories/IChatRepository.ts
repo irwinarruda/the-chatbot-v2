@@ -14,7 +14,7 @@ export type ChatProgressListener = (
   event: ChatResponseProgressEventDTO,
 ) => void;
 
-export interface IChatRepository {
+export type IChatRepository = {
   getChat(before?: number): Promise<WebChatDTO>;
   sendMessage(
     dto: SendWebMessageRequestDTO,
@@ -24,4 +24,4 @@ export interface IChatRepository {
     dto: SendWebAudioDTO,
     onProgress?: ChatProgressListener,
   ): Promise<WebChatDTO | undefined>;
-}
+};

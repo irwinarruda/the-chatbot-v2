@@ -11,13 +11,13 @@ import { PackageBoundaries } from "~/infra/quality-gates/budgets";
 import { measureBundle } from "~/infra/quality-gates/bundle";
 import { evaluateBoundaries } from "~/infra/quality-gates/evaluate";
 
-interface ChunkOptions {
+type ChunkOptions = {
   isEntry?: boolean;
   source?: string;
   imports?: string[];
   dynamicImports?: string[];
   modules?: string[];
-}
+};
 
 function chunk(fileName: string, options: ChunkOptions = {}) {
   return {

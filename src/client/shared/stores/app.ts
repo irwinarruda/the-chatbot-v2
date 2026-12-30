@@ -1,4 +1,4 @@
-import { create, type StateCreator, type StoreApi } from "zustand";
+import { create } from "zustand";
 import { composeServices } from "~/client/libs/zustand/composeServices";
 import { computed } from "~/client/libs/zustand/computed";
 import {
@@ -68,25 +68,33 @@ export type AppServices = SessionService &
   ConnectedAppService &
   TodoService;
 
-export type ServiceCreator<T> = StateCreator<AppServices, [], [], T>;
-export type SetApp = StoreApi<AppServices>["setState"];
+type OwnFields<Service> = Partial<Service> & {
+  [Field in Exclude<keyof AppServices, keyof Service>]?: never;
+};
+export type SetOwn<Service> = (
+  change: OwnFields<Service> | ((state: AppServices) => OwnFields<Service>),
+) => void;
+export type ServiceCreator<Service> = (
+  set: SetOwn<Service>,
+  get: () => AppServices,
+) => Service;
 
 export const useApp = create<AppServices>()(
-  computed((...args) =>
+  computed((set, get) =>
     composeServices(
-      createSessionService(...args),
-      createPrefsService(...args),
-      createPrivacyService(...args),
-      createCashFlowService(...args),
-      createMonthlyExpenseService(...args),
-      createChatService(...args),
-      createRecordingService(...args),
-      createNoteService(...args),
-      createKanbanService(...args),
-      createOAuthConsentService(...args),
-      createConnectedAppService(...args),
-      createTodoService(...args),
-      createArtifactService(...args),
+      createSessionService(set, get),
+      createPrefsService(set, get),
+      createPrivacyService(set, get),
+      createCashFlowService(set, get),
+      createMonthlyExpenseService(set, get),
+      createChatService(set, get),
+      createRecordingService(set, get),
+      createNoteService(set, get),
+      createKanbanService(set, get),
+      createOAuthConsentService(set, get),
+      createConnectedAppService(set, get),
+      createTodoService(set, get),
+      createArtifactService(set, get),
     ),
   ),
 );

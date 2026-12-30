@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { CredentialType } from "./credential-type";
 
-interface RestoredCredentialConfig {
+type RestoredCredentialConfig = {
   id: string;
   idUser: string;
   accessToken: string;
@@ -10,7 +10,7 @@ interface RestoredCredentialConfig {
   expirationDate?: Date;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class Credential {
   id: string;

@@ -5,7 +5,7 @@ export type StartAudioRecordingDTO = {
   onEmptyRecording: () => void;
 };
 
-export interface IAudioRecordingGateway {
+export type IAudioRecordingGateway = {
   start(dto: StartAudioRecordingDTO): Promise<boolean>;
   stop(shouldSend: boolean): void;
-}
+};

@@ -22,7 +22,7 @@ import {
   type LogEventDTO,
   type LoggerGateway,
   LogSeverity,
-} from "~/server/shared/gateways/logger";
+} from "./logger";
 
 const exportTimeoutMs = 2_000;
 const attributeValueLengthLimit = 4_000;

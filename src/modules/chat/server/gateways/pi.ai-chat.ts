@@ -27,7 +27,9 @@ import { mapPiAssistantProgress } from "~/modules/chat/server/utils/pi-assistant
 import { mapPiAssistantResponse } from "~/modules/chat/server/utils/pi-assistant-response";
 import { mapPiMessages } from "~/modules/chat/server/utils/pi-message-mapper";
 import {
-  PromptLoader,
+  getAiChatGatewayPrompt,
+  getConversationMemoryPrompt,
+  getSummarizationPrompt,
   PromptLocale,
 } from "~/modules/chat/server/utils/prompt-loader";
 import type { AiConfig } from "~/server/shared/config/config";
@@ -142,7 +144,7 @@ export class PiAiChatGateway implements AiChatGateway {
       const stream = models.streamSimple(model, context, options);
       for await (const event of stream) {
         const progress = mapPiAssistantProgress(event);
-        if (progress) onProgress?.(progress);
+        if (progress && onProgress) onProgress(progress);
       }
       const response = await stream.result();
       assertCompleted(response);
@@ -226,7 +228,7 @@ export class PiAiChatGateway implements AiChatGateway {
           durableFacts: existingSummary.durableFacts,
         })
       : "";
-    const systemPrompt = PromptLoader.getSummarization(
+    const systemPrompt = getSummarizationPrompt(
       PromptLocale.PtBr,
       existingSummaryText,
     );
@@ -333,11 +335,11 @@ export class PiAiChatGateway implements AiChatGateway {
     channelAddress: string,
     memory?: ConversationSummary,
   ): string {
-    const systemPrompt = PromptLoader.getAiChatGateway(PromptLocale.PtBr, {
+    const systemPrompt = getAiChatGatewayPrompt(PromptLocale.PtBr, {
       channelAddress,
     });
     if (!memory) return systemPrompt;
-    const memoryPrompt = PromptLoader.getConversationMemory(
+    const memoryPrompt = getConversationMemoryPrompt(
       PromptLocale.PtBr,
       JSON.stringify({
         userProfile: memory.userProfile,

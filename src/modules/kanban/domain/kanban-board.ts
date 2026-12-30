@@ -4,20 +4,20 @@ import { assertValid } from "~/shared/domain/domain-errors";
 const DEFAULT_KANBAN_BOARD_NAME = "Kanban";
 const MAX_KANBAN_BOARD_NAME_LENGTH = 120;
 
-export interface KanbanBoardConfig {
+export type KanbanBoardConfig = {
   id?: string;
   idUser: string;
   name?: string;
   isDefault?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredKanbanBoardConfig extends KanbanBoardConfig {
+export type RestoredKanbanBoardConfig = KanbanBoardConfig & {
   id: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class KanbanBoard {
   id: string;

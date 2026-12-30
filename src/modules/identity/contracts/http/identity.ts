@@ -10,10 +10,3 @@ export const CurrentUserResponseDTO = z.object({
 
 export type CurrentUserResponseDTO = z.infer<typeof CurrentUserResponseDTO>;
 export type CurrentUserDTO = CurrentUserResponseDTO;
-
-export interface WebAuthTokenPayloadDTO {
-  userId: string;
-  email: string;
-  phoneNumber?: string;
-  purpose: "web-auth";
-}

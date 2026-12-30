@@ -1,5 +1,5 @@
 import { MessageLocale } from "~/modules/chat/domain/message-locale";
-import { Paths } from "~/server/shared/config/paths";
+import { messagesDir } from "~/server/shared/config/paths";
 import { ChatTemplateLoader } from "./chat-template-loader";
 
 export const MessageTemplate = {
@@ -20,7 +20,7 @@ export const MessageTemplate = {
 } as const;
 export type MessageTemplate = ValueOf<typeof MessageTemplate>;
 
-export interface MessageParams {
+export type MessageParams = {
   loginUrl?: string;
   reasoningEffort?: string;
   requestedReasoningEffort?: string;
@@ -29,37 +29,35 @@ export interface MessageParams {
   availableModelIds?: string;
   requestedModelId?: string;
   effortResetNote?: string;
-}
+};
 
-export class MessageLoader {
-  private static readonly templates = new ChatTemplateLoader(
-    Paths.messagesDir(),
-    "Message template file",
-  );
+const templates = new ChatTemplateLoader(
+  messagesDir(),
+  "Message template file",
+);
 
-  static getMessage(
-    template: MessageTemplate,
-    data?: MessageParams,
-    locale: MessageLocale = MessageLocale.PtBr,
-  ): string {
-    const parameters = {
-      LoginUrl: data?.loginUrl,
-      ReasoningEffort: data?.reasoningEffort,
-      RequestedReasoningEffort: data?.requestedReasoningEffort,
-      SupportedReasoningEfforts: data?.supportedReasoningEfforts,
-      ActiveModelId: data?.activeModelId,
-      AvailableModelIds: data?.availableModelIds,
-      RequestedModelId: data?.requestedModelId,
-      EffortResetNote: data?.effortResetNote,
-    };
-    const portugueseFile = `${template}.pt-BR.txt`;
-    if (locale === MessageLocale.PtBr) {
-      return MessageLoader.templates.load(portugueseFile, parameters);
-    }
-    try {
-      return MessageLoader.templates.load(`${template}.en.txt`, parameters);
-    } catch {
-      return MessageLoader.templates.load(portugueseFile, parameters);
-    }
+export function getMessage(
+  template: MessageTemplate,
+  data?: MessageParams,
+  locale: MessageLocale = MessageLocale.PtBr,
+): string {
+  const parameters = {
+    LoginUrl: data?.loginUrl,
+    ReasoningEffort: data?.reasoningEffort,
+    RequestedReasoningEffort: data?.requestedReasoningEffort,
+    SupportedReasoningEfforts: data?.supportedReasoningEfforts,
+    ActiveModelId: data?.activeModelId,
+    AvailableModelIds: data?.availableModelIds,
+    RequestedModelId: data?.requestedModelId,
+    EffortResetNote: data?.effortResetNote,
+  };
+  const portugueseFile = `${template}.pt-BR.txt`;
+  if (locale === MessageLocale.PtBr) {
+    return templates.load(portugueseFile, parameters);
+  }
+  try {
+    return templates.load(`${template}.en.txt`, parameters);
+  } catch {
+    return templates.load(portugueseFile, parameters);
   }
 }

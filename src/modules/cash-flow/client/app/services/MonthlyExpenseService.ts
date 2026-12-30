@@ -3,7 +3,7 @@ import { type ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
 import type { IMonthlyExpenseRepository } from "~/modules/cash-flow/client/app/repositories/IMonthlyExpenseRepository";
 import type {
@@ -20,7 +20,7 @@ export const MonthlyExpenseErrorCode = {
 } as const;
 export type MonthlyExpenseErrorCode = ValueOf<typeof MonthlyExpenseErrorCode>;
 
-export interface MonthlyExpenseService {
+export type MonthlyExpenseService = {
   monthlyExpenses: MonthlyExpenseDTO[];
   monthlyExpenseMonth: string;
   isMonthlyExpenseBootstrapping: boolean;
@@ -46,7 +46,7 @@ export interface MonthlyExpenseService {
     id: string,
     dto: PayMonthlyExpenseRequestDTO,
   ): Promise<MonthlyExpenseDTO | undefined>;
-}
+};
 
 const initialMonthlyExpenseState = {
   monthlyExpenses: [],
@@ -185,7 +185,7 @@ export const createMonthlyExpenseService: ServiceCreator<
 };
 
 async function _saveMonthlyExpense(
-  set: SetApp,
+  set: SetOwn<MonthlyExpenseService>,
   get: () => AppServices,
   requests: MonthlyExpenseRequests,
   send: (
@@ -245,7 +245,7 @@ async function _saveMonthlyExpense(
 }
 
 async function _reconcileMonthlyExpenses(
-  set: SetApp,
+  set: SetOwn<MonthlyExpenseService>,
   get: () => AppServices,
   requests: MonthlyExpenseRequests,
   requestGeneration: number,
@@ -268,7 +268,7 @@ async function _reconcileMonthlyExpenses(
 }
 
 async function _refreshMonthlyExpenses(
-  set: SetApp,
+  set: SetOwn<MonthlyExpenseService>,
   requests: MonthlyExpenseRequests,
   month?: string,
 ) {

@@ -4,9 +4,9 @@ import {
 } from "~/server/shared/errors/application-errors";
 import { ValidationException } from "~/shared/domain/domain-errors";
 
-interface ParseJsonRequestOptions {
+type ParseJsonRequestOptions = {
   maxBytes?: number;
-}
+};
 
 export async function parseJsonRequest(
   request: Request,

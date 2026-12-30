@@ -58,7 +58,7 @@ export class ArtifactUploadTokenRepository {
   }
 }
 
-interface DbArtifactUploadToken {
+type DbArtifactUploadToken = {
   created_at: Date;
   last_used_at: Date | null;
-}
+};

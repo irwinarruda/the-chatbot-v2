@@ -1,5 +1,5 @@
 import { mockDb } from "~/client/mock/db";
-import type { IConnectedAppRepository } from "~/modules/mcp/client/app/repositories/IConnectedAppRepository";
+import type { IConnectedAppRepository } from "./IConnectedAppRepository";
 
 export class TestConnectedAppRepository implements IConnectedAppRepository {
   async listConnectedApps() {

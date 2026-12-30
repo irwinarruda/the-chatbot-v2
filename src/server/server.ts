@@ -58,7 +58,7 @@ import type { Config } from "~/server/shared/config/config";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 import type { LoggerGateway } from "~/server/shared/gateways/logger";
 
-export interface ServerGateways {
+export type ServerGateways = {
   database: DatabaseGateway;
   aiChat: AiChatGateway;
   cashFlowSpreadsheet: CashFlowSpreadsheetGateway;
@@ -69,12 +69,12 @@ export interface ServerGateways {
   storage: StorageGateway;
   webMessaging: WebMessagingGateway;
   whatsAppMessaging: WhatsAppMessagingGateway;
-}
+};
 
-export interface ServerOptions {
+export type ServerOptions = {
   isDevelopment: boolean;
   clock: () => Date;
-}
+};
 
 export type Server = ReturnType<typeof createServer>;
 

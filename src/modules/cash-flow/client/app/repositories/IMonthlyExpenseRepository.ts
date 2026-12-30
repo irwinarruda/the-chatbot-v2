@@ -7,7 +7,7 @@ import type {
   UpdateMonthlyExpenseRequestDTO,
 } from "~/modules/cash-flow/contracts/http/monthly-expense";
 
-export interface IMonthlyExpenseRepository {
+export type IMonthlyExpenseRepository = {
   list(month?: string): Promise<MonthlyExpensesResponseDTO>;
   create(
     dto: CreateMonthlyExpenseRequestDTO,
@@ -25,4 +25,4 @@ export interface IMonthlyExpenseRepository {
     id: string,
     dto: SetMonthlyExpensePaidRequestDTO,
   ): Promise<MonthlyExpenseResponseDTO>;
-}
+};

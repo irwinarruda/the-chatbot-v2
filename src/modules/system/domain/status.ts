@@ -1,16 +1,16 @@
-export interface DatabaseStatus {
+export type DatabaseStatus = {
   serverVersion: string;
   maxConnections: number;
   openConnections: number;
-}
+};
 
-interface AiStatus {
+type AiStatus = {
   modelName: string;
-}
+};
 
-interface DeploymentStatus {
+type DeploymentStatus = {
   commitSha: string;
-}
+};
 
 export class Status {
   updatedAt: Date;

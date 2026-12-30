@@ -6,13 +6,13 @@ import {
   LogSeverity,
 } from "~/server/shared/gateways/logger";
 
-export interface RequestOutcome {
+export type RequestOutcome = {
   method: string;
   route: string | undefined;
   statusCode: number;
   durationMs: number;
   failure?: unknown;
-}
+};
 
 export function logRequest(
   logger: LoggerGateway,

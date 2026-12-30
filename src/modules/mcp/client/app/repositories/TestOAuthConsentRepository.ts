@@ -1,5 +1,5 @@
 import { mockDb } from "~/client/mock/db";
-import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/IOAuthConsentRepository";
+import type { IOAuthConsentRepository } from "./IOAuthConsentRepository";
 
 export class TestOAuthConsentRepository implements IOAuthConsentRepository {
   async getPrompt(authorizationQuery: string) {

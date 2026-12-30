@@ -3,11 +3,11 @@ import { ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
 import type { CurrentUserDTO } from "~/modules/identity/contracts/http/identity";
 
-export interface SessionService {
+export type SessionService = {
   currentUser?: CurrentUserDTO;
   sessionError?: ApiError | "logout";
   isLoggingOut: boolean;
@@ -17,7 +17,7 @@ export interface SessionService {
   bootstrapSession(): Promise<"ok" | "unauthorized" | "not_registered">;
   expireSession(): void;
   logout(): Promise<void>;
-}
+};
 
 type SessionAccess = {
   generation: number;
@@ -86,7 +86,7 @@ export const createSessionService: ServiceCreator<SessionService> = (
 };
 
 function _endSession(
-  set: SetApp,
+  set: SetOwn<SessionService>,
   get: () => AppServices,
   access: SessionAccess,
   change: Partial<SessionService>,

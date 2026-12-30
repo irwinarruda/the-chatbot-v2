@@ -27,7 +27,7 @@ export type OncePerRound = <T>(
   load: () => Promise<T>,
 ) => Promise<T>;
 
-export interface AiToolContext {
+export type AiToolContext = {
   idUser?: string;
   idSourceMessage?: string;
   channelAddress?: string;
@@ -35,21 +35,21 @@ export interface AiToolContext {
   model?: AiModelSelectionDTO;
   inCallOrder?: InCallOrder;
   oncePerRound?: OncePerRound;
-}
+};
 
-export interface ExternalToolDefinitionDTO extends AiToolDefinitionDTO {
+export type ExternalToolDefinitionDTO = AiToolDefinitionDTO & {
   exposure: ToolExposureDTO;
-}
+};
 
 export type AfterRoundLoader = (
   context: AiToolContext,
 ) => Promise<Record<string, unknown>>;
 
-export interface RegisteredTool extends Tool {
+export type RegisteredTool = Tool & {
   isParallelSafe?: boolean;
   afterRound?: AfterRoundLoader;
   run(args: unknown, context: AiToolContext): Promise<unknown>;
-}
+};
 
 const maximumParallelCalls = 4;
 const afterRoundTimeoutMs = 5_000;
@@ -187,14 +187,14 @@ export class ToolExecutor {
         function releaseWrite() {
           writeTurns[index].resolve(previousWrite);
         }
-        const inCallOrder: InCallOrder = async (write) => {
+        async function inCallOrder<T>(write: () => Promise<T>) {
           await previousWrite;
           try {
             return await write();
           } finally {
             releaseWrite();
           }
-        };
+        }
         try {
           results[index] = await this.execute(calls[index], {
             ...context,

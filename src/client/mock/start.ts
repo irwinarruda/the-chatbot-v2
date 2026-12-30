@@ -4,9 +4,9 @@ import { resolvePrefs } from "~/shared/contracts/http/prefs-cookie";
 
 export const ServerPathPrefixes = ["/api/", "/g/", "/.well-known/"];
 
-interface WebAuthContext {
+type WebAuthContext = {
   webUser?: User;
-}
+};
 
 const prefsMiddleware = createMiddleware({ type: "request" }).server(
   async ({ next, request }) => {

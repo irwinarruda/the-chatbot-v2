@@ -1,18 +1,18 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { INoteRepository } from "~/modules/notes/client/app/repositories/INoteRepository";
 import type {
   CreateNoteRequestDTO,
   RefineNoteRequestDTO,
   SaveNoteRequestDTO,
 } from "~/modules/notes/contracts/http/note";
 import { noteEndpoints } from "~/modules/notes/contracts/http/note-endpoints";
+import type { INoteRepository } from "./INoteRepository";
 
 export class ApiNoteRepository implements INoteRepository {
   constructor(private readonly client: ApiClient) {}
 
   async listNotes(search?: string) {
     const { notes } = await this.client.call(noteEndpoints.list, {
-      query: { q: search || undefined },
+      query: { q: search === "" ? undefined : search },
     });
     return notes;
   }

@@ -4,11 +4,11 @@ import type { DiagLogger } from "@opentelemetry/api";
 import { LogSeverity } from "~/server/shared/gateways/logger";
 import { OtelLoggerGateway } from "~/server/shared/gateways/otel.logger";
 
-interface ReceivedExport {
+type ReceivedExport = {
   path: string | undefined;
   headers: Record<string, string | string[] | undefined>;
   body: string;
-}
+};
 
 async function startCollector(statusCode = 200) {
   const received: ReceivedExport[] = [];

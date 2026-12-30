@@ -10,7 +10,7 @@ import type {
 import type { ConversationSummary } from "~/modules/chat/domain/conversation-summary";
 import type { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
 
-export interface AiChatGateway {
+export type AiChatGateway = {
   getDefaultModel(): AiModelSelectionDTO;
   getAvailableModels(idUser: string): Promise<AiModelSelectionDTO[]>;
   getContextWindowTokens(model: AiModelSelectionDTO): number;
@@ -36,4 +36,4 @@ export interface AiChatGateway {
     existingSummary?: ConversationSummary,
     signal?: AbortSignal,
   ): Promise<AiSummaryCandidateDTO>;
-}
+};

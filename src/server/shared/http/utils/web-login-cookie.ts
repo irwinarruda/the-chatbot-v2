@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { normalizeWebLoginRedirect } from "~/modules/identity/contracts/http/web-login-navigation";
-import { Cookie, isSecureRequest } from "./cookie";
+import { deleteCookie, getCookie, isSecureRequest, setCookie } from "./cookie";
 
 const LOCAL_WEB_LOGIN_STATE_COOKIE_NAME = "web_login_state";
 const SECURE_WEB_LOGIN_STATE_COOKIE_NAME = "__Host-web_login_state";
@@ -23,8 +23,8 @@ export function setWebLoginCookies(
     maxAge: WEB_LOGIN_COOKIE_MAX_AGE_SECONDS,
     secure: isSecureRequest(request),
   };
-  Cookie.set(headers, webLoginStateCookieName(request), state, options);
-  Cookie.set(
+  setCookie(headers, webLoginStateCookieName(request), state, options);
+  setCookie(
     headers,
     webLoginRedirectCookieName(request),
     encodeURIComponent(normalizeWebLoginRedirect(redirectTo)),
@@ -39,8 +39,8 @@ export function deleteWebLoginCookies(
   const options = {
     secure: isSecureRequest(request),
   };
-  Cookie.delete(headers, webLoginStateCookieName(request), options);
-  Cookie.delete(headers, webLoginRedirectCookieName(request), options);
+  deleteCookie(headers, webLoginStateCookieName(request), options);
+  deleteCookie(headers, webLoginRedirectCookieName(request), options);
 }
 
 export function getWebLoginRedirect(request: Request): string {
@@ -74,7 +74,7 @@ function getCookieValue(
   cookieName: string,
 ): string | undefined {
   try {
-    return Cookie.get(cookieHeader, cookieName);
+    return getCookie(cookieHeader, cookieName);
   } catch {
     return undefined;
   }

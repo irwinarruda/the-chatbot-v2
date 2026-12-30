@@ -57,6 +57,7 @@ export function NoteList({
     );
   }
   if (notes.length === 0) return emptyState;
+
   return (
     <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0">
       {notes.map((note) => (

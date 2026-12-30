@@ -1,4 +1,4 @@
-import type { IMonetaryPrivacyGateway } from "~/client/shared/app/gateways/IMonetaryPrivacyGateway";
+import type { IMonetaryPrivacyGateway } from "./IMonetaryPrivacyGateway";
 
 const STORAGE_KEY = "the-chatbot.monetary-values-hidden";
 

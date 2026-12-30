@@ -1,5 +1,5 @@
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
-import { type SubmitEventHandler, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { ConfirmDialog } from "~/client/shared/components/ConfirmDialog";
 import { TerminalResponsiveOverlay } from "~/client/shared/components/terminal/TerminalResponsiveOverlay";
 import { Button } from "~/client/shared/components/ui/button";
@@ -60,14 +60,14 @@ export function KanbanTagManagerDialog({
     }
   }
 
-  const onCreateSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
+  async function onCreateSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newName.trim();
     if (!trimmed) return;
     const created = await onCreateTag({ name: trimmed, color: newColor });
     if (!created) return;
     setNewName("");
-  };
+  }
 
   function onStartEdit(tag: KanbanTagResponseDTO) {
     setEditingTagId(tag.id);

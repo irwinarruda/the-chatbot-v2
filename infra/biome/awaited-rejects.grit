@@ -1,0 +1,14 @@
+language js
+
+JsExpressionStatement(expression = $check) where {
+  $check <: or {
+    `expect($promise).rejects.$matcher($...)`,
+    `expect($promise).resolves.$matcher($...)`,
+    `expect($promise).rejects.not.$matcher($...)`,
+    `expect($promise).resolves.not.$matcher($...)`
+  },
+  register_diagnostic(
+    span = $check,
+    message = "Await it. An unawaited check on a promise passes whatever happens."
+  )
+}

@@ -5,10 +5,10 @@ import {
 import type { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
 import type { DatabaseGateway } from "~/server/shared/database/database";
 
-export interface ArtifactSnapshot {
+export type ArtifactSnapshot = {
   artifact: Artifact;
   concurrencyToken: string;
-}
+};
 
 export class ArtifactRepository {
   constructor(private readonly database: DatabaseGateway) {}
@@ -156,7 +156,7 @@ type DbArtifactSummary = Pick<
   "id" | "title" | "visibility" | "version" | "created_at" | "updated_at"
 >;
 
-interface DbArtifact {
+type DbArtifact = {
   id: string;
   id_user: string;
   title: string;
@@ -167,8 +167,8 @@ interface DbArtifact {
   version: number;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbArtifactSnapshot extends DbArtifact {
+type DbArtifactSnapshot = DbArtifact & {
   concurrency_token: string;
-}
+};

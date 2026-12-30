@@ -16,7 +16,7 @@ import type { AiChatGateway } from "~/modules/chat/server/gateways/ai-chat";
 import { ScriptedWhatsAppMessagingGateway } from "~/modules/chat/server/gateways/scripted.whatsapp-messaging";
 import { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
 import {
-  MessageLoader,
+  getMessage,
   MessageTemplate,
 } from "~/modules/chat/server/utils/message-loader";
 import { User } from "~/modules/identity/domain/user";
@@ -961,9 +961,7 @@ describe("MessagingService", () => {
     expect(chat?.idUser).toBe(user?.id);
     expect(chat?.webAddress).toBe(user?.email);
     expect(chat?.messages[0]?.text).toBe("WhatsApp history");
-    expect(chat?.messages[2]?.text).toBe(
-      MessageLoader.getMessage(MessageTemplate.SignedIn),
-    );
+    expect(chat?.messages[2]?.text).toBe(getMessage(MessageTemplate.SignedIn));
     await orquestrator.receiveWebMessage(user?.email ?? "", {
       text: "Web follow-up",
     });
@@ -1404,7 +1402,7 @@ describe("MessagingService", () => {
       });
       const chat = page?.chat;
       expect(chat?.messages.at(-1)?.text).toContain(
-        MessageLoader.getMessage(expected).trim(),
+        getMessage(expected).trim(),
       );
     },
   );
@@ -1451,7 +1449,7 @@ describe("MessagingService", () => {
       const chat = page?.chat;
       expect(failed).toBe(true);
       expect(chat?.messages.at(-1)?.text).toContain(
-        MessageLoader.getMessage(MessageTemplate.ReplyFailedAfterWrite).trim(),
+        getMessage(MessageTemplate.ReplyFailedAfterWrite).trim(),
       );
     } finally {
       spy.mockRestore();

@@ -7,9 +7,9 @@ const PUBLIC_WEB_API_PATHS = new Set([
   "/api/v1/web/auth/redirect",
 ]);
 
-export interface WebAuthContext {
+export type WebAuthContext = {
   webUser?: User;
-}
+};
 
 type WebUser = User & { email: string };
 

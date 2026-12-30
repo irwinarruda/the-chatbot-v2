@@ -3,7 +3,7 @@ import { type ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
 import { keepIfEqual } from "~/client/shared/utils/keepIfEqual";
 import type {
@@ -21,7 +21,7 @@ export const NoteErrorCode = {
 } as const;
 export type NoteErrorCode = ValueOf<typeof NoteErrorCode>;
 
-export interface NoteService {
+export type NoteService = {
   notes: NoteSummaryResponseDTO[];
   selectedNote?: NoteDTO;
   isNoteBootstrapping: boolean;
@@ -44,7 +44,7 @@ export interface NoteService {
     instruction: string,
   ): Promise<string | undefined>;
   clearNoteError(): void;
-}
+};
 
 const initialState = {
   notes: [],
@@ -233,7 +233,7 @@ export const createNoteService: ServiceCreator<NoteService> = (set, get) => {
 };
 
 async function _submit<T>(
-  set: SetApp,
+  set: SetOwn<NoteService>,
   get: () => AppServices,
   requests: NoteRequests,
   errorCode: NoteErrorCode,
@@ -262,7 +262,7 @@ async function _submit<T>(
   }
 }
 
-async function _refreshNotes(set: SetApp, requests: NoteRequests) {
+async function _refreshNotes(set: SetOwn<NoteService>, requests: NoteRequests) {
   const request = ++requests.list;
   requests.listError = undefined;
   set({ isNoteBootstrapping: true, noteError: undefined });
@@ -286,7 +286,7 @@ async function _refreshNotes(set: SetApp, requests: NoteRequests) {
 }
 
 function _reconcileNotes(
-  set: SetApp,
+  set: SetOwn<NoteService>,
   get: () => AppServices,
   requests: NoteRequests,
   previousListRequest: number,
@@ -300,7 +300,7 @@ function _reconcileNotes(
 }
 
 async function _requestDetail(
-  set: SetApp,
+  set: SetOwn<NoteService>,
   requests: NoteRequests,
   id: string,
   request: number,
@@ -323,7 +323,7 @@ async function _requestDetail(
 }
 
 function _replaceSelectedNote(
-  set: SetApp,
+  set: SetOwn<NoteService>,
   get: () => AppServices,
   requests: NoteRequests,
   id: string,

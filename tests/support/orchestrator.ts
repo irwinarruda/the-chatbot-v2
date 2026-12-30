@@ -17,8 +17,8 @@ import type { ChatResponseProgressListener } from "~/modules/chat/server/service
 import type { ChatDeliveryService } from "~/modules/chat/server/services/chat-delivery.service";
 import type { MessagingService } from "~/modules/chat/server/services/messaging.service";
 import type { ToolExecutor } from "~/modules/chat/server/services/tool-executor.service";
-import { BsuidUtils } from "~/modules/identity/domain/bsuid";
-import { PhoneNumberUtils } from "~/modules/identity/domain/phone-number";
+import { hasLetter } from "~/modules/identity/domain/bsuid";
+import { addDigitNine } from "~/modules/identity/domain/phone-number";
 import { User } from "~/modules/identity/domain/user";
 import { ScriptedAuthGateway } from "~/modules/identity/server/gateways/scripted.auth";
 import { UserRepository } from "~/modules/identity/server/repositories/user.repository";
@@ -48,13 +48,13 @@ import { Database } from "~/server/shared/database/postgres.database";
 import { MemoryLoggerGateway } from "~/server/shared/gateways/memory.logger";
 import { ValidationException } from "~/shared/domain/domain-errors";
 
-export interface TranscriptDTO {
+export type TranscriptDTO = {
   id: string;
   transcript: string;
   mediaUrl?: string;
   mimeType?: string;
   createdAt: Date;
-}
+};
 
 export class Orquestrator {
   config: Config;
@@ -226,7 +226,7 @@ export class Orquestrator {
 
   async getChatByPhoneNumber(phoneNumber: string) {
     return this.chatRepository.findByChannelAddress(
-      PhoneNumberUtils.addDigitNine(phoneNumber),
+      addDigitNine(phoneNumber),
       ChatChannel.WhatsApp,
     );
   }
@@ -248,7 +248,7 @@ export class Orquestrator {
   }
 
   async addAllowedNumber(phoneNumber: string): Promise<void> {
-    await this.addAllowedWhatsAppId(PhoneNumberUtils.addDigitNine(phoneNumber));
+    await this.addAllowedWhatsAppId(addDigitNine(phoneNumber));
   }
 
   async addAllowedWhatsAppId(whatsAppAddress: string): Promise<void> {
@@ -316,10 +316,10 @@ export class Orquestrator {
 
   private normalizeWhatsAppChannelAddress(channelAddress: string): string {
     const trimmedChannelAddress = channelAddress.trim();
-    if (BsuidUtils.containsLetter(trimmedChannelAddress)) {
+    if (hasLetter(trimmedChannelAddress)) {
       return trimmedChannelAddress;
     }
-    return PhoneNumberUtils.addDigitNine(trimmedChannelAddress);
+    return addDigitNine(trimmedChannelAddress);
   }
 
   async close(): Promise<void> {
@@ -327,13 +327,13 @@ export class Orquestrator {
   }
 }
 
-interface TestDbMessage {
+type TestDbMessage = {
   id: string;
   transcript?: string;
   media_url?: string;
   mime_type?: string;
   created_at: Date;
-}
+};
 
 export let orquestrator: Orquestrator;
 

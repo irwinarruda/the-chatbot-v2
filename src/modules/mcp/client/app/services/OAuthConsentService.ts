@@ -12,7 +12,7 @@ export const OAuthConsentErrorCode = {
 } as const;
 export type OAuthConsentErrorCode = ValueOf<typeof OAuthConsentErrorCode>;
 
-export interface OAuthConsentService {
+export type OAuthConsentService = {
   consentPrompt?: OAuthConsentPromptResponseDTO;
   consentRedirectUrl?: string;
   isConsentLoading: boolean;
@@ -24,7 +24,7 @@ export interface OAuthConsentService {
     decision: OAuthConsentDecision,
   ): Promise<void>;
   resetConsent(): void;
-}
+};
 
 const initialConsentState = {
   consentPrompt: undefined,

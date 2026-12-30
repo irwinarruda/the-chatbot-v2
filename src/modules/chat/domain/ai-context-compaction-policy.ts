@@ -10,13 +10,13 @@ const maximumTargetTokens = 64_000;
 const targetRatio = 0.3;
 const pastToolResultRatio = 1 / 16;
 
-export interface AiContextCompactionPolicy {
+export type AiContextCompactionPolicy = {
   hardInputTokens: number;
   triggerTokens: number;
   targetTokens: number;
   pastToolResultTokens: number;
   protectedRecentTurns: number;
-}
+};
 
 export function createAiContextCompactionPolicy(
   contextWindowTokens: number,

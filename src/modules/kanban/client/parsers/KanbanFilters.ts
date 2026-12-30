@@ -2,11 +2,11 @@ import type { KanbanCardResponseDTO } from "~/modules/kanban/contracts/http/kanb
 import { getKanbanDueStatus, isKanbanDueUrgent } from "./KanbanDueDate";
 import { KanbanDueFilter } from "./KanbanSearch";
 
-export interface KanbanFilterCriteria {
+export type KanbanFilterCriteria = {
   q: string;
   tagIds: string[];
   due: KanbanDueFilter;
-}
+};
 
 export function filterKanbanCards(
   cards: KanbanCardResponseDTO[],

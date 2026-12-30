@@ -1,0 +1,11 @@
+language js
+
+JsModuleSource() as $source where {
+  $filename <: r".*/src/(.+)/[^/]+"($from),
+  $source <: r"[\"']~/(.+)/[^/]+[\"']"($to),
+  $from <: $to,
+  register_diagnostic(
+    span = $source,
+    message = "Import a file of the same folder with ./."
+  )
+}

@@ -15,6 +15,7 @@ export function MarkdownNoteViewer({
       </p>
     );
   }
+
   return (
     <article className="terminal-prose reading-surface min-w-0 overflow-x-auto">
       <ReactMarkdown

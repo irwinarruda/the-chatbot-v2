@@ -6,31 +6,31 @@ import type { MessageContentType } from "./message-content-type";
 import type { MessageRole } from "./message-role";
 import type { ReasoningEffort } from "./reasoning-effort";
 
-export interface AiToolDefinitionDTO {
+export type AiToolDefinitionDTO = {
   name: string;
   description: string;
   inputSchema: z.ZodType;
-}
+};
 
-export interface AiModelSelectionDTO {
+export type AiModelSelectionDTO = {
   provider: string;
   model: string;
-}
+};
 
-export interface AiModelConfigurationDTO {
+export type AiModelConfigurationDTO = {
   currentModel: AiModelSelectionDTO;
   availableModels: AiModelSelectionDTO[];
   supportedReasoningEfforts: ReasoningEffort[];
-}
+};
 
-export interface AiChatContextMessageDTO {
+export type AiChatContextMessageDTO = {
   role: MessageRole;
   content: MessageContent;
   timestamp: number;
   generation?: AiGenerationContextDTO;
-}
+};
 
-export interface AiGenerationContextDTO {
+export type AiGenerationContextDTO = {
   id: string;
   provider?: string;
   model?: string;
@@ -41,9 +41,9 @@ export interface AiGenerationContextDTO {
   usage?: AiUsageDTO;
   diagnostics?: unknown[];
   timestamp: number;
-}
+};
 
-export interface AiCompletionRequestDTO {
+export type AiCompletionRequestDTO = {
   idUser: string;
   model: AiModelSelectionDTO;
   channelAddress: string;
@@ -51,7 +51,7 @@ export interface AiCompletionRequestDTO {
   tools: AiToolDefinitionDTO[];
   reasoningEffort: ReasoningEffort;
   memory?: ConversationSummary;
-}
+};
 
 export type AssistantGenerationContentDTO = Extract<
   MessageContent,
@@ -61,7 +61,7 @@ export type AssistantGenerationContentDTO = Extract<
   | { type: typeof MessageContentType.ToolCall }
 >;
 
-export interface AiCompletionResponseDTO {
+export type AiCompletionResponseDTO = {
   provider: string;
   model: string;
   api: string;
@@ -71,7 +71,7 @@ export interface AiCompletionResponseDTO {
   finishReason: string;
   usage: AiUsageDTO;
   diagnostics?: unknown[];
-}
+};
 
 export type AiCompletionProgressDTO =
   | {
@@ -85,16 +85,16 @@ export type AiCompletionProgressDTO =
       call: ToolCallContent;
     };
 
-export interface AiInputEstimateRequestDTO {
+export type AiInputEstimateRequestDTO = {
   idUser: string;
   model: AiModelSelectionDTO;
   channelAddress: string;
   messages: AiChatContextMessageDTO[];
   tools: AiToolDefinitionDTO[];
   memory?: ConversationSummary;
-}
+};
 
-export interface AiSummaryCandidateDTO {
+export type AiSummaryCandidateDTO = {
   userProfile: string[];
   durableFacts: string[];
-}
+};

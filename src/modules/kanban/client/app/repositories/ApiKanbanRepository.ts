@@ -1,5 +1,4 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { IKanbanRepository } from "~/modules/kanban/client/app/repositories/IKanbanRepository";
 import type {
   CreateKanbanCardRequestDTO,
   CreateKanbanColumnRequestDTO,
@@ -11,6 +10,7 @@ import type {
   UpdateKanbanTagRequestDTO,
 } from "~/modules/kanban/contracts/http/kanban";
 import { kanbanEndpoints } from "~/modules/kanban/contracts/http/kanban-endpoints";
+import type { IKanbanRepository } from "./IKanbanRepository";
 
 export class ApiKanbanRepository implements IKanbanRepository {
   constructor(private readonly client: ApiClient) {}

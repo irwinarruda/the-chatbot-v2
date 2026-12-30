@@ -1,6 +1,5 @@
 import { DemoMonth, DemoNow, mockDb } from "~/client/mock/db";
 import { NotFoundError } from "~/client/mock/NotFoundError";
-import type { IMonthlyExpenseRepository } from "~/modules/cash-flow/client/app/repositories/IMonthlyExpenseRepository";
 import type {
   CreateMonthlyExpenseRequestDTO,
   MonthlyExpenseResponseDTO,
@@ -8,6 +7,7 @@ import type {
   SetMonthlyExpensePaidRequestDTO,
   UpdateMonthlyExpenseRequestDTO,
 } from "~/modules/cash-flow/contracts/http/monthly-expense";
+import type { IMonthlyExpenseRepository } from "./IMonthlyExpenseRepository";
 
 export class TestMonthlyExpenseRepository implements IMonthlyExpenseRepository {
   async list(month = DemoMonth) {

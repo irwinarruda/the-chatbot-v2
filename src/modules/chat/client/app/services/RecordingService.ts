@@ -2,9 +2,9 @@ import { compute } from "~/client/libs/zustand/computed";
 import { container } from "~/client/shared/container";
 import type { ServiceCreator } from "~/client/shared/stores/app";
 import type { AudioInputOption } from "~/modules/chat/client/app/entities/AudioInputOption";
-import { ChatErrorCode } from "~/modules/chat/client/app/services/ChatService";
+import { ChatErrorCode } from "~/modules/chat/client/app/entities/ChatErrorCode";
 
-export interface RecordingService {
+export type RecordingService = {
   audioInputOptions: AudioInputOption[];
   selectedAudioInputId: string;
   isRecording: boolean;
@@ -16,7 +16,7 @@ export interface RecordingService {
   startRecording(): Promise<void>;
   resetRecording(): void;
   stopRecording(shouldSend: boolean): void;
-}
+};
 
 const idleRecordingState = {
   audioInputOptions: [],
@@ -51,7 +51,7 @@ export const createRecordingService: ServiceCreator<RecordingService> = (
       return container
         .get("IAudioInputGateway")
         .subscribeToDeviceChanges(() => {
-          void get().syncAudioInputs();
+          void syncAudioInputs();
         });
     },
     async syncAudioInputs() {
@@ -72,7 +72,12 @@ export const createRecordingService: ServiceCreator<RecordingService> = (
       container.get("IAudioInputGateway").storeDeviceId(deviceId);
     },
     async startRecording() {
-      const { selectedAudioInputId, isRecording, isChatSubmitting } = get();
+      const {
+        selectedAudioInputId,
+        isRecording,
+        isChatSubmitting,
+        showChatError,
+      } = get();
       if (isStarting || isRecording || isChatSubmitting) return;
       const request = ++generation;
       isStarting = true;
@@ -89,8 +94,7 @@ export const createRecordingService: ServiceCreator<RecordingService> = (
             await sendChatAudio(blob, url);
           },
           onEmptyRecording() {
-            if (request === generation)
-              set({ chatError: ChatErrorCode.Sending });
+            if (request === generation) showChatError(ChatErrorCode.Sending);
           },
         });
         if (request !== generation || !hasStarted) return;
@@ -100,11 +104,8 @@ export const createRecordingService: ServiceCreator<RecordingService> = (
       } catch {
         if (request !== generation) return;
         recordingGateway.stop(false);
-        set({
-          chatError: ChatErrorCode.Microphone,
-          isRecording: false,
-          recordingDuration: 0,
-        });
+        showChatError(ChatErrorCode.Microphone);
+        set({ isRecording: false, recordingDuration: 0 });
       } finally {
         if (request === generation) isStarting = false;
       }

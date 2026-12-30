@@ -27,7 +27,7 @@ export function normalizeKanbanSearch(
 export function toKanbanRouteSearch(search: KanbanSearch): KanbanSearch {
   const tags = normalizeTagList(search.tags);
   return {
-    q: search.q || undefined,
+    q: search.q === "" ? undefined : search.q,
     tags: tags.length > 0 ? tags : undefined,
     due: search.due === KanbanDueFilter.Urgent ? search.due : undefined,
   };

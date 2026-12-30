@@ -52,6 +52,10 @@ export function OAuthConsentScreen({
   const resetConsent = useApp((state) => state.resetConsent);
   const isHostTrusted = prompt && isTrustedRedirectHost(prompt.redirectHost);
 
+  function onDecide(decision: OAuthConsentDecision) {
+    return () => void decideConsent(authorizationQuery, decision);
+  }
+
   useEffect(() => {
     void loadConsent(authorizationQuery);
     return resetConsent;
@@ -60,10 +64,6 @@ export function OAuthConsentScreen({
   useEffect(() => {
     if (redirectUrl) window.location.replace(redirectUrl);
   }, [redirectUrl]);
-
-  function onDecide(decision: OAuthConsentDecision) {
-    return () => void decideConsent(authorizationQuery, decision);
-  }
 
   return (
     <AppShell

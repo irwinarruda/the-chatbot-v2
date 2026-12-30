@@ -14,12 +14,8 @@ import type { SendMessageRecipientDTO } from "~/modules/chat/domain/messaging";
 import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
 import type { AiChatGateway } from "~/modules/chat/server/gateways/ai-chat";
 import type { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
-import type { AiModelService } from "~/modules/chat/server/services/ai-model.service";
-import type { ChatContextService } from "~/modules/chat/server/services/chat-context.service";
-import type { ChatDeliveryService } from "~/modules/chat/server/services/chat-delivery.service";
-import type { ToolExecutor } from "~/modules/chat/server/services/tool-executor.service";
 import {
-  MessageLoader,
+  getMessage,
   MessageTemplate,
 } from "~/modules/chat/server/utils/message-loader";
 import type { DatabaseGateway } from "~/server/shared/database/database";
@@ -28,12 +24,16 @@ import {
   assertValid,
   ValidationException,
 } from "~/shared/domain/domain-errors";
+import type { AiModelService } from "./ai-model.service";
+import type { ChatContextService } from "./chat-context.service";
+import type { ChatDeliveryService } from "./chat-delivery.service";
+import type { ToolExecutor } from "./tool-executor.service";
 
 export type ChatResponseProgressListener = (
   event: ChatResponseProgressEventDTO,
 ) => void;
 
-interface AgentTurn {
+type AgentTurn = {
   chat: Chat;
   idUser: string;
   sourceMessage: Message;
@@ -42,7 +42,7 @@ interface AgentTurn {
   tools: AiToolDefinitionDTO[];
   signal: AbortSignal;
   onProgress?: ChatResponseProgressListener;
-}
+};
 
 const maximumToolRounds = 8;
 const turnTimeoutMs = 220_000;
@@ -113,7 +113,7 @@ export class AiAgentService {
     }
     await this.delivery.sendTextMessage(
       recipient,
-      MessageLoader.getMessage(MessageTemplate.ToolRoundsExceeded),
+      getMessage(MessageTemplate.ToolRoundsExceeded),
       chat,
       { turnId: sourceMessage.turnId },
     );
@@ -165,7 +165,9 @@ export class AiAgentService {
         reasoningEffort: chat.reasoningEffort,
         memory: chat.summary,
       },
-      (progress) => turn.onProgress?.(toProgressEvent(progress, round)),
+      (progress) => {
+        if (turn.onProgress) turn.onProgress(toProgressEvent(progress, round));
+      },
       signal,
     );
   }
@@ -251,13 +253,15 @@ export class AiAgentService {
     for (const [index, result] of results.entries()) {
       const resultMessage = chat.addToolResult(sourceMessage.turnId, result);
       await this.chats.createMessage(resultMessage);
-      turn.onProgress?.({
-        type: "toolResult",
-        round,
-        callId: result.callId,
-        name: pendingCalls[index].name,
-        outcome: result.outcome,
-      });
+      if (turn.onProgress) {
+        turn.onProgress({
+          type: "toolResult",
+          round,
+          callId: result.callId,
+          name: pendingCalls[index].name,
+          outcome: result.outcome,
+        });
+      }
     }
   }
 }

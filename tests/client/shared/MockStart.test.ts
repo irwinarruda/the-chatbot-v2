@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { isServerPath } from "~/client/mock/start";
 import { routes } from "~/routes";
 
-interface RouteNode {
+type RouteNode = {
   file?: string;
   path?: string;
   children?: RouteNode[];
-}
+};
 
 function routePaths(
   node: RouteNode,

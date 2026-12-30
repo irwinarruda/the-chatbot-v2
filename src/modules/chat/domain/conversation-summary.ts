@@ -1,8 +1,8 @@
-export interface ConversationSummaryConfig {
+export type ConversationSummaryConfig = {
   userProfile: string[];
   durableFacts: string[];
   compactedThroughSequence: number;
-}
+};
 
 export class ConversationSummary {
   userProfile: string[];

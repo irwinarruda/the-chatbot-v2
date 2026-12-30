@@ -1,12 +1,12 @@
 /// <reference types="@tanstack/react-start" />
 
-interface ImportMetaEnv {
+type ImportMetaEnv = {
   readonly DEV: boolean;
-}
+};
 
-interface ImportMeta {
+type ImportMeta = {
   readonly env: ImportMetaEnv;
-}
+};
 
 declare module "*.css" {
   const content: Record<string, string>;

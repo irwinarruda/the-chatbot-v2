@@ -6,7 +6,7 @@ import type {
 } from "~/modules/artifacts/contracts/http/artifact";
 import type { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
 
-export interface IArtifactRepository {
+export type IArtifactRepository = {
   listArtifacts(): Promise<ArtifactDTO[]>;
   getArtifact(id: string): Promise<ArtifactViewerDTO>;
   changeVisibility(
@@ -17,4 +17,4 @@ export interface IArtifactRepository {
   getUploadTokenStatus(): Promise<ArtifactUploadTokenStatusResponseDTO>;
   rotateUploadToken(): Promise<ArtifactUploadTokenResponseDTO>;
   revokeUploadToken(): Promise<void>;
-}
+};

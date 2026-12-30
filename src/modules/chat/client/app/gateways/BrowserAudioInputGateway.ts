@@ -1,5 +1,5 @@
 import type { AudioInputOption } from "~/modules/chat/client/app/entities/AudioInputOption";
-import type { IAudioInputGateway } from "~/modules/chat/client/app/gateways/IAudioInputGateway";
+import type { IAudioInputGateway } from "./IAudioInputGateway";
 
 const STORAGE_KEY = "chat-page-audio-input-device-id";
 

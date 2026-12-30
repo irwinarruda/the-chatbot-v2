@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { WhatsAppMessageParser } from "~/modules/chat/client/parsers/WhatsAppMessageParser";
+import { parseWhatsAppMessage } from "~/modules/chat/client/parsers/WhatsAppMessageParser";
 
 describe("whatsAppMessageParser", () => {
   test("strips message envelopes and parses inline WhatsApp styles", () => {
-    const parsed = WhatsAppMessageParser.parse(
+    const parsed = parseWhatsAppMessage(
       "[Text]*Oi* _mundo_ ~riscado~ `code` ```mono```",
     );
 
@@ -37,7 +37,7 @@ describe("whatsAppMessageParser", () => {
   });
 
   test("groups WhatsApp block formats into structured blocks", () => {
-    const parsed = WhatsAppMessageParser.parse(
+    const parsed = parseWhatsAppMessage(
       [
         "Introducao",
         "- item um",
@@ -80,9 +80,7 @@ describe("whatsAppMessageParser", () => {
   });
 
   test("removes button envelopes from legacy plain text payloads", () => {
-    const parsed = WhatsAppMessageParser.parse(
-      "[Button][Sim;Nao]Escolha uma opcao",
-    );
+    const parsed = parseWhatsAppMessage("[Button][Sim;Nao]Escolha uma opcao");
 
     expect(parsed.blocks).toEqual([
       {

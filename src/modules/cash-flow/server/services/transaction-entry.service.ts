@@ -1,17 +1,17 @@
 import type { CashFlowUpdateTransactionDTO } from "~/modules/cash-flow/domain/cash-flow-commands";
 import { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-flow-transaction-type";
 import type { MonthlyExpenseItemDTO } from "~/modules/cash-flow/domain/monthly-expense-commands";
-import type { CashFlowService } from "~/modules/cash-flow/server/services/cash-flow.service";
-import type { MonthlyExpenseService } from "~/modules/cash-flow/server/services/monthly-expense.service";
-import type { TransactionClassifierService } from "~/modules/cash-flow/server/services/transaction-classifier.service";
 import type { AiModelSelectionDTO } from "~/modules/chat/domain/ai-chat";
 import type {
   InCallOrder,
   OncePerRound,
 } from "~/modules/chat/server/services/tool-executor.service";
 import { assertValid } from "~/shared/domain/domain-errors";
+import type { CashFlowService } from "./cash-flow.service";
+import type { MonthlyExpenseService } from "./monthly-expense.service";
+import type { TransactionClassifierService } from "./transaction-classifier.service";
 
-interface DescribedEntryDTO {
+type DescribedEntryDTO = {
   idUser: string;
   phoneNumber: string;
   userMessage: string;
@@ -19,20 +19,20 @@ interface DescribedEntryDTO {
   model?: AiModelSelectionDTO;
   inCallOrder?: InCallOrder;
   oncePerRound?: OncePerRound;
-}
+};
 
-interface DescribedTransactionDTO extends DescribedEntryDTO {
+type DescribedTransactionDTO = DescribedEntryDTO & {
   type: CashFlowTransactionType;
   value: number;
-}
+};
 
-interface DescribedTransferDTO extends DescribedEntryDTO {
+type DescribedTransferDTO = DescribedEntryDTO & {
   value: number;
-}
+};
 
-interface DescribedBalanceDTO extends DescribedEntryDTO {
+type DescribedBalanceDTO = DescribedEntryDTO & {
   currentBalance: number;
-}
+};
 
 export class TransactionEntryService {
   constructor(
@@ -153,7 +153,8 @@ export class TransactionEntryService {
 
   private loadLists(dto: DescribedEntryDTO) {
     const load = () => this.cashFlow.getLists(dto.phoneNumber);
-    return dto.oncePerRound?.("cash-flow-lists", load) ?? load();
+    if (!dto.oncePerRound) return load();
+    return dto.oncePerRound("cash-flow-lists", load);
   }
 }
 

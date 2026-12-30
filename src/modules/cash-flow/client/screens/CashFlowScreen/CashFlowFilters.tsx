@@ -34,17 +34,6 @@ export function CashFlowFilters({
       filters.from !== "" ||
       filters.to !== "",
   );
-
-  useEffect(() => {
-    setQuery(filters.q);
-  }, [filters.q]);
-
-  useEffect(() => {
-    if (query === filters.q) return;
-    const timeout = window.setTimeout(() => onChange({ q: query }), 300);
-    return () => window.clearTimeout(timeout);
-  }, [query, filters.q, onChange]);
-
   const advancedCount = [
     filters.type !== "all",
     filters.bankAccount !== "",
@@ -58,6 +47,16 @@ export function CashFlowFilters({
     setQuery("");
     onClear();
   }
+
+  useEffect(() => {
+    setQuery(filters.q);
+  }, [filters.q]);
+
+  useEffect(() => {
+    if (query === filters.q) return;
+    const timeout = window.setTimeout(() => onChange({ q: query }), 300);
+    return () => window.clearTimeout(timeout);
+  }, [query, filters.q, onChange]);
 
   return (
     <div className="space-y-3">

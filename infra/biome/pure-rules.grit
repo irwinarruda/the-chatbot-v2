@@ -1,0 +1,11 @@
+language js
+
+or {
+  or { `new Date()`, `Date.now()`, `Math.random()` } as $call where {
+    $filename <: r".*/server/.*",
+    $message = "No clock or chance of its own here. The constructor receives them, so a test controls them."
+  },
+  JsThrowStatement(argument = `new Error($...)`) as $call where {
+    $message = "Fail with a domain error or an AppError, so the caller knows what broke."
+  }
+} where { register_diagnostic(span = $call, message = $message) }

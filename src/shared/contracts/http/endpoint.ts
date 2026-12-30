@@ -9,12 +9,12 @@ export const HttpMethod = {
 } as const;
 export type HttpMethod = ValueOf<typeof HttpMethod>;
 
-export interface Endpoint<
+export type Endpoint<
   Params extends z.ZodType = z.ZodType,
   Body extends z.ZodType = z.ZodType,
   Result extends z.ZodType = z.ZodType,
   Query extends z.ZodType = z.ZodType,
-> {
+> = {
   method: HttpMethod;
   path: string;
   params?: Params;
@@ -22,7 +22,7 @@ export interface Endpoint<
   body?: Body;
   result?: Result;
   status?: number;
-}
+};
 
 export function defineEndpoint<
   Params extends z.ZodType = z.ZodVoid,

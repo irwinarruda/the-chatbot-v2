@@ -1,11 +1,11 @@
 import { DemoNow, mockDb } from "~/client/mock/db";
 import { NotFoundError } from "~/client/mock/NotFoundError";
-import type { IArtifactRepository } from "~/modules/artifacts/client/app/repositories/IArtifactRepository";
 import type {
   ArtifactDTO,
   ArtifactViewerDTO,
 } from "~/modules/artifacts/contracts/http/artifact";
 import type { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
+import type { IArtifactRepository } from "./IArtifactRepository";
 
 export class TestArtifactRepository implements IArtifactRepository {
   async listArtifacts() {

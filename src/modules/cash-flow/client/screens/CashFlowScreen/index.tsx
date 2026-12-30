@@ -91,6 +91,16 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
     connecting: t.errorConnecting,
   };
   const errorMessage = clientErrorMessage(error, errorMessages);
+  const netBalance = calculateCashFlowNetBalance(dashboard.bankAccountStatuses);
+  const currentMonth = getCurrentBillsMonth();
+  const monthSummary = summarizeCashFlowMonth(
+    dashboard.transactions,
+    currentMonth,
+  );
+  const monthLabel = calendarDate(`${currentMonth}-15`).toLocaleDateString(
+    prefs.locale,
+    { month: "long", timeZone: "America/Sao_Paulo" },
+  );
 
   function onOpenTransfer(id?: string) {
     clearError();
@@ -155,17 +165,6 @@ export function CashFlowScreen({ search }: { search: CashFlowSearch }) {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
-
-  const netBalance = calculateCashFlowNetBalance(dashboard.bankAccountStatuses);
-  const currentMonth = getCurrentBillsMonth();
-  const monthSummary = summarizeCashFlowMonth(
-    dashboard.transactions,
-    currentMonth,
-  );
-  const monthLabel = calendarDate(`${currentMonth}-15`).toLocaleDateString(
-    prefs.locale,
-    { month: "long", timeZone: "America/Sao_Paulo" },
-  );
 
   return (
     <AppShell

@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { assertValid } from "~/shared/domain/domain-errors";
 
-export interface MonthlyExpenseConfig {
+export type MonthlyExpenseConfig = {
   id?: string;
   idUser: string;
   name: string;
@@ -11,13 +11,13 @@ export interface MonthlyExpenseConfig {
   defaultBankAccount?: string;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredMonthlyExpenseConfig extends MonthlyExpenseConfig {
+export type RestoredMonthlyExpenseConfig = MonthlyExpenseConfig & {
   id: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class MonthlyExpense {
   id: string;

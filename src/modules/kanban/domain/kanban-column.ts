@@ -8,20 +8,20 @@ export const DEFAULT_KANBAN_COLUMN_NAMES: Record<Locale, readonly string[]> = {
   "pt-BR": ["A Fazer", "Em Andamento", "Concluído"],
 };
 
-export interface KanbanColumnConfig {
+export type KanbanColumnConfig = {
   id?: string;
   idBoard: string;
   name: string;
   position: number;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredKanbanColumnConfig extends KanbanColumnConfig {
+export type RestoredKanbanColumnConfig = KanbanColumnConfig & {
   id: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class KanbanColumn {
   id: string;

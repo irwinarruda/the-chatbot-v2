@@ -1,6 +1,5 @@
 import { DemoNow, mockDb } from "~/client/mock/db";
 import { NotFoundError } from "~/client/mock/NotFoundError";
-import type { INoteRepository } from "~/modules/notes/client/app/repositories/INoteRepository";
 import type {
   CreateNoteRequestDTO,
   NoteResponseDTO,
@@ -8,6 +7,7 @@ import type {
   SaveNoteRequestDTO,
 } from "~/modules/notes/contracts/http/note";
 import { NOTE_EXCERPT_LENGTH } from "~/modules/notes/domain/note";
+import type { INoteRepository } from "./INoteRepository";
 
 export class TestNoteRepository implements INoteRepository {
   async listNotes(search?: string) {

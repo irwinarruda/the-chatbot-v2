@@ -10,7 +10,7 @@ import type {
   DatabaseGatewaySql,
 } from "~/server/shared/database/database";
 
-interface TodoRow {
+type TodoRow = {
   id: string;
   id_user: string;
   id_source_message: string | null;
@@ -20,7 +20,7 @@ interface TodoRow {
   status: string;
   created_at: Date;
   updated_at: Date;
-}
+};
 
 class TodoDatabaseFake implements DatabaseGateway {
   readonly savedDueDates: Array<Date | null> = [];

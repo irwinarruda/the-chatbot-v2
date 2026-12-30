@@ -18,11 +18,11 @@ const Missing = "00000000-0000-4000-8000-000000000000";
 const PublicPaths = /\/auth\/(login|logout|redirect)$/;
 const Methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
-interface RouteNode {
+type RouteNode = {
   path?: string;
   file?: string;
   children?: RouteNode[];
-}
+};
 
 function webApiPaths(node: RouteNode): string[] {
   const own = node.path?.startsWith("/api/v1/web/") ? [node.path] : [];

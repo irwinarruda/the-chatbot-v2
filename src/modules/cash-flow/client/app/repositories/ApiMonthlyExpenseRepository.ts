@@ -1,5 +1,4 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { IMonthlyExpenseRepository } from "~/modules/cash-flow/client/app/repositories/IMonthlyExpenseRepository";
 import type {
   CreateMonthlyExpenseRequestDTO,
   PayMonthlyExpenseRequestDTO,
@@ -7,13 +6,14 @@ import type {
   UpdateMonthlyExpenseRequestDTO,
 } from "~/modules/cash-flow/contracts/http/monthly-expense";
 import { monthlyExpenseEndpoints } from "~/modules/cash-flow/contracts/http/monthly-expense-endpoints";
+import type { IMonthlyExpenseRepository } from "./IMonthlyExpenseRepository";
 
 export class ApiMonthlyExpenseRepository implements IMonthlyExpenseRepository {
   constructor(private readonly client: ApiClient) {}
 
   async list(month?: string) {
     return this.client.call(monthlyExpenseEndpoints.list, {
-      query: { month: month || undefined },
+      query: { month: month === "" ? undefined : month },
     });
   }
 

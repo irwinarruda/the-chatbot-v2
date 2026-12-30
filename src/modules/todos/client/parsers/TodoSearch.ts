@@ -58,8 +58,8 @@ export function normalizeTodoSearch(
 
 export function toTodoRouteSearch(search: TodoSearch): TodoSearch {
   return {
-    q: search.q || undefined,
-    dueDate: search.dueDate || undefined,
+    q: search.q === "" ? undefined : search.q,
+    dueDate: search.dueDate === "" ? undefined : search.dueDate,
     due: search.due === "all" ? undefined : search.due,
     status: search.status === DEFAULT_TODO_STATUS ? undefined : search.status,
   };

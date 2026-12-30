@@ -11,11 +11,8 @@ import {
   type ReasoningEffort,
 } from "~/modules/chat/domain/reasoning-effort";
 import type { ChatRepository } from "~/modules/chat/server/repositories/chat.repository";
-import type { AiModelService } from "~/modules/chat/server/services/ai-model.service";
-import type { ChatContextService } from "~/modules/chat/server/services/chat-context.service";
-import type { ChatDeliveryService } from "~/modules/chat/server/services/chat-delivery.service";
 import {
-  MessageLoader,
+  getMessage,
   MessageTemplate,
 } from "~/modules/chat/server/utils/message-loader";
 import type { DatabaseGateway } from "~/server/shared/database/database";
@@ -23,19 +20,22 @@ import {
   assertValid,
   ValidationException,
 } from "~/shared/domain/domain-errors";
+import type { AiModelService } from "./ai-model.service";
+import type { ChatContextService } from "./chat-context.service";
+import type { ChatDeliveryService } from "./chat-delivery.service";
 
-interface CommandTurn {
+type CommandTurn = {
   chat: Chat;
   idUser: string;
   turnId: string;
   recipient: SendMessageRecipientDTO;
   locale: MessageLocale;
-}
+};
 
-interface CommandChanges {
+type CommandChanges = {
   selectedModel?: AiModelSelectionDTO;
   previousReasoningEffort?: ReasoningEffort;
-}
+};
 
 export class ChatCommandService {
   constructor(
@@ -80,7 +80,7 @@ export class ChatCommandService {
     const supported = this.aiModels.getSupportedReasoningEfforts(model);
     const supportedReasoningEfforts = supported.join(", ");
     if (requested === undefined) {
-      const status = MessageLoader.getMessage(
+      const status = getMessage(
         MessageTemplate.EffortStatus,
         { reasoningEffort: chat.reasoningEffort, supportedReasoningEfforts },
         locale,
@@ -88,7 +88,7 @@ export class ChatCommandService {
       return this.reply(turn, status);
     }
     if (!isReasoningEffort(requested) || !supported.includes(requested)) {
-      const refusal = MessageLoader.getMessage(
+      const refusal = getMessage(
         MessageTemplate.EffortInvalid,
         {
           requestedReasoningEffort: requested,
@@ -100,7 +100,7 @@ export class ChatCommandService {
     }
     const previousReasoningEffort = chat.reasoningEffort;
     chat.setReasoningEffort(requested);
-    const confirmation = MessageLoader.getMessage(
+    const confirmation = getMessage(
       MessageTemplate.EffortUpdated,
       { reasoningEffort: requested },
       locale,
@@ -119,7 +119,7 @@ export class ChatCommandService {
     );
     let template: MessageTemplate = MessageTemplate.CompactUnavailable;
     if (isCompacted) template = MessageTemplate.CompactCompleted;
-    const responseText = MessageLoader.getMessage(template, undefined, locale);
+    const responseText = getMessage(template, undefined, locale);
     await this.delivery.sendTextMessage(recipient, responseText, chat, {
       turnId,
       audience: MessageAudience.Channel,
@@ -141,7 +141,7 @@ export class ChatCommandService {
       if (locale === MessageLocale.En) availableModelIds = "none";
     }
     if (requestedModelId === undefined) {
-      const status = MessageLoader.getMessage(
+      const status = getMessage(
         MessageTemplate.ModelStatus,
         { activeModelId: activeModel.model, availableModelIds },
         locale,
@@ -152,7 +152,7 @@ export class ChatCommandService {
       (model) => model.model === requestedModelId,
     );
     if (candidates.length !== 1) {
-      const refusal = MessageLoader.getMessage(
+      const refusal = getMessage(
         MessageTemplate.ModelInvalid,
         {
           activeModelId: activeModel.model,
@@ -180,7 +180,7 @@ export class ChatCommandService {
         effortResetNote = `Reasoning effort was reset to ${fallbackEffort} for this model.`;
       }
     }
-    const confirmation = MessageLoader.getMessage(
+    const confirmation = getMessage(
       MessageTemplate.ModelUpdated,
       { activeModelId: selectedModel.model, effortResetNote },
       locale,

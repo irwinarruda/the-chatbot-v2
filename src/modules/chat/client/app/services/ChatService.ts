@@ -4,8 +4,9 @@ import { type ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
+import { ChatErrorCode } from "~/modules/chat/client/app/entities/ChatErrorCode";
 import type { ChatProgress } from "~/modules/chat/client/app/entities/ChatProgress";
 import type { ChatProgressListener } from "~/modules/chat/client/app/repositories/IChatRepository";
 import {
@@ -18,15 +19,6 @@ import type {
   WebChatDTO,
 } from "~/modules/chat/contracts/http/chat";
 import { ReasoningEffort } from "~/modules/chat/domain/reasoning-effort";
-
-export const ChatErrorCode = {
-  Loading: "loading",
-  LoadingOlder: "loadingOlder",
-  Sending: "sending",
-  Unanswered: "unanswered",
-  Microphone: "microphone",
-} as const;
-export type ChatErrorCode = ValueOf<typeof ChatErrorCode>;
 
 type ChatMessageContent = Omit<ChatMessageDTO, "id" | "userType" | "createdAt">;
 
@@ -80,6 +72,7 @@ export type ChatService = {
   hasOlderChatMessages: boolean;
 
   setChatInput(input: string): void;
+  showChatError(error: ChatErrorCode): void;
   clearChatError(): void;
   bootstrapChat(): Promise<"ok" | "error" | "unauthorized" | "not_registered">;
   refreshChat(): Promise<void>;
@@ -123,6 +116,9 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
     })),
     setChatInput(input) {
       set({ chatInput: input });
+    },
+    showChatError(chatError) {
+      set({ chatError });
     },
     clearChatError() {
       set({ chatError: undefined });
@@ -173,13 +169,13 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
         get();
       if (olderChatCursor === undefined || isLoadingOlderChatMessages) return;
       const request = ++requests.olderPage;
-      set({
-        isLoadingOlderChatMessages: true,
-        hasLoadedOlderChatMessages: false,
-        chatError:
-          chatError === ChatErrorCode.LoadingOlder ? undefined : chatError,
-      });
       try {
+        set({
+          isLoadingOlderChatMessages: true,
+          hasLoadedOlderChatMessages: false,
+          chatError:
+            chatError === ChatErrorCode.LoadingOlder ? undefined : chatError,
+        });
         const older = await container
           .get("IChatRepository")
           .getChat(olderChatCursor);
@@ -280,7 +276,7 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
 };
 
 async function _sendTextMessage(
-  set: SetApp,
+  set: SetOwn<ChatService>,
   get: () => AppServices,
   requests: ChatRequests,
   type: ChatMessageDTO["type"],
@@ -301,7 +297,7 @@ async function _sendTextMessage(
 }
 
 async function _submitMessage(
-  set: SetApp,
+  set: SetOwn<ChatService>,
   get: () => AppServices,
   requests: ChatRequests,
   content: ChatMessageContent,
@@ -469,7 +465,7 @@ async function _readUntilLoadedMessages(
   }
 }
 
-function _applyChatSnapshot(set: SetApp, chat: ChatSnapshot) {
+function _applyChatSnapshot(set: SetOwn<ChatService>, chat: ChatSnapshot) {
   set((state) => ({
     ..._mergeSnapshot(state, chat),
     chatResponseProgress: undefined,

@@ -40,8 +40,8 @@ export class AiModelPreferenceRepository {
   }
 }
 
-interface DbAiModelPreference {
+type DbAiModelPreference = {
   id_user: string;
   provider_id: string;
   model_id: string;
-}
+};

@@ -343,7 +343,7 @@ export function KanbanScreen({ search }: { search: KanbanSearch }) {
         columns={kanbanColumns}
         defaultColumnId={kanbanColumns[0]?.id}
         isSubmitting={isKanbanSubmitting}
-        mode="create"
+        isCreate
         onClose={() => setIsCreateCardOpen(false)}
         onCreate={onCreateCardFromDialog}
         onCreateTag={createKanbanTag}

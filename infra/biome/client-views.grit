@@ -1,0 +1,82 @@
+language js
+
+or {
+  or { `useApp()`, `useApp.getState()` } as $read where {
+    register_diagnostic(
+      span = $read,
+      message = "A view selects what it renders: useApp((state) => state.todos)."
+    )
+  },
+  `useApp(($state) => $selected)` as $read where {
+    $selected <: or {
+      `$state`,
+      JsParenthesizedExpression(),
+      JsObjectExpression(),
+      JsArrayExpression()
+    },
+    register_diagnostic(
+      span = $read,
+      message = "Select one value for each useApp. A new object or the whole store redraws on every change."
+    )
+  },
+  JsFunctionDeclaration(id = $name) where {
+    $name <: r"handle[A-Z].*",
+    register_diagnostic(
+      span = $name,
+      message = "Name a handler on{Name}{Event}, as in onTodoCreate."
+    )
+  },
+  JsFunctionDeclaration(id = $name, body = $body) where {
+    $name <: r"[A-Z].*|use[A-Z].*",
+    or {
+      and {
+        $body <: r"(?s).*[^\n{]\n  return .*",
+        register_diagnostic(
+          span = $name,
+          message = "Leave a blank line before the return of a component."
+        )
+      },
+      and {
+        $body <: r"(?s).*\n  (?:async )?function .*\n  (?:const|let) .*",
+        register_diagnostic(
+          span = $name,
+          message = "In a component, variables come before functions."
+        )
+      },
+      and {
+        $body <: r"(?s).*\n  use(?:Layout)?Effect\(.*\n  (?:const|let|function|async function) .*",
+        register_diagnostic(
+          span = $name,
+          message = "In a component, effects come last, right before the return."
+        )
+      }
+    }
+  },
+  JsxElement() as $element where {
+    not $element <: within JsxElement() as $parent where {
+      not $parent <: $element
+    },
+    $element <: r"(?s).*\n[ \t]*\r?\n.*",
+    register_diagnostic(
+      span = $element,
+      message = "Leave no empty line inside JSX."
+    )
+  },
+  JsxExpressionChild(
+    expression = JsConditionalExpression(consequent = $then, alternate = $else)
+  ) as $child where {
+    or { $then <: r"null|undefined", $else <: r"null|undefined" },
+    register_diagnostic(
+      span = $child,
+      message = "With nothing to render on one side, write {isShown && <Panel />}."
+    )
+  },
+  JsCallExpression(callee = $callee) as $call where {
+    $callee <: r"(?:React\.)?(?:useMemo|useCallback|memo)",
+    not $filename <: r".*/ChatScreen/.*",
+    register_diagnostic(
+      span = $callee,
+      message = "React Compiler memoizes. Only a view that opts out of it does so by hand."
+    )
+  }
+}

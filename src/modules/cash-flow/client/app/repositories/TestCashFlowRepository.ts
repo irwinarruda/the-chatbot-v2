@@ -1,9 +1,9 @@
 import { mockDb } from "~/client/mock/db";
-import type { ICashFlowRepository } from "~/modules/cash-flow/client/app/repositories/ICashFlowRepository";
 import type {
   CashFlowTransactionResponseDTO,
   CreateCashFlowTransactionRequestDTO,
 } from "~/modules/cash-flow/contracts/http/cash-flow";
+import type { ICashFlowRepository } from "./ICashFlowRepository";
 
 export class TestCashFlowRepository implements ICashFlowRepository {
   async load() {

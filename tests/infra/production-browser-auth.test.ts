@@ -5,13 +5,13 @@ import { Jwt } from "~/modules/identity/server/utils/jwt";
 
 const JWT_SECRET = "production-browser-auth-test-secret";
 
-interface ProductionBrowserAuthModule {
+type ProductionBrowserAuthModule = {
   createProductionWebAuthCookie(options: {
     values: Record<string, string>;
   }): Promise<ProductionBrowserAuthResult>;
-}
+};
 
-interface ProductionBrowserAuthResult {
+type ProductionBrowserAuthResult = {
   url: string;
   cookie: {
     name: string;
@@ -23,7 +23,7 @@ interface ProductionBrowserAuthResult {
     sameSite: string;
     expires: number;
   };
-}
+};
 
 describe("production browser authentication", () => {
   test("refreshes an expired current-contract token into a production cookie", async () => {

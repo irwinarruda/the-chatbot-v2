@@ -4,20 +4,20 @@ import { KanbanTagColor } from "./kanban-tag-color";
 
 export const MAX_KANBAN_TAG_NAME_LENGTH = 40;
 
-export interface KanbanTagConfig {
+export type KanbanTagConfig = {
   id?: string;
   idBoard: string;
   name: string;
   color: KanbanTagColor;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredKanbanTagConfig extends KanbanTagConfig {
+export type RestoredKanbanTagConfig = KanbanTagConfig & {
   id: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class KanbanTag {
   id: string;

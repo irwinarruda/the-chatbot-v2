@@ -1,5 +1,4 @@
-import type { WebAuthTokenPayloadDTO } from "~/modules/identity/contracts/http/identity";
-import { BsuidUtils } from "~/modules/identity/domain/bsuid";
+import { hasLetter } from "~/modules/identity/domain/bsuid";
 import {
   AppLoginChallengePattern,
   type GoogleLoginResultDTO,
@@ -8,7 +7,7 @@ import {
   type GoogleUserInfoDTO,
   type WebGoogleLoginResultDTO,
 } from "~/modules/identity/domain/google-auth";
-import { PhoneNumberUtils } from "~/modules/identity/domain/phone-number";
+import { addDigitNine } from "~/modules/identity/domain/phone-number";
 import { shortenUserName, User } from "~/modules/identity/domain/user";
 import type { AuthGateway } from "~/modules/identity/server/gateways/auth";
 import type {
@@ -29,11 +28,18 @@ import { assertValid } from "~/shared/domain/domain-errors";
 
 const APP_LOGIN_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 
-interface GoogleSignInDTO {
+type GoogleSignInDTO = {
   user: User;
   channelAddress: string;
   isNewUser: boolean;
-}
+};
+
+type WebAuthTokenPayload = {
+  userId: string;
+  email: string;
+  phoneNumber?: string;
+  purpose: "web-auth";
+};
 
 export class AuthService {
   constructor(
@@ -139,16 +145,16 @@ export class AuthService {
     await this.saveTokens(user, tokens);
   }
 
-  async verifyWebToken(token: string): Promise<WebAuthTokenPayloadDTO> {
+  async verifyWebToken(token: string): Promise<WebAuthTokenPayload> {
     if (!token) {
       throw new UnauthorizedException(
         "Authentication required",
         "Please log in to continue.",
       );
     }
-    let payload: WebAuthTokenPayloadDTO;
+    let payload: WebAuthTokenPayload;
     try {
-      payload = await this.jwt.verify<WebAuthTokenPayloadDTO>(token);
+      payload = await this.jwt.verify<WebAuthTokenPayload>(token);
     } catch {
       throw new UnauthorizedException(
         "Invalid or expired authentication token",
@@ -226,10 +232,8 @@ export class AuthService {
         "Log in with the correct Google account and try again.",
       );
     }
-    const isBsuid = BsuidUtils.containsLetter(channelAddress);
-    const phoneNumber = isBsuid
-      ? undefined
-      : PhoneNumberUtils.addDigitNine(channelAddress);
+    const isBsuid = hasLetter(channelAddress);
+    const phoneNumber = isBsuid ? undefined : addDigitNine(channelAddress);
     if (!user) {
       const newUser = new User(
         shortenUserName(userinfo.name),

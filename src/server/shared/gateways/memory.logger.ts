@@ -1,8 +1,4 @@
-import type {
-  LogAttributes,
-  LogEventDTO,
-  LoggerGateway,
-} from "~/server/shared/gateways/logger";
+import type { LogAttributes, LogEventDTO, LoggerGateway } from "./logger";
 
 export class MemoryLoggerGateway implements LoggerGateway {
   readonly events: LogEventDTO[] = [];

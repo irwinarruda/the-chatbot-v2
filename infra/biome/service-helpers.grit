@@ -1,16 +1,26 @@
 language js
 
 or {
-  JsFunctionDeclaration() as $helper,
+  JsFunctionDeclaration(id = $name) as $helper where {
+    not $helper <: within or { JsExport(), JsFunctionBody() },
+    not $name <: r"_.*",
+    $message = "A private helper of a service starts with _, as in _submit."
+  },
+  JsFunctionDeclaration() as $helper where {
+    $helper <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
+    $message = "Put a helper below the service, as in _submit(set, get, requests). Pass it what it needs, state of the creator too."
+  },
   JsVariableDeclarator(
     initializer = JsInitializerClause(
       expression = or { JsArrowFunctionExpression(), JsFunctionExpression() }
     )
-  ) as $helper
-} where {
-  $helper <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
-  register_diagnostic(
-    span = $helper,
-    message = "Put a helper below the service, as in _submit(set, get, requests). Pass it what it needs, state of the creator too."
-  )
-}
+  ) as $helper where {
+    $helper <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
+    $message = "Put a helper below the service, as in _submit(set, get, requests). Pass it what it needs, state of the creator too."
+  },
+  JsVariableDeclarator(variable_annotation = $type) as $helper where {
+    $type <: r"(?s):\s*ServiceCreator<.*",
+    $program <: r"(?s)(?:.*\n)?(?:export )?(?:async )?function .*: ServiceCreator<.*",
+    $message = "The service comes first and its helpers below it."
+  }
+} where { register_diagnostic(span = $helper, message = $message) }

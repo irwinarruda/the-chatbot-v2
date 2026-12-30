@@ -10,7 +10,7 @@ import {
 } from "~/modules/mcp/contracts/http/oauth-mapper";
 import { OAuthException } from "~/modules/mcp/server/services/mcp-oauth.service";
 import { getServer } from "~/server/production";
-import { Http } from "~/server/shared/http/utils/http";
+import { jsonResponse } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
 import { getWebAuthToken } from "~/server/shared/http/utils/web-auth-cookie";
 import { requireWebUser } from "~/server/shared/http/utils/web-user";
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/v1/web/oauth/authorize")({
           parsed.data,
           getWebAuthToken(request),
         );
-        return Http.json(
+        return jsonResponse(
           toOAuthConsentPromptResponse({
             clientName: prompt.client.name,
             redirectHost: new URL(parsed.data.redirect_uri).host,
@@ -61,7 +61,7 @@ export const Route = createFileRoute("/api/v1/web/oauth/authorize")({
           decision === "approve"
             ? await mcpOAuth.approveAuthorization(id, authorization)
             : await mcpOAuth.denyAuthorization(authorization);
-        return Http.json(toOAuthConsentDecisionResponse(redirectUrl), {
+        return jsonResponse(toOAuthConsentDecisionResponse(redirectUrl), {
           headers: { "Cache-Control": "no-store" },
         });
       },

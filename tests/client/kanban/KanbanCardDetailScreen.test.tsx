@@ -159,7 +159,7 @@ describe("a due date whose year has five digits", () => {
       <KanbanCardDetailDialog
         columns={kanbanColumns}
         isSubmitting={false}
-        mode="create"
+        isCreate
         onClose={onClose}
         onCreateTag={vi.fn()}
         open

@@ -1,5 +1,4 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { ICashFlowRepository } from "~/modules/cash-flow/client/app/repositories/ICashFlowRepository";
 import {
   type CashFlowTransactionResponseDTO,
   type CreateCashFlowTransactionRequestDTO,
@@ -9,6 +8,7 @@ import {
 } from "~/modules/cash-flow/contracts/http/cash-flow";
 import { cashFlowEndpoints } from "~/modules/cash-flow/contracts/http/cash-flow-endpoints";
 import type { SaveCashFlowTransferRequestDTO } from "~/modules/cash-flow/contracts/http/cash-flow-transfer";
+import type { ICashFlowRepository } from "./ICashFlowRepository";
 
 export class ApiCashFlowRepository implements ICashFlowRepository {
   constructor(private readonly client: ApiClient) {}

@@ -250,7 +250,7 @@ function toExpense(row: DbMonthlyExpense): MonthlyExpense {
   });
 }
 
-interface DbMonthlyExpense {
+type DbMonthlyExpense = {
   id: string;
   id_user: string;
   name: string;
@@ -260,8 +260,8 @@ interface DbMonthlyExpense {
   default_bank_account: string | null;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbMonthlyExpenseItem extends DbMonthlyExpense {
+type DbMonthlyExpenseItem = DbMonthlyExpense & {
   paid_at: Date | null;
-}
+};

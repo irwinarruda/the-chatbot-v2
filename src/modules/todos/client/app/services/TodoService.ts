@@ -4,7 +4,7 @@ import { ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
 import { keepIfEqual } from "~/client/shared/utils/keepIfEqual";
 import {
@@ -24,14 +24,14 @@ export const TodoErrorCode = {
 } as const;
 export type TodoErrorCode = ValueOf<typeof TodoErrorCode>;
 
-export interface TodoInput {
+export type TodoInput = {
   name: string;
   description: string;
   dueDate?: string | null;
   status: TodoStatusDTO;
-}
+};
 
-export interface TodoService {
+export type TodoService = {
   todos: TodoDTO[];
   selectedTodo?: TodoDTO;
   hasSelectedTodoError: boolean;
@@ -54,7 +54,7 @@ export interface TodoService {
   setTodoStatus(id: string, status: TodoStatusDTO): Promise<void>;
   deleteTodo(id: string): Promise<boolean>;
   clearTodoError(): void;
-}
+};
 
 type TodoRequests = {
   generation: number;
@@ -255,7 +255,7 @@ export const createTodoService: ServiceCreator<TodoService> = (set, get) => {
 };
 
 async function _submit<T>(
-  set: SetApp,
+  set: SetOwn<TodoService>,
   get: () => AppServices,
   requests: TodoRequests,
   errorCode: TodoErrorCode,
@@ -285,7 +285,7 @@ async function _submit<T>(
 }
 
 async function _saveTodoStatus(
-  set: SetApp,
+  set: SetOwn<TodoService>,
   get: () => AppServices,
   requests: TodoRequests,
   todo: TodoDTO,
@@ -357,7 +357,7 @@ async function _saveTodoStatus(
 }
 
 async function _refreshTodos(
-  set: SetApp,
+  set: SetOwn<TodoService>,
   get: () => AppServices,
   requests: TodoRequests,
 ) {
@@ -389,7 +389,7 @@ async function _refreshTodos(
 }
 
 function _reconcileTodos(
-  set: SetApp,
+  set: SetOwn<TodoService>,
   get: () => AppServices,
   requests: TodoRequests,
   previousListRequest: number,
@@ -403,7 +403,7 @@ function _reconcileTodos(
 }
 
 function _replaceSelectedTodo(
-  set: SetApp,
+  set: SetOwn<TodoService>,
   get: () => AppServices,
   requests: TodoRequests,
   id: string,

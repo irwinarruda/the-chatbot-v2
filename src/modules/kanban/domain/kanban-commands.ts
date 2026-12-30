@@ -11,38 +11,38 @@ export const KanbanCardPlacement = {
 
 export type KanbanCardPlacement = ValueOf<typeof KanbanCardPlacement>;
 
-export interface KanbanBoardSnapshotDTO {
+export type KanbanBoardSnapshotDTO = {
   board: KanbanBoard;
   columns: KanbanColumn[];
   tags: KanbanTag[];
   cards: KanbanCard[];
-}
+};
 
-export interface KanbanCardPositionDTO {
+export type KanbanCardPositionDTO = {
   id: string;
   columnId: string;
   position: number;
-}
+};
 
-export interface KanbanCardChangeDTO {
+export type KanbanCardChangeDTO = {
   card: KanbanCard;
   positions: KanbanCardPositionDTO[];
-}
+};
 
-export interface CreateKanbanTagDTO {
+export type CreateKanbanTagDTO = {
   idUser: string;
   name: string;
   color: KanbanTagColor;
-}
+};
 
-export interface UpdateKanbanTagDTO {
+export type UpdateKanbanTagDTO = {
   idUser: string;
   id: string;
   name?: string;
   color?: KanbanTagColor;
-}
+};
 
-export interface CreateKanbanCardDTO {
+export type CreateKanbanCardDTO = {
   idUser: string;
   columnId: string;
   title: string;
@@ -50,9 +50,9 @@ export interface CreateKanbanCardDTO {
   dueDate?: Date;
   tagIds?: string[];
   placement?: KanbanCardPlacement;
-}
+};
 
-export interface UpdateKanbanCardDTO {
+export type UpdateKanbanCardDTO = {
   idUser: string;
   id: string;
   title?: string;
@@ -60,11 +60,11 @@ export interface UpdateKanbanCardDTO {
   dueDate?: Date | null;
   columnId?: string;
   tagIds?: string[];
-}
+};
 
-export interface MoveKanbanCardDTO {
+export type MoveKanbanCardDTO = {
   idUser: string;
   id: string;
   columnId: string;
   position: number;
-}
+};

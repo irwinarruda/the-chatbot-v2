@@ -1,11 +1,11 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { ITodoRepository } from "~/modules/todos/client/app/repositories/ITodoRepository";
 import type { TodoSearch } from "~/modules/todos/client/parsers/TodoSearch";
 import type {
   CreateTodoRequestDTO,
   SaveTodoRequestDTO,
 } from "~/modules/todos/contracts/http/todo";
 import { todoEndpoints } from "~/modules/todos/contracts/http/todo-endpoints";
+import type { ITodoRepository } from "./ITodoRepository";
 
 const requestTimeoutMs = 15_000;
 
@@ -15,8 +15,8 @@ export class ApiTodoRepository implements ITodoRepository {
   async listTodos({ q, dueDate, due, status }: TodoSearch = {}) {
     const { todos } = await this.client.call(todoEndpoints.list, {
       query: {
-        q: q || undefined,
-        dueDate: dueDate || undefined,
+        q: q === "" ? undefined : q,
+        dueDate: dueDate === "" ? undefined : dueDate,
         due: due === "all" ? undefined : due,
         status: status === "all" ? undefined : status,
       },

@@ -11,7 +11,7 @@ import { OAuthException } from "~/modules/mcp/server/services/mcp-oauth.service"
 import { getServer } from "~/server/production";
 import { corsPreflight, withCors } from "~/server/shared/http/utils/cors";
 import { parseFormRequest } from "~/server/shared/http/utils/form-request";
-import { Http } from "~/server/shared/http/utils/http";
+import { jsonResponse } from "~/server/shared/http/utils/http";
 
 export const Route = createFileRoute("/api/v1/oauth/token")({
   server: {
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/v1/oauth/token")({
           const tokens = await getServer().services.mcpOAuth.exchangeToken(
             parsed.data,
           );
-          const response = Http.json(toOAuthTokenResponse(tokens));
+          const response = jsonResponse(toOAuthTokenResponse(tokens));
           response.headers.set("Cache-Control", "no-store");
           return withCors(response);
         } catch (error) {
@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/v1/oauth/token")({
 });
 
 function oauthError(error: OAuthErrorCode, description: string): Response {
-  const response = Http.json(toOAuthErrorResponse(error, description), {
+  const response = jsonResponse(toOAuthErrorResponse(error, description), {
     status: 400,
   });
   response.headers.set("Cache-Control", "no-store");

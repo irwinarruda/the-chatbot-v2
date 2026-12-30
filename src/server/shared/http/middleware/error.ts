@@ -1,7 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getServer } from "~/server/production";
-import { loggingMiddleware } from "~/server/shared/http/middleware/logging";
 import { createApiErrorResponse } from "~/server/shared/http/utils/api-error-response";
+import { loggingMiddleware } from "./logging";
 
 export const errorMiddleware = createMiddleware({
   type: "request",

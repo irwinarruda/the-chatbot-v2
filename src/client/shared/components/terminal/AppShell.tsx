@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, type LinkProps, useRouter } from "@tanstack/react-router";
 import {
   Ellipsis,
   House,
@@ -43,7 +43,8 @@ import { PalettePicker } from "./PalettePicker";
 import { TerminalChromeButton } from "./TerminalChromeButton";
 import { TerminalResponsiveOverlay } from "./TerminalResponsiveOverlay";
 
-export type AppPath =
+export type AppPath = Extract<
+  LinkProps["to"],
   | "/"
   | "/privacy"
   | "/chat"
@@ -53,7 +54,8 @@ export type AppPath =
   | "/artifacts"
   | "/cash-flow"
   | "/bills"
-  | "/connected-apps";
+  | "/connected-apps"
+>;
 
 type AppNavLink = {
   href: AppPath;
@@ -222,33 +224,6 @@ export function AppShell({
     favo: "Favo theme",
     lila: "Lila theme",
   };
-
-  async function onLocaleToggle() {
-    await toggleLocale();
-    void router.invalidate();
-  }
-
-  function onNavigationOpen() {
-    setIsNavigationOpen(true);
-  }
-
-  function onNavigationChange(open: boolean) {
-    setIsNavigationOpen(open);
-  }
-
-  function onNavigationSelect() {
-    setIsNavigationOpen(false);
-  }
-
-  async function onLogout() {
-    setIsNavigationOpen(false);
-    await logout().catch(keepErrorInSession);
-  }
-
-  useEffect(() => {
-    if (showLogout) confirmWebAccess();
-  }, [showLogout]);
-
   const privacyControl = (
     <MonetaryPrivacyControl
       hideLabel={
@@ -288,6 +263,32 @@ export function AppShell({
       <AlertDescription>{sessionErrorMessage}</AlertDescription>
     </Alert>
   );
+
+  async function onLocaleToggle() {
+    await toggleLocale();
+    void router.invalidate();
+  }
+
+  function onNavigationOpen() {
+    setIsNavigationOpen(true);
+  }
+
+  function onNavigationChange(open: boolean) {
+    setIsNavigationOpen(open);
+  }
+
+  function onNavigationSelect() {
+    setIsNavigationOpen(false);
+  }
+
+  async function onLogout() {
+    setIsNavigationOpen(false);
+    await logout().catch(keepErrorInSession);
+  }
+
+  useEffect(() => {
+    if (showLogout) confirmWebAccess();
+  }, [showLogout]);
 
   if (!shouldShowNavigation) {
     return (

@@ -8,7 +8,7 @@ import type {
   TransactionDTO,
 } from "~/modules/cash-flow/domain/cash-flow-transaction";
 
-export interface CashFlowSpreadsheetGateway {
+export type CashFlowSpreadsheetGateway = {
   saveTransfer(
     dto: SaveSpreadsheetTransferDTO,
     shouldReplace: boolean,
@@ -36,4 +36,4 @@ export interface CashFlowSpreadsheetGateway {
     sheetConfig: SheetConfigDTO,
     date: Date,
   ): Promise<BankAccountStatusDTO[]>;
-}
+};

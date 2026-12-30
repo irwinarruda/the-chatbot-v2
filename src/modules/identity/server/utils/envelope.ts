@@ -3,11 +3,11 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 const algorithm = "aes-256-gcm";
 const nonceBytes = 12;
 
-export interface Envelope {
+export type Envelope = {
   nonce: string;
   ciphertext: string;
   authenticationTag: string;
-}
+};
 
 export function seal(
   key: Buffer,

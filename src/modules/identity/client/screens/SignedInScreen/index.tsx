@@ -3,12 +3,13 @@ import { CircleCheck } from "lucide-react";
 import { AppShell } from "~/client/shared/components/terminal/AppShell";
 import { Button } from "~/client/shared/components/ui/button";
 import { useDictionary } from "~/client/shared/hooks/useDictionary";
+import type { Dictionary } from "~/client/shared/i18n/dictionary";
 import { AuthCard } from "~/modules/identity/client/components/AuthCard";
 
 export function SignedInScreen({
   page,
 }: {
-  page: "alreadySignedInPage" | "thankYouPage";
+  page: Extract<keyof Dictionary, "alreadySignedInPage" | "thankYouPage">;
 }) {
   const dictionary = useDictionary();
   const t = dictionary[page];

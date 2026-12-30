@@ -7,9 +7,9 @@ import type {
   SendInteractiveButtonMessageDTO,
   SendTextMessageDTO,
 } from "~/modules/chat/domain/messaging";
-import { WhatsAppTextChunker } from "~/modules/chat/server/utils/whatsapp-text-chunker";
-import { BsuidUtils } from "~/modules/identity/domain/bsuid";
-import { PhoneNumberUtils } from "~/modules/identity/domain/phone-number";
+import { chunkWhatsAppText } from "~/modules/chat/server/utils/whatsapp-text-chunker";
+import { hasLetter } from "~/modules/identity/domain/bsuid";
+import { addDigitNine } from "~/modules/identity/domain/phone-number";
 import type { WhatsAppConfig } from "~/server/shared/config/config";
 import type { WhatsAppMessagingGateway } from "./whatsapp-messaging";
 
@@ -63,7 +63,7 @@ export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
   constructor(private readonly config: WhatsAppConfig) {}
 
   async sendTextMessage(dto: SendTextMessageDTO): Promise<void> {
-    const chunks = WhatsAppTextChunker.chunk(dto.text);
+    const chunks = chunkWhatsAppText(dto.text);
     for (const chunk of chunks) {
       const response = await fetch(
         `${this.baseUrl}/${this.config.version}/${this.config.phoneNumberId}/messages`,
@@ -159,7 +159,7 @@ export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
     const bsuid = message.from_user_id ?? contact?.user_id;
     let phoneNumber: string | undefined;
     if (contact?.wa_id) {
-      phoneNumber = PhoneNumberUtils.addDigitNine(contact.wa_id);
+      phoneNumber = addDigitNine(contact.wa_id);
     }
     const fromAddress = phoneNumber ?? bsuid;
     if (!fromAddress) return undefined;
@@ -238,7 +238,7 @@ export class MetaWhatsAppMessagingGateway implements WhatsAppMessagingGateway {
   }
 
   private getRecipientPayload(toAddress: string) {
-    if (BsuidUtils.containsLetter(toAddress)) {
+    if (hasLetter(toAddress)) {
       return {
         recipient_type: "individual",
         recipient: toAddress,

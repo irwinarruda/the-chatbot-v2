@@ -41,12 +41,13 @@
         "useExhaustiveDependencies": "off"
       },
       "complexity": {
-        "noStaticOnlyClass": "off"
+        "noStaticOnlyClass": "error"
       },
       "style": {
         "noDescendingSpecificity": "off",
         "noEnum": "error",
         "noNestedTernary": "error",
+        "useConst": "error",
         "useNodejsImportProtocol": "error"
       },
       "security": {
@@ -92,6 +93,10 @@
       "linter": {
         "rules": {
           "nursery": {
+            "useNullishCoalescing": {
+              "level": "error",
+              "fix": "none"
+            },
             "useConsistentFunctionStyle": {
               "level": "error",
               "options": {
@@ -446,6 +451,27 @@
       }
     },
     {
+      "includes": [
+        "src/modules/*/server/{controllers,services,repositories}/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Bun": "Only a gateway reaches the outside.",
+                  "fetch": "Only a gateway reaches the outside.",
+                  "process": "Only a gateway reaches the outside."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/{client,modules/*/client}/**"],
       "linter": {
         "rules": {
@@ -476,9 +502,10 @@
                       "~/client/**/components/**",
                       "~/modules/*/client/**/components/**",
                       "~/client/routes/**",
-                      "~/modules/*/client/routes/**"
+                      "~/modules/*/client/routes/**",
+                      "~/client/shared/{hooks,i18n}/**"
                     ],
-                    "message": "Everything under app/ is free of React, TanStack and views."
+                    "message": "Everything under app/ is free of React, TanStack and views, their copy included."
                   },
                   {
                     "group": ["~/client/shared/stores/**"],
@@ -519,6 +546,10 @@
                       "~/client/{shared,libs}/container/**"
                     ],
                     "message": "A view reads and acts through useApp, never through a repository, gateway or the container."
+                  },
+                  {
+                    "group": ["~/{client,modules/*/client}/**/screens/*/**"],
+                    "message": "What sits beside a screen is private to it. Move what two screens share to components/."
                   }
                 ]
               }
@@ -551,8 +582,9 @@
     },
     {
       "includes": [
-        "src/{client,modules/*/client}/**/app/{services,repositories,gateways}/**",
-        "src/modules/*/client/components/**",
+        "src/client/shared/app/gateways/ApiClient.ts",
+        "src/{client,modules/*/client}/**/app/entities/**",
+        "src/modules/*/client/{components,parsers}/**",
         "src/client/shared/components/{*,terminal/*}.tsx"
       ],
       "linter": {
@@ -574,10 +606,47 @@
       "linter": {
         "rules": {
           "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "document": "A service reaches the browser through a gateway.",
+                  "fetch": "A service reaches the backend through a repository.",
+                  "localStorage": "A service reaches the browser through a gateway.",
+                  "navigator": "A service reaches the browser through a gateway.",
+                  "sessionStorage": "A service reaches the browser through a gateway.",
+                  "window": "A service reaches the browser through a gateway."
+                }
+              }
+            },
             "useConsistentMethodSignatures": {
               "level": "error",
               "options": {
                 "style": "method"
+              }
+            },
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "match": "[A-Z][A-Za-z0-9]*Service.ts"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/{client,modules/*/client}/**/app/{repositories,gateways}/**",
+        "!src/client/shared/app/gateways/ApiClient.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "match": "(?:I|Api|Browser|Cookie|Storage|Test)[A-Z][A-Za-z0-9]*(?:Repository|Gateway).ts"
               }
             }
           }
@@ -639,12 +708,19 @@
       ]
     },
     {
-      "path": "./infra/biome/closed-sets.grit",
+      "path": "./infra/biome/pure-rules.grit",
       "includes": [
         "src/{modules/*,shared}/{domain,contracts}/**",
-        "src/{server,modules/*/server}/**",
-        "src/{client,modules/*/client}/**/app/**"
+        "src/modules/*/server/{controllers,services,repositories}/**"
       ]
+    },
+    {
+      "path": "./infra/biome/same-folder.grit",
+      "includes": ["src/**", "!src/routeTree.gen.ts"]
+    },
+    {
+      "path": "./infra/biome/closed-sets.grit",
+      "includes": ["src/**", "!src/client/shared/components/ui/**"]
     },
     {
       "path": "./infra/biome/method-syntax.grit",
@@ -678,6 +754,10 @@
       "includes": ["src/**"]
     },
     {
+      "path": "./infra/biome/dto-schemas.grit",
+      "includes": ["src/{modules/*,shared}/contracts/**"]
+    },
+    {
       "path": "./infra/biome/no-color-literals.grit",
       "includes": ["src/{client,modules/*/client}/**/*.{ts,tsx}"]
     },
@@ -689,8 +769,47 @@
       ]
     },
     {
-      "path": "./infra/biome/narrow-store.grit",
-      "includes": ["src/{client,modules/*/client}/**/{screens,components}/**"]
+      "path": "./infra/biome/client-views.grit",
+      "includes": [
+        "src/{client,modules/*/client}/**/{screens,components}/**",
+        "!src/client/shared/components/ui/**"
+      ]
+    },
+    {
+      "path": "./infra/biome/service-state.grit",
+      "includes": [
+        "src/{client,modules/*/client}/**/app/services/**",
+        "src/client/shared/stores/**"
+      ]
+    },
+    {
+      "path": "./infra/biome/functions.grit",
+      "includes": [
+        "src/**",
+        "infra/**/*.ts",
+        "!src/client/shared/components/ui/**"
+      ]
+    },
+    {
+      "path": "./infra/biome/type-shapes.grit",
+      "includes": [
+        "src/**",
+        "tests/**",
+        "infra/**/*.ts",
+        "!src/{global.d,routeTree.gen}.ts"
+      ]
+    },
+    {
+      "path": "./infra/biome/repositories.grit",
+      "includes": ["src/modules/*/server/repositories/**"]
+    },
+    {
+      "path": "./infra/biome/awaited-rejects.grit",
+      "includes": ["tests/**"]
+    },
+    {
+      "path": "./infra/biome/test-queries.grit",
+      "includes": ["tests/**"]
     },
     {
       "path": "./infra/biome/placement.grit",

@@ -1,6 +1,6 @@
-import type { IPrefsGateway } from "~/client/shared/app/gateways/IPrefsGateway";
 import type { PrefsDTO } from "~/shared/contracts/http/prefs";
 import { PREFS_COOKIE_NAME } from "~/shared/contracts/http/prefs-cookie";
+import type { IPrefsGateway } from "./IPrefsGateway";
 
 const PREFS_COOKIE_MAX_AGE_SECONDS = 31536000;
 

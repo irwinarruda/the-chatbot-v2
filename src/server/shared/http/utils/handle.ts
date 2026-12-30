@@ -1,35 +1,35 @@
 import type { z } from "zod";
-import { Http } from "~/server/shared/http/utils/http";
-import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
+import type { Endpoint } from "~/shared/contracts/http/endpoint";
+import type { PrefsDTO } from "~/shared/contracts/http/prefs";
+import { jsonResponse, okResponse } from "./http";
+import { parseJsonRequest } from "./json-request";
 import {
   requiresWebAuthentication,
   requireWebUser,
   type WebAuthContext,
-} from "~/server/shared/http/utils/web-user";
-import type { Endpoint } from "~/shared/contracts/http/endpoint";
-import type { PrefsDTO } from "~/shared/contracts/http/prefs";
+} from "./web-user";
 
-export interface RequestContext extends WebAuthContext {
+export type RequestContext = WebAuthContext & {
   prefs: PrefsDTO;
-}
+};
 
-export interface RouteRequest {
+export type RouteRequest = {
   request: Request;
   params: unknown;
   context: RequestContext;
-}
+};
 
-export interface EndpointRequest<
+export type EndpointRequest<
   Params extends z.ZodType,
   Body extends z.ZodType,
   Query extends z.ZodType = z.ZodVoid,
-> {
+> = {
   request: Request;
   context: RequestContext;
   params: z.output<Params>;
   query: z.output<Query>;
   body: z.output<Body>;
-}
+};
 
 export function handle<
   Params extends z.ZodType,
@@ -55,8 +55,8 @@ export function handle<
     });
     if (result instanceof Response) return result;
     const { status = 200 } = endpoint;
-    if (!endpoint.result) return Http.ok({ status });
-    return Http.json(endpoint.result.parse(result), { status });
+    if (!endpoint.result) return okResponse({ status });
+    return jsonResponse(endpoint.result.parse(result), { status });
   };
 }
 

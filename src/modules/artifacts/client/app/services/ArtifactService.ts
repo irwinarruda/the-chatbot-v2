@@ -3,7 +3,7 @@ import { type ApiError, clientError } from "~/client/shared/error/ApiError";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
 import type {
   ArtifactDTO,
@@ -25,7 +25,7 @@ export const UploadTokenErrorCode = {
 } as const;
 export type UploadTokenErrorCode = ValueOf<typeof UploadTokenErrorCode>;
 
-export interface ArtifactService {
+export type ArtifactService = {
   artifacts: ArtifactDTO[];
   isArtifactsLoading: boolean;
   isArtifactSubmitting: boolean;
@@ -46,7 +46,7 @@ export interface ArtifactService {
   viewArtifact(artifactId: string): Promise<void>;
   closeArtifact(): void;
   resetArtifacts(): void;
-}
+};
 
 const initialArtifactState = {
   artifacts: [],
@@ -77,8 +77,8 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
     ...initialArtifactState,
     async loadArtifacts() {
       const request = ++requests.list;
-      set({ isArtifactsLoading: true, artifactError: undefined });
       try {
+        set({ isArtifactsLoading: true, artifactError: undefined });
         const artifacts = await container
           .get("IArtifactRepository")
           .listArtifacts();
@@ -190,7 +190,7 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
 };
 
 async function _submitUploadToken(
-  set: SetApp,
+  set: SetOwn<ArtifactService>,
   get: () => AppServices,
   requests: ArtifactRequests,
   send: () => Promise<void>,
@@ -211,7 +211,7 @@ async function _submitUploadToken(
 }
 
 async function _submitArtifact(
-  set: SetApp,
+  set: SetOwn<ArtifactService>,
   get: () => AppServices,
   errorCode: ArtifactErrorCode,
   send: () => Promise<void>,

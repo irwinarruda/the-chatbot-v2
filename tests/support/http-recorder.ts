@@ -18,13 +18,13 @@ const NoisyHeaders = new Set([
   "x-xss-protection",
 ]);
 
-interface RecordedRequest {
+type RecordedRequest = {
   token?: string;
   bearer?: string;
   body?: unknown;
   raw?: string;
   headers?: Record<string, string>;
-}
+};
 
 // The preview run has other settings, so the transcript names them.
 function hideSettings(text: string): string {

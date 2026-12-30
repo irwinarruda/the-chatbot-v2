@@ -1,7 +1,7 @@
 import { compute, computeFrom } from "~/client/libs/zustand/computed";
 import { container } from "~/client/shared/container";
 import { ApiError, clientError } from "~/client/shared/error/ApiError";
-import type { ServiceCreator, SetApp } from "~/client/shared/stores/app";
+import type { ServiceCreator, SetOwn } from "~/client/shared/stores/app";
 import { keepIfEqual } from "~/client/shared/utils/keepIfEqual";
 import {
   applyKanbanCardMove,
@@ -35,7 +35,7 @@ export const KanbanErrorCode = {
 } as const;
 export type KanbanErrorCode = ValueOf<typeof KanbanErrorCode>;
 
-export interface KanbanService {
+export type KanbanService = {
   kanbanBoard?: KanbanBoardResponseDTO;
   isKanbanBootstrapping: boolean;
   isKanbanStale: boolean;
@@ -77,13 +77,13 @@ export interface KanbanService {
     position: number,
   ): Promise<boolean>;
   deleteKanbanCard(cardId: string): Promise<boolean>;
-}
+};
 
-interface KanbanCardMove {
+type KanbanCardMove = {
   cardId: string;
   columnId: string;
   position: number;
-}
+};
 
 type KanbanBoardChange = (
   board: KanbanBoardResponseDTO,
@@ -407,7 +407,7 @@ export const createKanbanService: ServiceCreator<KanbanService> = (
 };
 
 async function _mutateBoard<T>(
-  set: SetApp,
+  set: SetOwn<KanbanService>,
   sync: KanbanSync,
   errorCode: KanbanErrorCode,
   send: (repository: IKanbanRepository) => Promise<T>,
@@ -426,7 +426,7 @@ async function _mutateBoard<T>(
       return answer;
     } catch (error) {
       if (requestGeneration !== sync.generation) return undefined;
-      onFailure?.(error);
+      if (onFailure) onFailure(error);
       set({ kanbanError: clientError(error, errorCode) });
       return undefined;
     } finally {
@@ -451,7 +451,7 @@ function _enqueueMutation<T>(
 }
 
 function _changeBoard(
-  set: SetApp,
+  set: SetOwn<KanbanService>,
   sync: KanbanSync,
   change: KanbanBoardChange,
 ) {
@@ -460,7 +460,7 @@ function _changeBoard(
 }
 
 async function _changeCards(
-  set: SetApp,
+  set: SetOwn<KanbanService>,
   sync: KanbanSync,
   change: KanbanBoardChange,
 ) {
@@ -473,7 +473,7 @@ function _changeConfirmedBoard(sync: KanbanSync, change: KanbanBoardChange) {
   if (sync.confirmedBoard) sync.confirmedBoard = change(sync.confirmedBoard);
 }
 
-function _showConfirmedCards(set: SetApp, sync: KanbanSync) {
+function _showConfirmedCards(set: SetOwn<KanbanService>, sync: KanbanSync) {
   if (!sync.confirmedBoard) return;
   const cards = _replayPendingMoves(sync, sync.confirmedBoard.cards);
   _changeShownBoard(set, (board) => ({ ...board, cards }));
@@ -492,7 +492,10 @@ function _noteLostAnswer(sync: KanbanSync, error: unknown) {
   sync.hasLostAnswer = true;
 }
 
-async function _recoverLostAnswer(set: SetApp, sync: KanbanSync) {
+async function _recoverLostAnswer(
+  set: SetOwn<KanbanService>,
+  sync: KanbanSync,
+) {
   const requestGeneration = sync.generation;
   try {
     const { cards } = await container.get("IKanbanRepository").getBoard();
@@ -505,9 +508,12 @@ async function _recoverLostAnswer(set: SetApp, sync: KanbanSync) {
   }
 }
 
-function _changeShownBoard(set: SetApp, change: KanbanBoardChange) {
+function _changeShownBoard(
+  set: SetOwn<KanbanService>,
+  change: KanbanBoardChange,
+) {
   set((state) => {
-    if (!state.kanbanBoard) return state;
+    if (!state.kanbanBoard) return {};
     return { kanbanBoard: change(state.kanbanBoard) };
   });
 }

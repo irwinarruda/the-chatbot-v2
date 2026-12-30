@@ -17,13 +17,13 @@ import { MessageContentType } from "./message-content-type";
 import { MessageRole } from "./message-role";
 import { isReasoningEffort, ReasoningEffort } from "./reasoning-effort";
 
-export interface AssistantMessageOptions {
+export type AssistantMessageOptions = {
   turnId?: string;
   audience?: MessageAudience;
   generationId?: string;
   channelMessageId?: string;
   textSignature?: string;
-}
+};
 
 export class Chat {
   id: string;

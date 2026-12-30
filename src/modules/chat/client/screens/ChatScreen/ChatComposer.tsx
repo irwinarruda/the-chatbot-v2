@@ -88,7 +88,6 @@ export function ChatComposer() {
           className="max-h-40 min-h-12 min-w-0 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent px-0 py-2 pointer-fine:text-sm text-base text-foreground leading-6 caret-brand shadow-none ring-0 placeholder:text-muted-foreground focus-visible:border-0 focus-visible:shadow-none focus-visible:outline-none focus-visible:ring-0"
         />
       </div>
-
       <div className="mt-1 flex min-h-8 min-w-0 items-center gap-1.5">
         <div className="flex min-w-0 items-center gap-1">
           <ModelSelect />

@@ -47,11 +47,11 @@ function toSpreadsheet(row: DbCashFlowSpreadsheet): CashFlowSpreadsheet {
   return sheet;
 }
 
-interface DbCashFlowSpreadsheet {
+type DbCashFlowSpreadsheet = {
   id: string;
   id_user: string;
   id_sheet: string;
   type: CashFlowSpreadsheetType;
   created_at: Date;
   updated_at: Date;
-}
+};

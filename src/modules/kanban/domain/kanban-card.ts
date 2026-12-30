@@ -5,7 +5,7 @@ export const MAX_KANBAN_CARD_TITLE_LENGTH = 160;
 export const MAX_KANBAN_CARD_DESCRIPTION_LENGTH = 20_000;
 const MAX_KANBAN_CARD_DUE_YEAR = 9999;
 
-export interface KanbanCardConfig {
+export type KanbanCardConfig = {
   id?: string;
   idBoard: string;
   idColumn: string;
@@ -16,13 +16,13 @@ export interface KanbanCardConfig {
   tagIds?: string[];
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredKanbanCardConfig extends KanbanCardConfig {
+export type RestoredKanbanCardConfig = KanbanCardConfig & {
   id: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class KanbanCard {
   id: string;

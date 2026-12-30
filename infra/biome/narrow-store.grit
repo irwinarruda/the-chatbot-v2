@@ -1,8 +1,0 @@
-language js
-
-or { `useApp()`, `useApp.getState()` } as $read where {
-  register_diagnostic(
-    span = $read,
-    message = "A view selects what it renders: useApp((state) => state.todos)."
-  )
-}

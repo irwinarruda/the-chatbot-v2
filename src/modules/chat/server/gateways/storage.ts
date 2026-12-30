@@ -1,5 +1,5 @@
 import type { UploadFileDTO } from "~/modules/chat/domain/storage";
 
-export interface StorageGateway {
+export type StorageGateway = {
   uploadFile(dto: UploadFileDTO): Promise<string>;
-}
+};

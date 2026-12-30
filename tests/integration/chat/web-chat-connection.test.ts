@@ -16,12 +16,12 @@ import { orquestrator } from "~/tests/support/orchestrator";
 
 const apiChatRepository = new ApiChatRepository(new ApiClient(vi.fn()));
 
-interface WebChatServer {
+type WebChatServer = {
   server: Server;
   postCount: number;
   shouldRefusePosts: boolean;
   postSocket?: Socket;
-}
+};
 
 async function serveWebChat(webAddress: string): Promise<WebChatServer> {
   const { messaging, aiModels } = orquestrator.server.services;

@@ -2,7 +2,7 @@ import { container } from "~/client/shared/container";
 import type {
   AppServices,
   ServiceCreator,
-  SetApp,
+  SetOwn,
 } from "~/client/shared/stores/app";
 import type { PrefsDTO } from "~/shared/contracts/http/prefs";
 import { DEFAULT_PREFS } from "~/shared/contracts/http/prefs-cookie";
@@ -42,11 +42,12 @@ export const createPrefsService: ServiceCreator<PrefsService> = (set, get) => ({
 });
 
 function _savePrefs(
-  set: SetApp,
+  set: SetOwn<PrefsService>,
   get: () => AppServices,
   change: Partial<PrefsDTO>,
 ) {
-  const prefs = { ...get().prefs, ...change };
+  const { prefs: current } = get();
+  const prefs = { ...current, ...change };
   container.get("IPrefsGateway").persistPrefs(prefs);
   set({ prefs });
 }

@@ -1,9 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type {
-  LogAttributes,
-  LogEventDTO,
-  LoggerGateway,
-} from "~/server/shared/gateways/logger";
+import type { LogAttributes, LogEventDTO, LoggerGateway } from "./logger";
 
 const stackAttribute = "exception.stacktrace";
 

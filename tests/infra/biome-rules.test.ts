@@ -66,7 +66,7 @@ const Bad: Fixture[] = [
   [
     "useConsistentMethodSignatures",
     `${TodoApp}/services/SignatureService.ts`,
-    "export interface S { save: (id: string) => void }",
+    "export type S = { save: (id: string) => void };",
   ],
   [
     "Write it as a method",
@@ -101,12 +101,228 @@ const Bad: Fixture[] = [
   [
     "A closed set of ours",
     `${TodoApp}/services/UnionService.ts`,
-    `export interface S { side?: "left" | "right" }`,
+    `export type S = { side?: "left" | "right" };`,
   ],
   [
     "noNestedTernary",
     `${TodoScreen}/Nested.tsx`,
     "export function A(p: P) { return p.a ? <i /> : p.b ? <b /> : <u />; }",
+  ],
+  [
+    "noStaticOnlyClass",
+    "src/modules/todos/domain/static-only.ts",
+    "export class A { static b() { return 1; } }",
+  ],
+  ["useConst", "src/modules/todos/domain/let.ts", "let a = 1;\nexport { a };"],
+  [
+    "useNullishCoalescing",
+    "src/modules/todos/domain/or.ts",
+    "export function f(a: string | undefined) { return a || undefined; }",
+  ],
+  [
+    "Declare a shape with type",
+    "src/modules/todos/domain/interface.ts",
+    "export interface A { b: string }",
+  ],
+  [
+    "Declare a shape with type",
+    "tests/support/interface.ts",
+    "export interface A extends B { c: string }",
+  ],
+  [
+    "A function with a name is a function declaration",
+    `${TodoScreen}/TypedArrow.tsx`,
+    "export const onSave: SubmitEventHandler = (event) => event.preventDefault();",
+  ],
+  [
+    "Check it with an if before you call it",
+    `${Todos}/services/optional-call.service.ts`,
+    "export function f(a: A) { a.onProgress?.(1); }",
+  ],
+  [
+    "Await it",
+    "tests/server/todos/unawaited.test.ts",
+    "expect(save()).rejects.toThrow();",
+  ],
+  [
+    "Await it",
+    "tests/server/todos/unawaited-not.test.ts",
+    "expect(save()).resolves.not.toThrow();",
+  ],
+  [
+    "Query by role, label or visible text",
+    "tests/client/todos/ClassName.test.tsx",
+    `container.querySelector("li .todo-row");`,
+  ],
+  [
+    "Query by role, label or visible text",
+    "tests/client/todos/ClassNames.test.tsx",
+    `container.getElementsByClassName("todo-row");`,
+  ],
+  [
+    "A database row stays private",
+    `${Todos}/repositories/row.repository.ts`,
+    "export type DbTodo = { id: string };",
+  ],
+  [
+    "A repository has no base class",
+    `${Todos}/repositories/base.repository.ts`,
+    "export class TodoRepository extends CrudRepository {}",
+  ],
+  [
+    "A payload has one schema",
+    "src/modules/todos/contracts/http/handwritten.ts",
+    "export type TodoResponseDTO = { id: string };",
+  ],
+  [
+    "Take it out first",
+    `${TodoApp}/services/InlineReadService.ts`,
+    "export const createA: ServiceCreator<A> = (set, get) => ({ save() { set({ id: get().id }); } });",
+  ],
+  [
+    "Set it inside a try whose finally",
+    `${TodoApp}/services/LoadingFlagService.ts`,
+    "export const createA: ServiceCreator<A> = (set) => ({\n  async load() {\n    set({ isTodosLoading: true });\n    await read();\n    set({ isTodosLoading: false });\n  },\n});",
+  ],
+  [
+    "A private helper of a service starts with _",
+    `${TodoApp}/services/HelperNameService.ts`,
+    "function submit() {}\nexport function run() { submit(); }",
+  ],
+  [
+    "A service never imports another one",
+    `${TodoApp}/services/SiblingService.ts`,
+    `import type { A } from "~/modules/chat/client/app/services/ChatService";\nexport type B = A;`,
+  ],
+  [
+    "A service never imports another one",
+    `${TodoApp}/services/NeighborService.ts`,
+    `import type { A } from "./TodoService";\nexport type B = A;`,
+  ],
+  [
+    "noRestrictedGlobals",
+    `${TodoApp}/services/BrowserService.ts`,
+    "export function f() { return window.location.href; }",
+  ],
+  [
+    "their copy included",
+    `${TodoApp}/services/CopyService.ts`,
+    `import "~/client/shared/i18n/dictionary";`,
+  ],
+  [
+    "useFilenamingConvention",
+    `${TodoApp}/services/TodoStore.ts`,
+    "export const a = 1;",
+  ],
+  [
+    "useFilenamingConvention",
+    `${TodoApp}/repositories/TodoRepository.ts`,
+    "export const a = 1;",
+  ],
+  [
+    "useFilenamingConvention",
+    `${TodoApp}/entities/todo-draft.ts`,
+    "export const a = 1;",
+  ],
+  [
+    "useFilenamingConvention",
+    "src/modules/todos/client/parsers/todoSearch.ts",
+    "export const a = 1;",
+  ],
+  [
+    "A closed set of ours",
+    `${TodoScreen}/Union.tsx`,
+    `export type P = { side?: "left" | "right" };`,
+  ],
+  [
+    "Select one value for each useApp",
+    `${TodoScreen}/WholeSelector.tsx`,
+    "export function A() { return useApp((state) => state).todos.length; }",
+  ],
+  [
+    "Select one value for each useApp",
+    `${TodoScreen}/ObjectSelector.tsx`,
+    "export function A() { return useApp((state) => ({ a: state.todos })).a.length; }",
+  ],
+  [
+    "Name a handler",
+    `${TodoScreen}/HandlerName.tsx`,
+    "export function A() {\n  function handleSave() {}\n\n  return <Button onClick={handleSave} />;\n}",
+  ],
+  [
+    "Leave a blank line before the return",
+    `${TodoScreen}/TightReturn.tsx`,
+    "export function A() {\n  const t = useDictionary();\n  return <p>{t.a}</p>;\n}",
+  ],
+  [
+    "variables come before functions",
+    `${TodoScreen}/LateVariable.tsx`,
+    "export function A() {\n  function onSave() {}\n\n  const t = useDictionary();\n\n  return <p onClick={onSave}>{t.a}</p>;\n}",
+  ],
+  [
+    "effects come last",
+    `${TodoScreen}/EarlyEffect.tsx`,
+    "export function A() {\n  useEffect(() => {\n    load();\n  }, []);\n\n  function onSave() {}\n\n  return <p onClick={onSave} />;\n}",
+  ],
+  [
+    "Leave no empty line inside JSX",
+    `${TodoScreen}/EmptyLine.tsx`,
+    "export function A() {\n  return (\n    <div>\n      <i />\n\n      <b />\n    </div>\n  );\n}",
+  ],
+  [
+    "With nothing to render on one side",
+    `${TodoScreen}/EmptyBranch.tsx`,
+    "export function A(p: P) { return <p>{p.isShown ? <i /> : null}</p>; }",
+  ],
+  [
+    "React Compiler memoizes",
+    `${TodoScreen}/Memo.tsx`,
+    "export function A(p: P) { return <p>{useMemo(() => count(p), [p])}</p>; }",
+  ],
+  [
+    "Import a file of the same folder with ./",
+    `${Todos}/services/sibling.service.ts`,
+    `import "~/modules/todos/server/services/todo.service";`,
+  ],
+  [
+    "Entities, repositories and gateways sit below",
+    `${TodoApp}/repositories/ApiStoreRepository.ts`,
+    `import "~/client/shared/container";`,
+  ],
+  [
+    "Entities, repositories and gateways sit below",
+    `${TodoApp}/entities/TodoDraft.ts`,
+    `import "~/modules/todos/client/app/services/TodoService";`,
+  ],
+  [
+    "What sits beside a screen is private",
+    "src/modules/home/client/screens/HomeScreen/Borrowed.tsx",
+    `import "~/modules/todos/client/screens/TodoScreen/TodoRow";`,
+  ],
+  [
+    "The service comes first",
+    `${TodoApp}/services/HelperFirstService.ts`,
+    "function _submit() {}\n\nexport const createA: ServiceCreator<A> = () => ({\n  save() {\n    _submit();\n  },\n});",
+  ],
+  [
+    "Write it as a method",
+    `${Todos}/services/this-function.service.ts`,
+    "export function f(a: A) { return a.open({ onRead: function () { return this.b; } }); }",
+  ],
+  [
+    "No clock or chance of its own",
+    `${Todos}/services/clock.service.ts`,
+    "export function f() { return new Date(); }",
+  ],
+  [
+    "Fail with a domain error",
+    "src/modules/todos/domain/plain-error.ts",
+    `export function f() { throw new Error("broken"); }`,
+  ],
+  [
+    "noRestrictedGlobals",
+    `${Todos}/services/fetch.service.ts`,
+    `export function f() { return fetch("https://example.com"); }`,
   ],
   ["noReExportAll", "src/modules/todos/domain/all.ts", `export * from "./a";`],
   [
@@ -529,7 +745,7 @@ const Good: [file: string, source: string][] = [
   ],
   [
     "src/modules/chat/server/gateways/acme.voice.ts",
-    `import type { Voice } from "~/modules/chat/server/gateways/voice";\nexport type A = Voice;`,
+    `import type { Voice } from "./voice";\nexport type A = Voice;`,
   ],
   [
     `${TodoApp}/services/TypedService.ts`,
@@ -537,7 +753,7 @@ const Good: [file: string, source: string][] = [
   ],
   [
     `${TodoApp}/services/HelperService.ts`,
-    "export const createA: ServiceCreator<A> = (set) => {\n  const requests = { latest: 0 };\n  return {\n    next(ids) {\n      return ids.map((id) => _next(set, requests, id));\n    },\n  };\n};\n\nfunction _next(set: SetApp, requests: Requests, id: string) {\n  set({ id, latest: ++requests.latest });\n}",
+    "export const createA: ServiceCreator<A> = (set) => {\n  const requests = { latest: 0 };\n  return {\n    next(ids) {\n      return ids.map((id) => _next(set, requests, id));\n    },\n  };\n};\n\nfunction _next(set: SetOwn, requests: Requests, id: string) {\n  set({ id, latest: ++requests.latest });\n}",
   ],
   [
     `${Todos}/services/lexical.service.ts`,
@@ -550,6 +766,38 @@ const Good: [file: string, source: string][] = [
   [
     `${TodoApp}/repositories/TestFineRepository.ts`,
     `import "~/client/mock/db";`,
+  ],
+  [
+    "src/modules/todos/domain/augmented.ts",
+    `export type A = B & { c: string };\ndeclare module "zod" {\n  interface Register { a: string }\n}\ndeclare global {\n  interface Window { b: string }\n}`,
+  ],
+  [
+    "tests/client/todos/Fine.test.tsx",
+    `await expect(save()).rejects.toThrow();\ncontainer.querySelector("[data-index='1.5']");`,
+  ],
+  [
+    `${Todos}/repositories/fine.repository.ts`,
+    "type DbTodo = { id: string };\nexport class TodoRepository {\n  toId(row: DbTodo) { return row.id; }\n}",
+  ],
+  [
+    `${TodoApp}/services/LoadingService.ts`,
+    "export const createA: ServiceCreator<A> = (set, get) => ({\n  async load() {\n    const { todoId } = get();\n    try {\n      set({ isTodosLoading: true });\n      await _read(todoId);\n    } finally {\n      set({ isTodosLoading: false });\n    }\n  },\n});\n\nasync function _read(todoId: string) {\n  return todoId;\n}",
+  ],
+  [
+    `${TodoScreen}/Ordered.tsx`,
+    "export function A({ isShown }: P) {\n  const load = useApp((state) => state.loadTodos);\n  const width = isShown ? 1 : undefined;\n\n  function onSave() {\n    const next = 1;\n    return next;\n  }\n\n  useEffect(() => {\n    const timer = setTimeout(load, 1);\n    return () => clearTimeout(timer);\n  }, []);\n\n  return (\n    <div tabIndex={width}>\n      {isShown && <Button onClick={onSave} />}\n    </div>\n  );\n}",
+  ],
+  [
+    `${Todos}/services/given-clock.service.ts`,
+    `import "./todo.service";\nexport function f(at: Date) { return new Date(at.getTime() + 1); }`,
+  ],
+  [
+    "src/modules/todos/client/routes/todo.tsx",
+    `import "~/modules/todos/client/screens/TodoScreen";`,
+  ],
+  [
+    "src/modules/chat/client/screens/ChatScreen/Row.tsx",
+    "export const Row = memo(function Row() {\n  return <p />;\n});",
   ],
   [
     "src/client/shared/container/dev.ts",

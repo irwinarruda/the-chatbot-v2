@@ -8,9 +8,9 @@ export function createServiceStore(
 ) {
   return create<AppServices>()(
     computed(
-      (...args) =>
+      (set, get) =>
         composeServices(
-          ...services.map((createService) => createService(...args)),
+          ...services.map((createService) => createService(set, get)),
         ) as AppServices,
     ),
   );

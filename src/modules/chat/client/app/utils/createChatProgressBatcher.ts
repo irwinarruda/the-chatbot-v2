@@ -4,10 +4,10 @@ import { reduceChatProgress } from "./reduceChatProgress";
 
 const progressFrameMs = 16;
 
-export interface ChatProgressBatcher {
+export type ChatProgressBatcher = {
   push: (event: ChatResponseProgressEventDTO) => void;
   cancel: () => void;
-}
+};
 
 export function createChatProgressBatcher(
   onFlush: (progress: ChatProgress) => void,

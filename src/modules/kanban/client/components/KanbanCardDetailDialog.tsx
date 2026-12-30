@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import {
   type KeyboardEvent,
-  type SubmitEventHandler,
+  type SubmitEvent,
   useEffect,
   useRef,
   useState,
@@ -60,21 +60,21 @@ import { KanbanMarkdownViewer } from "./KanbanMarkdownViewer";
 import { KanbanTagChip } from "./KanbanTagChip";
 import { KanbanTagPicker } from "./KanbanTagPicker";
 
-export interface KanbanCardFormValues {
+export type KanbanCardFormValues = {
   title: string;
   description: string;
   dueDate: string | null;
   columnId: string;
   tagIds: string[];
-}
+};
 
-interface KanbanCardDraft {
+type KanbanCardDraft = {
   title: string;
   description: string;
   dueDate: string;
   columnId: string;
   tagIds: string[];
-}
+};
 
 const AUTOSAVE_DELAY_MS = 600;
 
@@ -91,9 +91,9 @@ export function KanbanCardDetailDialog({
   columns,
   defaultColumnId,
   hasLoadError = false,
+  isCreate = false,
   isLoading = false,
   isSubmitting,
-  mode = "edit",
   onClose,
   onCreate,
   onCreateTag,
@@ -109,7 +109,7 @@ export function KanbanCardDetailDialog({
   hasLoadError?: boolean;
   isLoading?: boolean;
   isSubmitting: boolean;
-  mode?: "create" | "edit";
+  isCreate?: boolean;
   onClose: () => void;
   onCreate?: (values: KanbanCardFormValues) => void;
   onCreateTag: (
@@ -122,7 +122,6 @@ export function KanbanCardDetailDialog({
   tags: KanbanTagResponseDTO[];
 }) {
   const prefs = usePrefs();
-  const isCreate = mode === "create";
   const [draft, setDraft] = useState(emptyDraft);
   const [savedDraft, setSavedDraft] = useState(emptyDraft);
   const [isSaving, setIsSaving] = useState(false);
@@ -185,15 +184,18 @@ export function KanbanCardDetailDialog({
       const changes = getKanbanCardDraftChanges(draftRef.current, saved);
       if (!changes) return true;
       setIsSaving(true);
-      const isSaved =
-        (await latestOnUpdateRef.current?.(
+      const onLatestUpdate = latestOnUpdateRef.current;
+      let isSaved = false;
+      if (onLatestUpdate) {
+        isSaved = await onLatestUpdate(
           changes.dueDate === undefined
             ? changes
             : {
                 ...changes,
                 dueDate: toKanbanDueDateRequestValue(changes.dueDate),
               },
-        )) ?? false;
+        );
+      }
       if (isSaved) {
         savedDraftRef.current = { ...saved, ...changes };
         setSavedDraft(savedDraftRef.current);
@@ -224,7 +226,7 @@ export function KanbanCardDetailDialog({
 
   function onConfirmDelete() {
     resetDraft(savedDraftRef.current);
-    onDelete?.();
+    if (onDelete) onDelete();
   }
 
   function onOpenChange(nextOpen: boolean) {
@@ -261,8 +263,8 @@ export function KanbanCardDetailDialog({
   }
 
   function createFromDraft() {
-    if (!canCreate) return;
-    onCreate?.({
+    if (!canCreate || !onCreate) return;
+    onCreate({
       title: draft.title,
       description: draft.description,
       dueDate: toKanbanDueDateRequestValue(draft.dueDate),
@@ -271,11 +273,11 @@ export function KanbanCardDetailDialog({
     });
   }
 
-  const onFormSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
+  function onFormSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isCreate) createFromDraft();
     else void saveDraft();
-  };
+  }
 
   function onFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {

@@ -17,13 +17,13 @@ const VitestReport = z.object({
   ),
 });
 
-export interface TestRun {
+export type TestRun = {
   total: number;
   passed: number;
   failed: number;
   seconds: number;
   tests: { file: string; title: string; status: string }[];
-}
+};
 
 export function readTestRun(report: unknown): TestRun {
   const run = VitestReport.parse(report);

@@ -39,16 +39,16 @@ export class OAuthException extends AppError {
   }
 }
 
-export interface McpAuthorizationPrompt {
+export type McpAuthorizationPrompt = {
   client: McpOAuthClient;
   user?: User;
-}
+};
 
-export interface McpIssuedTokens {
+export type McpIssuedTokens = {
   accessToken: string;
   refreshToken: string;
   expiresInSeconds: number;
-}
+};
 
 export class McpOAuthService {
   constructor(
