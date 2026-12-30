@@ -1,7 +1,11 @@
 import { compute } from "~/client/libs/zustand/computed";
 import { container } from "~/client/shared/container";
 import { type ApiError, clientError } from "~/client/shared/error/ApiError";
-import type { ServiceCreator } from "~/client/shared/stores/app";
+import type {
+  AppServices,
+  ServiceCreator,
+  SetApp,
+} from "~/client/shared/stores/app";
 import type { ChatProgress } from "~/modules/chat/client/app/entities/ChatProgress";
 import type { ChatProgressListener } from "~/modules/chat/client/app/repositories/IChatRepository";
 import {
@@ -75,20 +79,18 @@ export type ChatService = {
   canSendChatInput: boolean;
   hasOlderChatMessages: boolean;
 
-  setChatInput: (input: string) => void;
-  clearChatError: () => void;
-  bootstrapChat: () => Promise<
-    "ok" | "error" | "unauthorized" | "not_registered"
-  >;
-  refreshChat: () => Promise<void>;
-  loadOlderChatMessages: () => Promise<void>;
-  sendChatInput: () => Promise<void>;
-  setModel: (model: AiModelSelectionResponseDTO) => Promise<void>;
-  setReasoningEffort: (effort: ReasoningEffort) => Promise<void>;
-  sendChatAudio: (blob: Blob, url: string) => Promise<void>;
-  sendButtonReply: (buttonReply: string) => Promise<void>;
-  resetChat: () => void;
-  invalidateChatRequests: () => void;
+  setChatInput(input: string): void;
+  clearChatError(): void;
+  bootstrapChat(): Promise<"ok" | "error" | "unauthorized" | "not_registered">;
+  refreshChat(): Promise<void>;
+  loadOlderChatMessages(): Promise<void>;
+  sendChatInput(): Promise<void>;
+  setModel(model: AiModelSelectionResponseDTO): Promise<void>;
+  setReasoningEffort(effort: ReasoningEffort): Promise<void>;
+  sendChatAudio(blob: Blob, url: string): Promise<void>;
+  sendButtonReply(buttonReply: string): Promise<void>;
+  resetChat(): void;
+  invalidateChatRequests(): void;
 };
 
 type ChatPages = Pick<
@@ -96,161 +98,21 @@ type ChatPages = Pick<
   "chatId" | "chatMessages" | "olderChatCursor" | "newestPageSequence"
 >;
 
+type ChatRequests = {
+  generation: number;
+  olderPage: number;
+  isRefreshing: boolean;
+  progressBatchers: Set<ChatProgressBatcher>;
+};
+
 export const createChatService: ServiceCreator<ChatService> = (set, get) => {
-  let generation = 0;
-  let olderPageRequest = 0;
-  let isRefreshing = false;
-  const progressBatchers = new Set<ChatProgressBatcher>();
-  function applyChatSnapshot(chat: ChatSnapshot) {
-    set((state) => ({
-      ...mergeSnapshot(state, chat),
-      chatResponseProgress: undefined,
-      currentModel: chat.currentModel,
-      availableModels: chat.availableModels,
-      reasoningEffort: chat.reasoningEffort,
-      supportedReasoningEfforts: chat.supportedReasoningEfforts,
-    }));
-  }
-  async function readUntilLoadedMessages(
-    chat: WebChatDTO,
-  ): Promise<ChatSnapshot> {
-    try {
-      const repository = container.get("IChatRepository");
-      const { chatId, newestPageSequence } = get();
-      const newestLoaded =
-        chat.chatId === chatId ? newestPageSequence : undefined;
-      let { messages, olderCursor } = chat;
-      while (
-        newestLoaded !== undefined &&
-        olderCursor !== undefined &&
-        olderCursor > newestLoaded
-      ) {
-        const older = await repository.getChat(olderCursor);
-        if (older.chatId !== chat.chatId) return chat;
-        messages = mergeMessages(messages, older.messages);
-        olderCursor = older.olderCursor;
-      }
-      return {
-        ...chat,
-        messages,
-        olderCursor,
-        newestPageSequence: newestSequence(chat.messages),
-      };
-    } catch {
-      return chat;
-    }
-  }
-  async function readReachableChat() {
-    try {
-      const chat = await container.get("IChatRepository").getChat();
-      return await readUntilLoadedMessages(chat);
-    } catch {
-      return undefined;
-    }
-  }
-  async function submitMessage(
-    content: ChatMessageContent,
-    send: ChatSend,
-    draft?: string,
-  ) {
-    const { isChatSubmitting, invalidateChatRequests } = get();
-    if (isChatSubmitting) return;
-    invalidateChatRequests();
-    const request = generation;
-    const optimistic: ChatMessageDTO = {
-      ...content,
-      id: crypto.randomUUID(),
-      userType: "user",
-      createdAt: new Date().toISOString(),
-    };
-    set((state) => ({
-      chatMessages: [...state.chatMessages, optimistic],
-      chatResponseProgress: undefined,
-      chatError: undefined,
-      isChatSubmitting: true,
-    }));
-    const progressBatcher = createChatProgressBatcher(
-      (chatResponseProgress) => {
-        if (request === generation) set({ chatResponseProgress });
-      },
-    );
-    progressBatchers.add(progressBatcher);
-    async function sendOptimistic() {
-      const chat = await send(optimistic.id, progressBatcher.push);
-      if (!chat) return undefined;
-      return readUntilLoadedMessages(chat);
-    }
-    try {
-      const deadline = Date.now() + answerDeadlineMs;
-      let chat = await sendOptimistic();
-      let sent = findSentMessage(chat, optimistic.id);
-      while (!chat || !sent?.isAnswered) {
-        if (request !== generation) return;
-        const isLastRead = Date.now() >= deadline;
-        if (!isLastRead) await wait(answerPollMs);
-        if (request !== generation) return;
-        chat = await readReachableChat();
-        if (request !== generation) return;
-        if (chat && !isLastRead && !findSentMessage(chat, optimistic.id)) {
-          chat = await sendOptimistic();
-        }
-        sent = findSentMessage(chat, optimistic.id);
-        if (isLastRead && !sent?.isAnswered) {
-          if (chat && sent) applyChatSnapshot(chat);
-          set({
-            chatError: ChatErrorCode.Unanswered,
-            chatResponseProgress: undefined,
-          });
-          return;
-        }
-      }
-      if (request !== generation) return;
-      applyChatSnapshot(chat);
-    } catch (error) {
-      if (request !== generation) return;
-      const chat = await readReachableChat();
-      if (request !== generation) return;
-      const sent = findSentMessage(chat, optimistic.id);
-      if (chat && sent) {
-        applyChatSnapshot(chat);
-        if (!sent.isAnswered) {
-          set({ chatError: clientError(error, ChatErrorCode.Unanswered) });
-        }
-        return;
-      }
-      set((state) => {
-        const failed: Partial<ChatService> = {
-          chatMessages: state.chatMessages.filter(
-            (message) => message.id !== optimistic.id,
-          ),
-          chatError: clientError(error, ChatErrorCode.Sending),
-          chatResponseProgress: undefined,
-        };
-        if (draft !== undefined && state.chatInput === "") {
-          failed.chatInput = draft;
-        }
-        return failed;
-      });
-    } finally {
-      progressBatcher.cancel();
-      progressBatchers.delete(progressBatcher);
-      if (request === generation) set({ isChatSubmitting: false });
-    }
-  }
-  async function sendTextMessage(
-    type: ChatMessageDTO["type"],
-    text: string,
-    draft?: string,
-  ) {
-    await submitMessage(
-      { type, text },
-      (clientMessageId, onProgress) =>
-        container
-          .get("IChatRepository")
-          .sendMessage({ text, clientMessageId }, onProgress),
-      draft,
-    );
-  }
+  const requests: ChatRequests = {
+    generation: 0,
+    olderPage: 0,
+    isRefreshing: false,
+    progressBatchers: new Set(),
+  };
+
   return {
     ...idleChatState,
     isChatBootstrapping: true,
@@ -268,61 +130,49 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
     async bootstrapChat() {
       const { isChatSubmitting } = get();
       if (isChatSubmitting) return "ok";
-      const request = ++generation;
+      const request = ++requests.generation;
       set({ isChatBootstrapping: true, chatError: undefined });
       try {
         const { bootstrapSession } = get();
         const result = await bootstrapSession();
         if (result === "not_registered") return result;
-        if (request !== generation) return "error";
+        if (request !== requests.generation) return "error";
         if (result !== "ok") return result;
         const chat = await container.get("IChatRepository").getChat();
-        if (request !== generation) return "error";
-        applyChatSnapshot(chat);
+        if (request !== requests.generation) return "error";
+        _applyChatSnapshot(set, chat);
         return "ok";
       } catch (error) {
-        if (request === generation)
+        if (request === requests.generation)
           set({ chatError: clientError(error, ChatErrorCode.Loading) });
         return "error";
       } finally {
-        if (request === generation) set({ isChatBootstrapping: false });
+        if (request === requests.generation)
+          set({ isChatBootstrapping: false });
       }
     },
     async refreshChat() {
       const { currentUser, isChatSubmitting } = get();
-      if (!currentUser || isChatSubmitting || isRefreshing) return;
-      const request = generation;
-      function isCurrentRefresh() {
-        const current = get();
-        return (
-          request === generation &&
-          current.currentUser === currentUser &&
-          !current.isChatSubmitting
-        );
-      }
-      isRefreshing = true;
+      if (!currentUser || isChatSubmitting || requests.isRefreshing) return;
+      const request = requests.generation;
+      requests.isRefreshing = true;
       try {
         const newest = await container.get("IChatRepository").getChat();
-        const chat = await readUntilLoadedMessages(newest);
-        if (isCurrentRefresh()) applyChatSnapshot(chat);
+        const chat = await _readUntilLoadedMessages(get, newest);
+        if (_isCurrentRefresh(get, requests, request, currentUser))
+          _applyChatSnapshot(set, chat);
       } catch (error) {
-        if (isCurrentRefresh())
+        if (_isCurrentRefresh(get, requests, request, currentUser))
           set({ chatError: clientError(error, ChatErrorCode.Loading) });
       } finally {
-        if (request === generation) isRefreshing = false;
+        if (request === requests.generation) requests.isRefreshing = false;
       }
     },
     async loadOlderChatMessages() {
       const { chatId, olderChatCursor, isLoadingOlderChatMessages, chatError } =
         get();
       if (olderChatCursor === undefined || isLoadingOlderChatMessages) return;
-      const request = ++olderPageRequest;
-      function isCurrentPage() {
-        return (
-          request === olderPageRequest &&
-          get().olderChatCursor === olderChatCursor
-        );
-      }
+      const request = ++requests.olderPage;
       set({
         isLoadingOlderChatMessages: true,
         hasLoadedOlderChatMessages: false,
@@ -333,20 +183,21 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
         const older = await container
           .get("IChatRepository")
           .getChat(olderChatCursor);
-        if (!isCurrentPage()) return;
+        if (!_isCurrentPage(get, requests, request, olderChatCursor)) return;
         if (older.chatId !== chatId) {
           set({ chatError: ChatErrorCode.LoadingOlder });
           return;
         }
         set((state) => ({
-          chatMessages: mergeMessages(state.chatMessages, older.messages),
+          chatMessages: _mergeMessages(state.chatMessages, older.messages),
           olderChatCursor: older.olderCursor,
           hasLoadedOlderChatMessages: true,
         }));
       } catch {
-        if (isCurrentPage()) set({ chatError: ChatErrorCode.LoadingOlder });
+        if (_isCurrentPage(get, requests, request, olderChatCursor))
+          set({ chatError: ChatErrorCode.LoadingOlder });
       } finally {
-        if (request === olderPageRequest)
+        if (request === requests.olderPage)
           set({ isLoadingOlderChatMessages: false });
       }
     },
@@ -355,7 +206,7 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
       const text = chatInput.trim();
       if (!text || isChatSubmitting) return;
       set({ chatInput: "" });
-      await sendTextMessage("text", text, text);
+      await _sendTextMessage(set, get, requests, "text", text, text);
     },
     async setModel(model) {
       const { currentModel, isChatSubmitting } = get();
@@ -366,15 +217,30 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
       ) {
         return;
       }
-      await sendTextMessage("command", `/model ${model.model}`);
+      await _sendTextMessage(
+        set,
+        get,
+        requests,
+        "command",
+        `/model ${model.model}`,
+      );
     },
     async setReasoningEffort(effort) {
       const { reasoningEffort, isChatSubmitting } = get();
       if (effort === reasoningEffort || isChatSubmitting) return;
-      await sendTextMessage("command", `/effort ${effort}`);
+      await _sendTextMessage(
+        set,
+        get,
+        requests,
+        "command",
+        `/effort ${effort}`,
+      );
     },
     async sendButtonReply(buttonReply) {
-      await submitMessage(
+      await _submitMessage(
+        set,
+        get,
+        requests,
         { type: "interactive", buttonReply },
         (clientMessageId, onProgress) =>
           container
@@ -383,7 +249,10 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
       );
     },
     async sendChatAudio(blob, url) {
-      await submitMessage(
+      await _submitMessage(
+        set,
+        get,
+        requests,
         { type: "audio", mediaUrl: url, mimeType: blob.type },
         (clientMessageId, onProgress) =>
           container
@@ -395,22 +264,223 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
       );
     },
     invalidateChatRequests() {
-      generation += 1;
-      isRefreshing = false;
-      for (const batcher of progressBatchers) batcher.cancel();
-      progressBatchers.clear();
+      requests.generation += 1;
+      requests.isRefreshing = false;
+      for (const batcher of requests.progressBatchers) batcher.cancel();
+      requests.progressBatchers.clear();
       set({ isChatBootstrapping: false });
     },
     resetChat() {
       const { invalidateChatRequests } = get();
       invalidateChatRequests();
-      olderPageRequest += 1;
+      requests.olderPage += 1;
       set(idleChatState);
     },
   };
 };
 
-function findSentMessage(
+async function _sendTextMessage(
+  set: SetApp,
+  get: () => AppServices,
+  requests: ChatRequests,
+  type: ChatMessageDTO["type"],
+  text: string,
+  draft?: string,
+) {
+  await _submitMessage(
+    set,
+    get,
+    requests,
+    { type, text },
+    (clientMessageId, onProgress) =>
+      container
+        .get("IChatRepository")
+        .sendMessage({ text, clientMessageId }, onProgress),
+    draft,
+  );
+}
+
+async function _submitMessage(
+  set: SetApp,
+  get: () => AppServices,
+  requests: ChatRequests,
+  content: ChatMessageContent,
+  send: ChatSend,
+  draft?: string,
+) {
+  const { isChatSubmitting, invalidateChatRequests } = get();
+  if (isChatSubmitting) return;
+  invalidateChatRequests();
+  const request = requests.generation;
+  const optimistic: ChatMessageDTO = {
+    ...content,
+    id: crypto.randomUUID(),
+    userType: "user",
+    createdAt: new Date().toISOString(),
+  };
+  set((state) => ({
+    chatMessages: [...state.chatMessages, optimistic],
+    chatResponseProgress: undefined,
+    chatError: undefined,
+    isChatSubmitting: true,
+  }));
+  const progressBatcher = createChatProgressBatcher((chatResponseProgress) => {
+    if (request === requests.generation) set({ chatResponseProgress });
+  });
+  requests.progressBatchers.add(progressBatcher);
+  try {
+    const deadline = Date.now() + answerDeadlineMs;
+    let chat = await _sendMessage(
+      get,
+      send,
+      optimistic.id,
+      progressBatcher.push,
+    );
+    let sent = _findSentMessage(chat, optimistic.id);
+    while (!chat || !sent?.isAnswered) {
+      if (request !== requests.generation) return;
+      const isLastRead = Date.now() >= deadline;
+      if (!isLastRead) await _wait(answerPollMs);
+      if (request !== requests.generation) return;
+      chat = await _readReachableChat(get);
+      if (request !== requests.generation) return;
+      if (chat && !isLastRead && !_findSentMessage(chat, optimistic.id)) {
+        chat = await _sendMessage(
+          get,
+          send,
+          optimistic.id,
+          progressBatcher.push,
+        );
+      }
+      sent = _findSentMessage(chat, optimistic.id);
+      if (isLastRead && !sent?.isAnswered) {
+        if (chat && sent) _applyChatSnapshot(set, chat);
+        set({
+          chatError: ChatErrorCode.Unanswered,
+          chatResponseProgress: undefined,
+        });
+        return;
+      }
+    }
+    if (request !== requests.generation) return;
+    _applyChatSnapshot(set, chat);
+  } catch (error) {
+    if (request !== requests.generation) return;
+    const chat = await _readReachableChat(get);
+    if (request !== requests.generation) return;
+    const sent = _findSentMessage(chat, optimistic.id);
+    if (chat && sent) {
+      _applyChatSnapshot(set, chat);
+      if (!sent.isAnswered) {
+        set({ chatError: clientError(error, ChatErrorCode.Unanswered) });
+      }
+      return;
+    }
+    set((state) => {
+      const failed: Partial<ChatService> = {
+        chatMessages: state.chatMessages.filter(
+          (message) => message.id !== optimistic.id,
+        ),
+        chatError: clientError(error, ChatErrorCode.Sending),
+        chatResponseProgress: undefined,
+      };
+      if (draft !== undefined && state.chatInput === "") {
+        failed.chatInput = draft;
+      }
+      return failed;
+    });
+  } finally {
+    progressBatcher.cancel();
+    requests.progressBatchers.delete(progressBatcher);
+    if (request === requests.generation) set({ isChatSubmitting: false });
+  }
+}
+
+function _isCurrentRefresh(
+  get: () => AppServices,
+  requests: ChatRequests,
+  request: number,
+  user: AppServices["currentUser"],
+) {
+  const { currentUser, isChatSubmitting } = get();
+  return (
+    request === requests.generation && currentUser === user && !isChatSubmitting
+  );
+}
+
+function _isCurrentPage(
+  get: () => AppServices,
+  requests: ChatRequests,
+  request: number,
+  cursor: number,
+) {
+  const { olderChatCursor } = get();
+  return request === requests.olderPage && olderChatCursor === cursor;
+}
+
+async function _sendMessage(
+  get: () => AppServices,
+  send: ChatSend,
+  clientMessageId: string,
+  onProgress: ChatProgressListener,
+) {
+  const chat = await send(clientMessageId, onProgress);
+  if (!chat) return undefined;
+  return _readUntilLoadedMessages(get, chat);
+}
+
+async function _readReachableChat(get: () => AppServices) {
+  try {
+    const chat = await container.get("IChatRepository").getChat();
+    return await _readUntilLoadedMessages(get, chat);
+  } catch {
+    return undefined;
+  }
+}
+
+async function _readUntilLoadedMessages(
+  get: () => AppServices,
+  chat: WebChatDTO,
+): Promise<ChatSnapshot> {
+  try {
+    const repository = container.get("IChatRepository");
+    const { chatId, newestPageSequence } = get();
+    const newestLoaded =
+      chat.chatId === chatId ? newestPageSequence : undefined;
+    let { messages, olderCursor } = chat;
+    while (
+      newestLoaded !== undefined &&
+      olderCursor !== undefined &&
+      olderCursor > newestLoaded
+    ) {
+      const older = await repository.getChat(olderCursor);
+      if (older.chatId !== chat.chatId) return chat;
+      messages = _mergeMessages(messages, older.messages);
+      olderCursor = older.olderCursor;
+    }
+    return {
+      ...chat,
+      messages,
+      olderCursor,
+      newestPageSequence: _newestSequence(chat.messages),
+    };
+  } catch {
+    return chat;
+  }
+}
+
+function _applyChatSnapshot(set: SetApp, chat: ChatSnapshot) {
+  set((state) => ({
+    ..._mergeSnapshot(state, chat),
+    chatResponseProgress: undefined,
+    currentModel: chat.currentModel,
+    availableModels: chat.availableModels,
+    reasoningEffort: chat.reasoningEffort,
+    supportedReasoningEfforts: chat.supportedReasoningEfforts,
+  }));
+}
+
+function _findSentMessage(
   chat: WebChatDTO | undefined,
   clientMessageId: string,
 ) {
@@ -419,15 +489,15 @@ function findSentMessage(
   );
 }
 
-function newestSequence(messages: ChatMessageDTO[]) {
+function _newestSequence(messages: ChatMessageDTO[]) {
   return messages.filter((message) => message.sequence !== undefined).at(-1)
     ?.sequence;
 }
 
-function mergeSnapshot(loaded: ChatPages, chat: ChatSnapshot): ChatPages {
+function _mergeSnapshot(loaded: ChatPages, chat: ChatSnapshot): ChatPages {
   const { newestPageSequence: newestLoaded } = loaded;
   const newestPageSequence =
-    chat.newestPageSequence ?? newestSequence(chat.messages);
+    chat.newestPageSequence ?? _newestSequence(chat.messages);
   if (
     loaded.chatId !== chat.chatId ||
     newestLoaded === undefined ||
@@ -450,24 +520,24 @@ function mergeSnapshot(loaded: ChatPages, chat: ChatSnapshot): ChatPages {
   );
   return {
     chatId: chat.chatId,
-    chatMessages: mergeMessages(savedMessages, chat.messages),
+    chatMessages: _mergeMessages(savedMessages, chat.messages),
     olderChatCursor,
     newestPageSequence,
   };
 }
 
-function mergeMessages(loaded: ChatMessageDTO[], incoming: ChatMessageDTO[]) {
+function _mergeMessages(loaded: ChatMessageDTO[], incoming: ChatMessageDTO[]) {
   const incomingIds = new Set(incoming.map((message) => message.id));
   const kept = loaded.filter((message) => !incomingIds.has(message.id));
   return [...incoming, ...kept].sort(
-    (first, second) => messageOrder(first) - messageOrder(second),
+    (first, second) => _messageOrder(first) - _messageOrder(second),
   );
 }
 
-function messageOrder(message: ChatMessageDTO) {
+function _messageOrder(message: ChatMessageDTO) {
   return message.sequence ?? Number.MAX_SAFE_INTEGER;
 }
 
-function wait(milliseconds: number) {
+function _wait(milliseconds: number) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }

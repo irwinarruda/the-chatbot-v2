@@ -64,6 +64,31 @@ const Bad: Fixture[] = [
     "export const ready = 1 > 2;",
   ],
   [
+    "useConsistentMethodSignatures",
+    `${TodoApp}/services/SignatureService.ts`,
+    "export interface S { save: (id: string) => void }",
+  ],
+  [
+    "Write it as a method",
+    `${TodoApp}/services/ArrowService.ts`,
+    "export const createA: ServiceCreator<A> = (set) => ({ save: (id) => set({ id }) });",
+  ],
+  [
+    "Write it as a method",
+    `${Todos}/services/callback.service.ts`,
+    "export function f(a: A) { return a.open({ onRead: function () { return 1; } }); }",
+  ],
+  [
+    "Put a helper below the service",
+    `${TodoApp}/services/CreatorHelperService.ts`,
+    "export const createA: ServiceCreator<A> = (set) => {\n  let latest = 0;\n  function next() { set({ latest: ++latest }); }\n  return { next };\n};",
+  ],
+  [
+    "Put a helper below the service",
+    `${TodoApp}/services/ActionHelperService.ts`,
+    "export const createA: ServiceCreator<A> = (set) => ({\n  save() {\n    const finish: Finish = (id) => set({ id });\n    finish(1);\n  },\n});",
+  ],
+  [
     "useNodejsImportProtocol",
     "src/server/shared/config/node.ts",
     `import "path";`,
@@ -509,6 +534,14 @@ const Good: [file: string, source: string][] = [
   [
     `${TodoApp}/services/TypedService.ts`,
     `import type { ServiceCreator } from "~/client/shared/stores/app";\nexport type A = ServiceCreator<string>;`,
+  ],
+  [
+    `${TodoApp}/services/HelperService.ts`,
+    "export const createA: ServiceCreator<A> = (set) => {\n  const requests = { latest: 0 };\n  return {\n    next(ids) {\n      return ids.map((id) => _next(set, requests, id));\n    },\n  };\n};\n\nfunction _next(set: SetApp, requests: Requests, id: string) {\n  set({ id, latest: ++requests.latest });\n}",
+  ],
+  [
+    `${Todos}/services/lexical.service.ts`,
+    "export class A {\n  run() {\n    return this.gateway.open({ onRead: () => this.read() });\n  }\n}",
   ],
   [
     `${Todos}/controllers/web-parsed.controller.ts`,

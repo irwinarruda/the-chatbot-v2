@@ -13,9 +13,9 @@ export interface ConnectedAppService {
   connectedApps?: ConnectedAppDTO[];
   isConnectedAppRevoking: boolean;
   connectedAppError?: ConnectedAppErrorCode | ApiError;
-  loadConnectedApps: () => Promise<void>;
-  revokeConnectedApp: (clientId: string) => Promise<void>;
-  resetConnectedApps: () => void;
+  loadConnectedApps(): Promise<void>;
+  revokeConnectedApp(clientId: string): Promise<void>;
+  resetConnectedApps(): void;
 }
 
 const initialConnectedAppState = {

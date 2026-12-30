@@ -10,12 +10,12 @@ export interface RecordingService {
   isRecording: boolean;
   recordingDuration: number;
   canSelectAudioInput: boolean;
-  syncAudioInputs: () => Promise<void>;
-  watchAudioInputs: () => () => void;
-  selectAudioInput: (deviceId: string) => Promise<void>;
-  startRecording: () => Promise<void>;
-  resetRecording: () => void;
-  stopRecording: (shouldSend: boolean) => void;
+  syncAudioInputs(): Promise<void>;
+  watchAudioInputs(): () => void;
+  selectAudioInput(deviceId: string): Promise<void>;
+  startRecording(): Promise<void>;
+  resetRecording(): void;
+  stopRecording(shouldSend: boolean): void;
 }
 
 const idleRecordingState = {

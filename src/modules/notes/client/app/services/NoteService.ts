@@ -1,6 +1,10 @@
 import { container } from "~/client/shared/container";
 import { type ApiError, clientError } from "~/client/shared/error/ApiError";
-import type { ServiceCreator } from "~/client/shared/stores/app";
+import type {
+  AppServices,
+  ServiceCreator,
+  SetApp,
+} from "~/client/shared/stores/app";
 import { keepIfEqual } from "~/client/shared/utils/keepIfEqual";
 import type {
   NoteDTO,
@@ -24,22 +28,22 @@ export interface NoteService {
   isNoteSubmitting: boolean;
   isNoteRefining: boolean;
   noteError?: NoteErrorCode | ApiError;
-  resetNotes: () => void;
-  closeNote: () => void;
-  bootstrapNotes: (search?: string) => Promise<void>;
-  createNote: (name: string, search?: string) => Promise<NoteDTO | undefined>;
-  openNote: (id: string) => Promise<NoteDTO | undefined>;
-  loadNote: (id: string) => Promise<NoteDTO | undefined>;
-  updateNote: (
+  resetNotes(): void;
+  closeNote(): void;
+  bootstrapNotes(search?: string): Promise<void>;
+  createNote(name: string, search?: string): Promise<NoteDTO | undefined>;
+  openNote(id: string): Promise<NoteDTO | undefined>;
+  loadNote(id: string): Promise<NoteDTO | undefined>;
+  updateNote(
     id: string,
     patch: SaveNoteRequestDTO,
-  ) => Promise<NoteDTO | undefined>;
-  deleteNote: (id: string) => Promise<boolean>;
-  refineNote: (
+  ): Promise<NoteDTO | undefined>;
+  deleteNote(id: string): Promise<boolean>;
+  refineNote(
     markdown: string,
     instruction: string,
-  ) => Promise<string | undefined>;
-  clearNoteError: () => void;
+  ): Promise<string | undefined>;
+  clearNoteError(): void;
 }
 
 const initialState = {
@@ -51,147 +55,88 @@ const initialState = {
   noteError: undefined,
 };
 
+type NoteRequests = {
+  generation: number;
+  view: number;
+  list: number;
+  detail: number;
+  refine: number;
+  savedChanges: number;
+  search?: string;
+  listError?: NoteService["noteError"];
+  detailError?: NoteService["noteError"];
+  detailTarget?: string;
+  pendingDetail?: {
+    id: string;
+    request: number;
+    note: Promise<NoteDTO | undefined>;
+  };
+};
+
 export const createNoteService: ServiceCreator<NoteService> = (set, get) => {
-  let generation = 0;
-  let view = 0;
-  let listRequest = 0;
-  let savedChanges = 0;
-  let currentSearch: string | undefined;
-  let listError: NoteService["noteError"];
-  let detailRequest = 0;
-  let detailError: NoteService["noteError"];
-  let detailTarget: string | undefined;
-  let pendingDetail:
-    | { id: string; request: number; note: Promise<NoteDTO | undefined> }
-    | undefined;
-  let refineRequest = 0;
-  async function refreshNotes() {
-    const request = ++listRequest;
-    listError = undefined;
-    set({ isNoteBootstrapping: true, noteError: undefined });
-    try {
-      let notes: NoteSummaryResponseDTO[];
-      let includedChanges: number;
-      do {
-        includedChanges = savedChanges;
-        notes = await container.get("INoteRepository").listNotes(currentSearch);
-        if (request !== listRequest) return;
-      } while (includedChanges !== savedChanges);
-      set((state) => ({ notes: keepIfEqual(state.notes, notes) }));
-    } catch (error) {
-      if (request === listRequest) {
-        listError = clientError(error, NoteErrorCode.Loading);
-        set({ noteError: listError });
-      }
-    } finally {
-      if (request === listRequest) set({ isNoteBootstrapping: false });
-    }
-  }
-  function reconcileNotes(previousListRequest: number) {
-    savedChanges += 1;
-    const { isNoteBootstrapping } = get();
-    if (isNoteBootstrapping) return true;
-    if (listRequest === previousListRequest) return false;
-    void refreshNotes();
-    return true;
-  }
-  async function requestDetail(id: string, request: number) {
-    try {
-      const note = await container.get("INoteRepository").getNote(id);
-      if (request !== detailRequest) return undefined;
-      set({ selectedNote: note });
-      return note;
-    } catch (error) {
-      if (request === detailRequest) {
-        detailError = clientError(error, NoteErrorCode.Loading);
-        set({ noteError: detailError, selectedNote: undefined });
-      }
-      return undefined;
-    } finally {
-      if (pendingDetail?.request === request) pendingDetail = undefined;
-    }
-  }
-  async function submit<T>(
-    errorCode: NoteErrorCode,
-    send: () => Promise<T>,
-    show: (result: T, isListFetched: boolean) => void,
-  ): Promise<T | undefined> {
-    const { isNoteSubmitting } = get();
-    if (isNoteSubmitting) return undefined;
-    const requestGeneration = generation;
-    const previousListRequest = listRequest;
-    const requestView = view;
-    set({ isNoteSubmitting: true, noteError: undefined });
-    try {
-      const result = await send();
-      if (requestGeneration !== generation) return undefined;
-      show(result, reconcileNotes(previousListRequest));
-      if (requestView !== view) return undefined;
-      return result;
-    } catch (error) {
-      if (requestGeneration !== generation) return undefined;
-      set({ noteError: clientError(error, errorCode) });
-      return undefined;
-    } finally {
-      if (requestGeneration === generation) set({ isNoteSubmitting: false });
-    }
-  }
-  function replaceSelectedNote(id: string, note?: NoteDTO) {
-    if (detailTarget === id) detailRequest += 1;
-    const { selectedNote } = get();
-    if (selectedNote?.id === id || detailTarget === id)
-      set({ selectedNote: note });
-  }
+  const requests: NoteRequests = {
+    generation: 0,
+    view: 0,
+    list: 0,
+    detail: 0,
+    refine: 0,
+    savedChanges: 0,
+  };
+
   return {
     ...initialState,
     resetNotes() {
-      detailTarget = undefined;
-      generation += 1;
-      listRequest += 1;
-      detailRequest += 1;
-      view += 1;
-      refineRequest += 1;
+      requests.detailTarget = undefined;
+      requests.generation += 1;
+      requests.list += 1;
+      requests.detail += 1;
+      requests.view += 1;
+      requests.refine += 1;
       set(initialState);
     },
     closeNote() {
-      detailTarget = undefined;
-      view += 1;
-      detailRequest += 1;
-      refineRequest += 1;
+      requests.detailTarget = undefined;
+      requests.view += 1;
+      requests.detail += 1;
+      requests.refine += 1;
       let { noteError } = get();
-      if (noteError && noteError === detailError) noteError = listError;
+      if (noteError && noteError === requests.detailError)
+        noteError = requests.listError;
       set({ selectedNote: undefined, isNoteRefining: false, noteError });
     },
     async bootstrapNotes(search) {
-      if (currentSearch !== search) {
-        view += 1;
+      if (requests.search !== search) {
+        requests.view += 1;
         set({ notes: [] });
       }
-      currentSearch = search;
-      await refreshNotes();
+      requests.search = search;
+      await _refreshNotes(set, requests);
     },
     async createNote(name, search) {
       const normalizedName = name.trim();
       if (!normalizedName) return undefined;
-      const requestView = view;
-      return submit(
+      const requestView = requests.view;
+      return _submit(
+        set,
+        get,
+        requests,
         NoteErrorCode.Saving,
         () => {
-          currentSearch = search;
+          requests.search = search;
           return container
             .get("INoteRepository")
             .createNote({ name: normalizedName });
         },
         (note, isListFetched) => {
-          const isShown = requestView === view;
+          const isShown = requestView === requests.view;
           if (isListFetched && !isShown) return;
           if (isShown) {
-            detailTarget = note.id;
-            replaceSelectedNote(note.id, note);
+            requests.detailTarget = note.id;
+            _replaceSelectedNote(set, get, requests, note.id, note);
           }
           set((state) => ({
             notes: [
-              toNoteSummary(note),
+              _toNoteSummary(note),
               ...state.notes.filter((item) => item.id !== note.id),
             ],
           }));
@@ -204,30 +149,36 @@ export const createNoteService: ServiceCreator<NoteService> = (set, get) => {
       return loadNote(id);
     },
     async loadNote(id) {
-      if (pendingDetail?.id === id && pendingDetail.request === detailRequest)
-        return pendingDetail.note;
-      detailTarget = id;
-      view += 1;
-      refineRequest += 1;
+      if (
+        requests.pendingDetail?.id === id &&
+        requests.pendingDetail.request === requests.detail
+      )
+        return requests.pendingDetail.note;
+      requests.detailTarget = id;
+      requests.view += 1;
+      requests.refine += 1;
       set({ isNoteRefining: false });
-      const request = ++detailRequest;
+      const request = ++requests.detail;
       const { selectedNote } = get();
       if (selectedNote?.id === id) return selectedNote;
       set({ noteError: undefined, selectedNote: undefined });
-      const note = requestDetail(id, request);
-      pendingDetail = { id, request, note };
+      const note = _requestDetail(set, requests, id, request);
+      requests.pendingDetail = { id, request, note };
       return note;
     },
     async updateNote(id, patch) {
-      return submit(
+      return _submit(
+        set,
+        get,
+        requests,
         NoteErrorCode.Saving,
         () => container.get("INoteRepository").updateNote(id, patch),
         (note) => {
-          replaceSelectedNote(id, note);
+          _replaceSelectedNote(set, get, requests, id, note);
           set((state) => ({
             notes: state.notes
               .map((item) => {
-                if (item.id === id) return toNoteSummary(note);
+                if (item.id === id) return _toNoteSummary(note);
                 return item;
               })
               .sort((left, right) =>
@@ -238,14 +189,17 @@ export const createNoteService: ServiceCreator<NoteService> = (set, get) => {
       );
     },
     async deleteNote(id) {
-      const isDeleted = await submit(
+      const isDeleted = await _submit(
+        set,
+        get,
+        requests,
         NoteErrorCode.Deleting,
         async () => {
           await container.get("INoteRepository").deleteNote(id);
           return true;
         },
         () => {
-          replaceSelectedNote(id, undefined);
+          _replaceSelectedNote(set, get, requests, id, undefined);
           set((state) => ({
             notes: state.notes.filter((note) => note.id !== id),
           }));
@@ -256,20 +210,20 @@ export const createNoteService: ServiceCreator<NoteService> = (set, get) => {
     async refineNote(markdown, instruction) {
       const { isNoteRefining } = get();
       if (!instruction.trim() || isNoteRefining) return undefined;
-      const request = ++refineRequest;
+      const request = ++requests.refine;
       set({ isNoteRefining: true, noteError: undefined });
       try {
         const result = await container
           .get("INoteRepository")
           .refineNote({ markdown, instruction });
-        if (request !== refineRequest) return undefined;
+        if (request !== requests.refine) return undefined;
         return result;
       } catch (error) {
-        if (request !== refineRequest) return undefined;
+        if (request !== requests.refine) return undefined;
         set({ noteError: clientError(error, NoteErrorCode.Refining) });
         return undefined;
       } finally {
-        if (request === refineRequest) set({ isNoteRefining: false });
+        if (request === requests.refine) set({ isNoteRefining: false });
       }
     },
     clearNoteError() {
@@ -278,6 +232,112 @@ export const createNoteService: ServiceCreator<NoteService> = (set, get) => {
   };
 };
 
-function toNoteSummary({ markdown, ...note }: NoteDTO): NoteSummaryResponseDTO {
+async function _submit<T>(
+  set: SetApp,
+  get: () => AppServices,
+  requests: NoteRequests,
+  errorCode: NoteErrorCode,
+  send: () => Promise<T>,
+  show: (result: T, isListFetched: boolean) => void,
+): Promise<T | undefined> {
+  const { isNoteSubmitting } = get();
+  if (isNoteSubmitting) return undefined;
+  const requestGeneration = requests.generation;
+  const previousListRequest = requests.list;
+  const requestView = requests.view;
+  set({ isNoteSubmitting: true, noteError: undefined });
+  try {
+    const result = await send();
+    if (requestGeneration !== requests.generation) return undefined;
+    show(result, _reconcileNotes(set, get, requests, previousListRequest));
+    if (requestView !== requests.view) return undefined;
+    return result;
+  } catch (error) {
+    if (requestGeneration !== requests.generation) return undefined;
+    set({ noteError: clientError(error, errorCode) });
+    return undefined;
+  } finally {
+    if (requestGeneration === requests.generation)
+      set({ isNoteSubmitting: false });
+  }
+}
+
+async function _refreshNotes(set: SetApp, requests: NoteRequests) {
+  const request = ++requests.list;
+  requests.listError = undefined;
+  set({ isNoteBootstrapping: true, noteError: undefined });
+  try {
+    let notes: NoteSummaryResponseDTO[];
+    let includedChanges: number;
+    do {
+      includedChanges = requests.savedChanges;
+      notes = await container.get("INoteRepository").listNotes(requests.search);
+      if (request !== requests.list) return;
+    } while (includedChanges !== requests.savedChanges);
+    set((state) => ({ notes: keepIfEqual(state.notes, notes) }));
+  } catch (error) {
+    if (request === requests.list) {
+      requests.listError = clientError(error, NoteErrorCode.Loading);
+      set({ noteError: requests.listError });
+    }
+  } finally {
+    if (request === requests.list) set({ isNoteBootstrapping: false });
+  }
+}
+
+function _reconcileNotes(
+  set: SetApp,
+  get: () => AppServices,
+  requests: NoteRequests,
+  previousListRequest: number,
+) {
+  requests.savedChanges += 1;
+  const { isNoteBootstrapping } = get();
+  if (isNoteBootstrapping) return true;
+  if (requests.list === previousListRequest) return false;
+  void _refreshNotes(set, requests);
+  return true;
+}
+
+async function _requestDetail(
+  set: SetApp,
+  requests: NoteRequests,
+  id: string,
+  request: number,
+) {
+  try {
+    const note = await container.get("INoteRepository").getNote(id);
+    if (request !== requests.detail) return undefined;
+    set({ selectedNote: note });
+    return note;
+  } catch (error) {
+    if (request === requests.detail) {
+      requests.detailError = clientError(error, NoteErrorCode.Loading);
+      set({ noteError: requests.detailError, selectedNote: undefined });
+    }
+    return undefined;
+  } finally {
+    if (requests.pendingDetail?.request === request)
+      requests.pendingDetail = undefined;
+  }
+}
+
+function _replaceSelectedNote(
+  set: SetApp,
+  get: () => AppServices,
+  requests: NoteRequests,
+  id: string,
+  note?: NoteDTO,
+) {
+  if (requests.detailTarget === id) requests.detail += 1;
+  const { selectedNote } = get();
+  if (selectedNote?.id === id || requests.detailTarget === id)
+    set({ selectedNote: note });
+}
+
+function _toNoteSummary({
+  markdown,
+  ...note
+}: NoteDTO): NoteSummaryResponseDTO {
   return { ...note, excerpt: markdown.slice(0, NOTE_EXCERPT_LENGTH) };
 }

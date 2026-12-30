@@ -1,4 +1,4 @@
-import { create, type StateCreator } from "zustand";
+import { create, type StateCreator, type StoreApi } from "zustand";
 import { composeServices } from "~/client/libs/zustand/composeServices";
 import { computed } from "~/client/libs/zustand/computed";
 import {
@@ -69,6 +69,7 @@ export type AppServices = SessionService &
   TodoService;
 
 export type ServiceCreator<T> = StateCreator<AppServices, [], [], T>;
+export type SetApp = StoreApi<AppServices>["setState"];
 
 export const useApp = create<AppServices>()(
   computed((...args) =>

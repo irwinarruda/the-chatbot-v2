@@ -108,8 +108,8 @@
                   "open",
                   "nextOpen",
                   "onRefineNote",
-                  "reconcileNotes",
-                  "reconcileTodos"
+                  "_reconcileNotes",
+                  "_reconcileTodos"
                 ]
               }
             }
@@ -570,6 +570,21 @@
       }
     },
     {
+      "includes": ["src/{client,modules/*/client}/**/app/services/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConsistentMethodSignatures": {
+              "level": "error",
+              "options": {
+                "style": "method"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["infra/migrations/*.js"],
       "linter": {
         "rules": {
@@ -629,6 +644,21 @@
         "src/{modules/*,shared}/{domain,contracts}/**",
         "src/{server,modules/*/server}/**",
         "src/{client,modules/*/client}/**/app/**"
+      ]
+    },
+    {
+      "path": "./infra/biome/method-syntax.grit",
+      "includes": [
+        "src/{client,modules/*/client}/**/app/services/**",
+        "src/client/shared/stores/**",
+        "src/modules/*/server/services/**"
+      ]
+    },
+    {
+      "path": "./infra/biome/service-helpers.grit",
+      "includes": [
+        "src/{client,modules/*/client}/**/app/services/**",
+        "src/client/shared/stores/**"
       ]
     },
     {

@@ -1,0 +1,16 @@
+language js
+
+or {
+  JsFunctionDeclaration() as $helper,
+  JsVariableDeclarator(
+    initializer = JsInitializerClause(
+      expression = or { JsArrowFunctionExpression(), JsFunctionExpression() }
+    )
+  ) as $helper
+} where {
+  $helper <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
+  register_diagnostic(
+    span = $helper,
+    message = "Put a helper below the service, as in _submit(set, get, requests). Pass it what it needs, state of the creator too."
+  )
+}

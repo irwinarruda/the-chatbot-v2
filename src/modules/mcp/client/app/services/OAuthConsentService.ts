@@ -18,12 +18,12 @@ export interface OAuthConsentService {
   isConsentLoading: boolean;
   isConsentDeciding: boolean;
   consentError?: OAuthConsentErrorCode | ApiError;
-  loadConsent: (authorizationQuery: string) => Promise<void>;
-  decideConsent: (
+  loadConsent(authorizationQuery: string): Promise<void>;
+  decideConsent(
     authorizationQuery: string,
     decision: OAuthConsentDecision,
-  ) => Promise<void>;
-  resetConsent: () => void;
+  ): Promise<void>;
+  resetConsent(): void;
 }
 
 const initialConsentState = {
@@ -68,7 +68,7 @@ export const createOAuthConsentService: ServiceCreator<OAuthConsentService> = (
           .get("IOAuthConsentRepository")
           .decide(authorizationQuery, decision);
         if (request !== generation) return;
-        if (!isWebUrl(redirectUrl)) throw new Error("Unsafe redirect");
+        if (!_isWebUrl(redirectUrl)) throw new Error("Unsafe redirect");
         set({ consentRedirectUrl: redirectUrl });
       } catch (error) {
         if (request === generation) {
@@ -86,7 +86,7 @@ export const createOAuthConsentService: ServiceCreator<OAuthConsentService> = (
   };
 };
 
-function isWebUrl(value: string) {
+function _isWebUrl(value: string) {
   if (!URL.canParse(value)) return false;
   const { protocol } = new URL(value);
   return protocol === "https:" || protocol === "http:";

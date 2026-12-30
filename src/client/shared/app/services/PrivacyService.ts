@@ -4,8 +4,8 @@ import type { ServiceCreator } from "~/client/shared/stores/app";
 export type PrivacyService = {
   isMoneyHidden: boolean;
   isMoneyPrivacyHydrated: boolean;
-  hydrateMoneyPrivacy: () => void;
-  toggleMoneyVisibility: () => void;
+  hydrateMoneyPrivacy(): void;
+  toggleMoneyVisibility(): void;
 };
 
 export const createPrivacyService: ServiceCreator<PrivacyService> = (
