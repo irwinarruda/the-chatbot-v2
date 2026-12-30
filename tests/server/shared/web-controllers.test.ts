@@ -12,9 +12,9 @@ vi.mock("~/server/production", () => ({
 
 type Handler = (route: RouteRequest) => Promise<Response>;
 
-interface Controller {
+type Controller = {
   Route: { options: { server: { handlers: Record<string, Handler> } } };
-}
+};
 
 const sources = import.meta.glob<string>(
   "~/modules/*/server/controllers/*.controller.ts",

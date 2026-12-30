@@ -200,10 +200,10 @@ const artifactHighlighter = createHighlighterCore({
   engine: createJavaScriptRegexEngine(),
 });
 
-export interface CompiledArtifactHtml {
+export type CompiledArtifactHtml = {
   html: string;
   rendererVersion: string;
-}
+};
 
 export async function compileArtifactHtml(
   sourceHtml: string,

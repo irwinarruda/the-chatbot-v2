@@ -3,7 +3,8 @@ import type { CashFlowTransactionType } from "~/modules/cash-flow/domain/cash-fl
 import type { AiModelSelectionDTO } from "~/modules/chat/domain/ai-chat";
 import type { AiChatGateway } from "~/modules/chat/server/gateways/ai-chat";
 import {
-  PromptLoader,
+  getTransactionClassificationPrompt,
+  getTransferClassificationPrompt,
   PromptLocale,
 } from "~/modules/chat/server/utils/prompt-loader";
 import { AppError } from "~/server/shared/errors/application-errors";
@@ -43,7 +44,7 @@ export class TransactionClassifierService {
       })
       .strict();
     return this.generateClassification(
-      PromptLoader.getTransactionClassification(PromptLocale.PtBr),
+      getTransactionClassificationPrompt(PromptLocale.PtBr),
       JSON.stringify({
         type,
         description: userMessage,
@@ -76,7 +77,7 @@ export class TransactionClassifierService {
         message: "Source and destination bank accounts must differ",
       });
     return this.generateClassification(
-      PromptLoader.getTransferClassification(PromptLocale.PtBr),
+      getTransferClassificationPrompt(PromptLocale.PtBr),
       JSON.stringify({
         type: "Transfer",
         description: userMessage,

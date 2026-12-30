@@ -1,16 +1,16 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
 import { ApiError } from "~/client/shared/error/ApiError";
-import type {
-  ChatProgressListener,
-  IChatRepository,
-  SendWebAudioDTO,
-} from "~/modules/chat/client/app/repositories/IChatRepository";
 import {
   type SendWebMessageRequestDTO,
   type WebChatDTO,
   WebChatResponseEventDTO,
 } from "~/modules/chat/contracts/http/chat";
 import { chatEndpoints } from "~/modules/chat/contracts/http/chat-endpoints";
+import type {
+  ChatProgressListener,
+  IChatRepository,
+  SendWebAudioDTO,
+} from "./IChatRepository";
 
 const streamIdleTimeoutMs = 45_000;
 
@@ -79,7 +79,7 @@ async function sendThroughWebChatStream(
       snapshot = event.chat;
       return;
     }
-    onProgress?.(event);
+    if (onProgress) onProgress(event);
   }
   try {
     while (true) {

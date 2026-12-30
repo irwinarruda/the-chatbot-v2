@@ -18,7 +18,7 @@ import {
 } from "~/modules/chat/domain/reasoning-effort";
 import type { AiChatGateway } from "./ai-chat";
 
-interface ScriptedAiResponse {
+type ScriptedAiResponse = {
   content?: Extract<
     AssistantGenerationContentDTO,
     | { type: typeof MessageContentType.Text }
@@ -27,7 +27,7 @@ interface ScriptedAiResponse {
   toolCalls: ToolCallContent[];
   items?: AssistantGenerationContentDTO[];
   finishReason: string;
-}
+};
 
 export class ScriptedAiChatGateway implements AiChatGateway {
   lastRequest?: AiCompletionRequestDTO;
@@ -83,15 +83,17 @@ export class ScriptedAiChatGateway implements AiChatGateway {
         items = [...scripted.toolCalls];
         if (scripted.content) items.unshift(scripted.content);
       }
-      for (const [contentIndex, item] of items.entries()) {
-        if (item.type === MessageContentType.Reasoning) {
-          onProgress?.({
-            type: "reasoningDelta",
-            contentIndex,
-            delta: item.text,
-          });
-        } else if (item.type === MessageContentType.ToolCall) {
-          onProgress?.({ type: "toolCall", contentIndex, call: item });
+      if (onProgress) {
+        for (const [contentIndex, item] of items.entries()) {
+          if (item.type === MessageContentType.Reasoning) {
+            onProgress({
+              type: "reasoningDelta",
+              contentIndex,
+              delta: item.text,
+            });
+          } else if (item.type === MessageContentType.ToolCall) {
+            onProgress({ type: "toolCall", contentIndex, call: item });
+          }
         }
       }
       return {

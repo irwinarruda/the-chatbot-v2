@@ -23,6 +23,7 @@ export function ErrorAlert({
 }) {
   const { common } = useDictionary();
   if (!message) return null;
+
   return (
     <Alert className={className} variant="destructive">
       <CircleAlert />

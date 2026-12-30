@@ -1,7 +1,7 @@
 import type {
   IAudioRecordingGateway,
   StartAudioRecordingDTO,
-} from "~/modules/chat/client/app/gateways/IAudioRecordingGateway";
+} from "./IAudioRecordingGateway";
 
 export const preferredAudioMimeTypes = [
   "audio/webm;codecs=opus",
@@ -12,13 +12,13 @@ export const preferredAudioMimeTypes = [
   "audio/ogg",
 ] as const;
 
-interface RecordingSession {
+type RecordingSession = {
   recorder?: MediaRecorder;
   stream?: MediaStream;
   chunks: Blob[];
   timer?: ReturnType<typeof setInterval>;
   shouldSend: boolean;
-}
+};
 
 let activeSession: RecordingSession | undefined;
 

@@ -62,6 +62,18 @@ export function NoteDetailScreen({
   const isDirty = Boolean(
     note && (name !== note.name || markdown !== note.markdown),
   );
+  const reader = (
+    <div className="min-h-[32rem] rounded-lg border border-border bg-background/45 p-5 sm:p-8">
+      <MarkdownNoteViewer emptyLabel={t.emptyNote} markdown={markdown} />
+      {isCutShort && <Skeleton className="mt-5 h-40 w-full" />}
+    </div>
+  );
+  useBlocker({
+    disabled: !isDirty,
+    enableBeforeUnload: isDirty,
+    // biome-ignore lint/suspicious/noAlert: the browser asks the same question itself when the tab closes
+    shouldBlockFn: () => !window.confirm(t.discardConfirmation),
+  });
 
   async function onSaveNote() {
     if (!note || !name.trim()) return;
@@ -84,13 +96,6 @@ export function NoteDetailScreen({
     setIsPreviewing(false);
     return true;
   }
-
-  useBlocker({
-    disabled: !isDirty,
-    enableBeforeUnload: isDirty,
-    // biome-ignore lint/suspicious/noAlert: the browser asks the same question itself when the tab closes
-    shouldBlockFn: () => !window.confirm(t.discardConfirmation),
-  });
 
   useEffect(() => {
     void loadNote(noteId);
@@ -117,13 +122,6 @@ export function NoteDetailScreen({
       </div>
     );
   }
-
-  const reader = (
-    <div className="min-h-[32rem] rounded-lg border border-border bg-background/45 p-5 sm:p-8">
-      <MarkdownNoteViewer emptyLabel={t.emptyNote} markdown={markdown} />
-      {isCutShort && <Skeleton className="mt-5 h-40 w-full" />}
-    </div>
-  );
 
   return (
     <div aria-busy={!note} className="flex min-h-0 flex-1 flex-col">

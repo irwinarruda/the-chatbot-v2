@@ -8,10 +8,10 @@ export const KanbanDueUrgency = {
 
 export type KanbanDueUrgency = ValueOf<typeof KanbanDueUrgency>;
 
-export interface KanbanDueStatus {
+export type KanbanDueStatus = {
   urgency: KanbanDueUrgency;
   daysUntil: number;
-}
+};
 
 const MS_PER_DAY = 86_400_000;
 const DUE_SOON_DAYS = 3;

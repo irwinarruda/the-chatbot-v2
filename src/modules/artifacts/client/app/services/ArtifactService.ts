@@ -1,6 +1,10 @@
 import { container } from "~/client/shared/container";
 import { type ApiError, clientError } from "~/client/shared/error/ApiError";
-import type { ServiceCreator } from "~/client/shared/stores/app";
+import type {
+  AppServices,
+  ServiceCreator,
+  SetOwn,
+} from "~/client/shared/stores/app";
 import type {
   ArtifactDTO,
   ArtifactUploadTokenStatusResponseDTO,
@@ -21,7 +25,7 @@ export const UploadTokenErrorCode = {
 } as const;
 export type UploadTokenErrorCode = ValueOf<typeof UploadTokenErrorCode>;
 
-export interface ArtifactService {
+export type ArtifactService = {
   artifacts: ArtifactDTO[];
   isArtifactsLoading: boolean;
   isArtifactSubmitting: boolean;
@@ -32,17 +36,17 @@ export interface ArtifactService {
   uploadTokenError?: UploadTokenErrorCode | ApiError;
   viewedArtifact?: ArtifactViewerDTO;
   hasViewedArtifactError: boolean;
-  loadArtifacts: () => Promise<void>;
-  toggleArtifactVisibility: (artifact: ArtifactDTO) => Promise<void>;
-  deleteArtifact: (artifactId: string) => Promise<void>;
-  loadUploadTokenStatus: () => Promise<void>;
-  hideUploadToken: () => void;
-  rotateUploadToken: () => Promise<void>;
-  revokeUploadToken: () => Promise<void>;
-  viewArtifact: (artifactId: string) => Promise<void>;
-  closeArtifact: () => void;
-  resetArtifacts: () => void;
-}
+  loadArtifacts(): Promise<void>;
+  toggleArtifactVisibility(artifact: ArtifactDTO): Promise<void>;
+  deleteArtifact(artifactId: string): Promise<void>;
+  loadUploadTokenStatus(): Promise<void>;
+  hideUploadToken(): void;
+  rotateUploadToken(): Promise<void>;
+  revokeUploadToken(): Promise<void>;
+  viewArtifact(artifactId: string): Promise<void>;
+  closeArtifact(): void;
+  resetArtifacts(): void;
+};
 
 const initialArtifactState = {
   artifacts: [],
@@ -57,61 +61,34 @@ const initialArtifactState = {
   hasViewedArtifactError: false,
 };
 
+type ArtifactRequests = {
+  list: number;
+  token: number;
+  view: number;
+};
+
 export const createArtifactService: ServiceCreator<ArtifactService> = (
   set,
   get,
 ) => {
-  let listRequest = 0;
-  let tokenRequest = 0;
-  let viewRequest = 0;
-  async function submitArtifact(
-    errorCode: ArtifactErrorCode,
-    send: () => Promise<void>,
-  ) {
-    const { isArtifactSubmitting } = get();
-    if (isArtifactSubmitting) return;
-    set({ isArtifactSubmitting: true, artifactError: undefined });
-    try {
-      await send();
-      const { isArtifactsLoading, loadArtifacts } = get();
-      if (isArtifactsLoading) void loadArtifacts();
-    } catch (error) {
-      set({ artifactError: clientError(error, errorCode) });
-    } finally {
-      set({ isArtifactSubmitting: false });
-    }
-  }
-  async function submitUploadToken(send: () => Promise<void>) {
-    const { isUploadTokenSubmitting } = get();
-    if (isUploadTokenSubmitting) return;
-    tokenRequest += 1;
-    set({ isUploadTokenSubmitting: true, uploadTokenError: undefined });
-    try {
-      await send();
-    } catch (error) {
-      set({
-        uploadTokenError: clientError(error, UploadTokenErrorCode.Mutation),
-      });
-    } finally {
-      set({ isUploadTokenSubmitting: false });
-    }
-  }
+  const requests: ArtifactRequests = { list: 0, token: 0, view: 0 };
+
   return {
     ...initialArtifactState,
     async loadArtifacts() {
-      const request = ++listRequest;
-      set({ isArtifactsLoading: true, artifactError: undefined });
+      const request = ++requests.list;
       try {
+        set({ isArtifactsLoading: true, artifactError: undefined });
         const artifacts = await container
           .get("IArtifactRepository")
           .listArtifacts();
-        if (request === listRequest) set({ artifacts });
+        if (request === requests.list) set({ artifacts });
       } catch (error) {
-        if (request === listRequest) {
+        if (request === requests.list) {
           set({ artifactError: clientError(error, ArtifactErrorCode.Loading) });
         }
       } finally {
-        if (request === listRequest) set({ isArtifactsLoading: false });
+        if (request === requests.list) set({ isArtifactsLoading: false });
       }
     },
     async toggleArtifactVisibility(artifact) {
@@ -119,7 +96,7 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
       if (artifact.visibility === ArtifactVisibility.Public) {
         visibility = ArtifactVisibility.Private;
       }
-      await submitArtifact(ArtifactErrorCode.Saving, async () => {
+      await _submitArtifact(set, get, ArtifactErrorCode.Saving, async () => {
         const updated = await container
           .get("IArtifactRepository")
           .changeVisibility(artifact.id, visibility);
@@ -132,7 +109,7 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
       });
     },
     async deleteArtifact(artifactId) {
-      await submitArtifact(ArtifactErrorCode.Deleting, async () => {
+      await _submitArtifact(set, get, ArtifactErrorCode.Deleting, async () => {
         await container.get("IArtifactRepository").deleteArtifact(artifactId);
         set((state) => ({
           artifacts: state.artifacts.filter((item) => item.id !== artifactId),
@@ -140,7 +117,7 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
       });
     },
     async loadUploadTokenStatus() {
-      const request = ++tokenRequest;
+      const request = ++requests.token;
       set({
         uploadTokenStatus: undefined,
         revealedUploadToken: undefined,
@@ -150,9 +127,9 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
         const uploadTokenStatus = await container
           .get("IArtifactRepository")
           .getUploadTokenStatus();
-        if (request === tokenRequest) set({ uploadTokenStatus });
+        if (request === requests.token) set({ uploadTokenStatus });
       } catch (error) {
-        if (request === tokenRequest) {
+        if (request === requests.token) {
           set({
             uploadTokenError: clientError(error, UploadTokenErrorCode.Loading),
           });
@@ -162,7 +139,7 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
     async rotateUploadToken() {
       const { uploadTokenStatus } = get();
       if (!uploadTokenStatus) return;
-      await submitUploadToken(async () => {
+      await _submitUploadToken(set, get, requests, async () => {
         const created = await container
           .get("IArtifactRepository")
           .rotateUploadToken();
@@ -175,7 +152,7 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
     async revokeUploadToken() {
       const { uploadTokenStatus } = get();
       if (!uploadTokenStatus?.configured) return;
-      await submitUploadToken(async () => {
+      await _submitUploadToken(set, get, requests, async () => {
         await container.get("IArtifactRepository").revokeUploadToken();
         set({
           uploadTokenStatus: { configured: false },
@@ -184,30 +161,71 @@ export const createArtifactService: ServiceCreator<ArtifactService> = (
       });
     },
     hideUploadToken() {
-      tokenRequest += 1;
+      requests.token += 1;
       set({ revealedUploadToken: undefined });
     },
     async viewArtifact(artifactId) {
-      const request = ++viewRequest;
+      const request = ++requests.view;
       set({ viewedArtifact: undefined, hasViewedArtifactError: false });
       try {
         const viewedArtifact = await container
           .get("IArtifactRepository")
           .getArtifact(artifactId);
-        if (request === viewRequest) set({ viewedArtifact });
+        if (request === requests.view) set({ viewedArtifact });
       } catch {
-        if (request === viewRequest) set({ hasViewedArtifactError: true });
+        if (request === requests.view) set({ hasViewedArtifactError: true });
       }
     },
     closeArtifact() {
-      viewRequest += 1;
+      requests.view += 1;
       set({ viewedArtifact: undefined, hasViewedArtifactError: false });
     },
     resetArtifacts() {
-      listRequest += 1;
-      tokenRequest += 1;
-      viewRequest += 1;
+      requests.list += 1;
+      requests.token += 1;
+      requests.view += 1;
       set(initialArtifactState);
     },
   };
 };
+
+async function _submitUploadToken(
+  set: SetOwn<ArtifactService>,
+  get: () => AppServices,
+  requests: ArtifactRequests,
+  send: () => Promise<void>,
+) {
+  const { isUploadTokenSubmitting } = get();
+  if (isUploadTokenSubmitting) return;
+  requests.token += 1;
+  try {
+    set({ isUploadTokenSubmitting: true, uploadTokenError: undefined });
+    await send();
+  } catch (error) {
+    set({
+      uploadTokenError: clientError(error, UploadTokenErrorCode.Mutation),
+    });
+  } finally {
+    set({ isUploadTokenSubmitting: false });
+  }
+}
+
+async function _submitArtifact(
+  set: SetOwn<ArtifactService>,
+  get: () => AppServices,
+  errorCode: ArtifactErrorCode,
+  send: () => Promise<void>,
+) {
+  const { isArtifactSubmitting } = get();
+  if (isArtifactSubmitting) return;
+  try {
+    set({ isArtifactSubmitting: true, artifactError: undefined });
+    await send();
+    const { isArtifactsLoading, loadArtifacts } = get();
+    if (isArtifactsLoading) void loadArtifacts();
+  } catch (error) {
+    set({ artifactError: clientError(error, errorCode) });
+  } finally {
+    set({ isArtifactSubmitting: false });
+  }
+}

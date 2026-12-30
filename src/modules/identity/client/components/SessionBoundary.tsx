@@ -23,5 +23,6 @@ export function SessionBoundary({ children }: { children: ReactNode }) {
       />
     );
   }
+
   return children;
 }

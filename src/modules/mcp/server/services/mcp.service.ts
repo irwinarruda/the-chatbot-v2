@@ -24,10 +24,10 @@ import {
 import { ChatbotGuideToolDTO } from "~/modules/mcp/contracts/tools/chatbot-guide";
 import { ChatbotOperationToolDTO } from "~/modules/mcp/contracts/tools/chatbot-operation";
 
-export interface McpRequestContext {
+export type McpRequestContext = {
   idUser: string;
   publicOrigin: string;
-}
+};
 
 const GUIDE_TOOL = "chatbot_guide";
 

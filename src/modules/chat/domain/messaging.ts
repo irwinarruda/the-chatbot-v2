@@ -1,36 +1,35 @@
 import type { ChatChannel } from "./chat-channel";
 
-export interface SendTextMessageDTO {
+export type SendTextMessageDTO = {
   toAddress: string;
   text: string;
-}
+};
 
-export interface SendInteractiveButtonMessageDTO {
+export type SendInteractiveButtonMessageDTO = {
   toAddress: string;
   text: string;
   buttons: string[];
-}
+};
 
-export interface ReceiveMessageMetadataDTO {
+export type ReceiveMessageMetadataDTO = {
   fromAddress: string;
   whatsAppBsuid?: string;
   channelMessageId: string;
   channel: ChatChannel;
-}
+};
 
-export interface ReceiveTextMessageDTO extends ReceiveMessageMetadataDTO {
+export type ReceiveTextMessageDTO = ReceiveMessageMetadataDTO & {
   text: string;
-}
+};
 
-export interface ReceiveInteractiveButtonMessageDTO
-  extends ReceiveMessageMetadataDTO {
+export type ReceiveInteractiveButtonMessageDTO = ReceiveMessageMetadataDTO & {
   buttonReply: string;
-}
+};
 
-export interface ReceiveAudioMessageDTO extends ReceiveMessageMetadataDTO {
+export type ReceiveAudioMessageDTO = ReceiveMessageMetadataDTO & {
   mediaId: string;
   mimeType: string;
-}
+};
 
 export type ReceiveMessageDTO =
   | ReceiveTextMessageDTO
@@ -52,7 +51,7 @@ export type WebIncomingMessageBodyDTO =
       clientMessageId: string;
     };
 
-export interface SendMessageRecipientDTO {
+export type SendMessageRecipientDTO = {
   channel: ChatChannel;
   toAddress: string;
-}
+};

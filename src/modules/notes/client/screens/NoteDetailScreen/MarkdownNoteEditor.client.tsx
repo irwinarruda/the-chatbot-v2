@@ -25,12 +25,12 @@ import { forwardRef } from "react";
 
 export type MarkdownNoteEditorMethods = MDXEditorMethods;
 
-interface MarkdownNoteEditorProps {
+type MarkdownNoteEditorProps = {
   initialMarkdown: string;
   label: string;
   placeholder: string;
   onChange: (markdown: string) => void;
-}
+};
 
 const editorPlugins = [
   headingsPlugin(),

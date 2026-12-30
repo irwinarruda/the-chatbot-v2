@@ -4,10 +4,10 @@ import type {
   OAuthConsentPromptResponseDTO,
 } from "~/modules/mcp/contracts/http/oauth";
 
-export interface IOAuthConsentRepository {
+export type IOAuthConsentRepository = {
   getPrompt(authorizationQuery: string): Promise<OAuthConsentPromptResponseDTO>;
   decide(
     authorizationQuery: string,
     decision: OAuthConsentDecision,
   ): Promise<OAuthConsentDecisionResponseDTO>;
-}
+};

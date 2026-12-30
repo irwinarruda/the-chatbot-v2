@@ -1,17 +1,17 @@
-export interface SizeBudget {
+export type SizeBudget = {
   name: string;
   baseline: number;
   headroom: number;
   protects: string;
-}
+};
 
-export interface PackageBoundary {
+export type PackageBoundary = {
   name: string;
   limit: string;
   forbidden: RegExp;
   protects: string;
   fix: string;
-}
+};
 
 export const SizeBudgets = {
   "client-entry-js": {

@@ -66,7 +66,7 @@ export type ToolResultContent = Extract<
   { type: typeof MessageContentType.ToolResult }
 >;
 
-export interface MessageConfig {
+export type MessageConfig = {
   idChat: string;
   role: MessageRole;
   audience: MessageAudience;
@@ -74,9 +74,9 @@ export interface MessageConfig {
   turnId?: string;
   generationId?: string;
   channelMessageId?: string;
-}
+};
 
-export interface RestoredMessageConfig {
+export type RestoredMessageConfig = {
   id: string;
   idChat: string;
   turnId: string;
@@ -88,7 +88,7 @@ export interface RestoredMessageConfig {
   channelMessageId?: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class Message {
   id: string;

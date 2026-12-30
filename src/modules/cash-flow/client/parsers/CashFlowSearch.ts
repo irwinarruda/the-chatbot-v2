@@ -10,14 +10,14 @@ export type CashFlowSearch = {
   to?: string;
 };
 
-export interface CashFlowFilterValues {
+export type CashFlowFilterValues = {
   q: string;
   type: "all" | CashFlowTransactionType;
   bankAccount: string;
   category: string;
   from: string;
   to: string;
-}
+};
 
 function isDate(value: unknown): value is string {
   if (typeof value !== "string") return false;

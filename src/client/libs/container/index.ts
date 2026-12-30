@@ -14,7 +14,7 @@ import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositor
 import type { INoteRepository } from "~/modules/notes/client/app/repositories/INoteRepository";
 import type { ITodoRepository } from "~/modules/todos/client/app/repositories/ITodoRepository";
 
-export interface InjectableItems {
+export type InjectableItems = {
   ISessionRepository: ISessionRepository;
   IPrefsGateway: IPrefsGateway;
   IMonetaryPrivacyGateway: IMonetaryPrivacyGateway;
@@ -30,7 +30,7 @@ export interface InjectableItems {
   IArtifactRepository: IArtifactRepository;
   IOAuthConsentRepository: IOAuthConsentRepository;
   IConnectedAppRepository: IConnectedAppRepository;
-}
+};
 
 export function createContainer() {
   const items = new Map<keyof InjectableItems, unknown>();

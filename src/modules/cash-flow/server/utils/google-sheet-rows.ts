@@ -22,17 +22,17 @@ const flowLastRow = 135;
 const dayMs = 86_400_000;
 const unixEpochSerialDate = 25569;
 
-export interface JournalRow extends TransactionDTO {
+export type JournalRow = TransactionDTO & {
   rowIndex: number;
   note?: string;
-}
+};
 
-export interface Journal {
+export type Journal = {
   sheetId: number;
   rowCount: number;
   nextRow: number;
   transactions: JournalRow[];
-}
+};
 
 export function assertSpreadsheet(data: unknown): asserts data {
   assertValid(

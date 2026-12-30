@@ -1,6 +1,6 @@
 import type { AudioInputOption } from "~/modules/chat/client/app/entities/AudioInputOption";
 
-export interface IAudioInputGateway {
+export type IAudioInputGateway = {
   listAudioInputs(): Promise<AudioInputOption[]>;
   resolveSelected(
     devices: AudioInputOption[],
@@ -9,4 +9,4 @@ export interface IAudioInputGateway {
   getStoredDeviceId(): string | undefined;
   storeDeviceId(deviceId: string): void;
   subscribeToDeviceChanges(callback: () => void): () => void;
-}
+};

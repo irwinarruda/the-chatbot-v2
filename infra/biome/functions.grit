@@ -1,0 +1,22 @@
+language js
+
+or {
+  JsVariableDeclarator(
+    variable_annotation = TsTypeAnnotation() as $type,
+    initializer = JsInitializerClause(expression = $function)
+  ) as $declarator where {
+    $function <: or { JsArrowFunctionExpression(), JsFunctionExpression() },
+    not $type <: r"(?s):\s*ServiceCreator<.*",
+    not $function <: contains JsThisExpression(),
+    register_diagnostic(
+      span = $declarator,
+      message = "A function with a name is a function declaration."
+    )
+  },
+  `$function?.($...)` as $call where {
+    register_diagnostic(
+      span = $call,
+      message = "Check it with an if before you call it."
+    )
+  }
+}

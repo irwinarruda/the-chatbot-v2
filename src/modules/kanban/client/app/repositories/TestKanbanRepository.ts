@@ -5,7 +5,6 @@ import {
   applyKanbanColumnReorder,
   getColumnCards,
 } from "~/modules/kanban/client/app/entities/KanbanBoard";
-import type { IKanbanRepository } from "~/modules/kanban/client/app/repositories/IKanbanRepository";
 import type {
   CreateKanbanCardRequestDTO,
   CreateKanbanColumnRequestDTO,
@@ -23,6 +22,7 @@ import type {
   UpdateKanbanTagRequestDTO,
 } from "~/modules/kanban/contracts/http/kanban";
 import { calendarDate } from "~/shared/domain/calendar-date";
+import type { IKanbanRepository } from "./IKanbanRepository";
 
 export class TestKanbanRepository implements IKanbanRepository {
   async getBoard(): Promise<KanbanBoardResponseDTO> {

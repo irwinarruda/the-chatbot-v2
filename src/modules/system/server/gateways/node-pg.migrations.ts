@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { runner } from "node-pg-migrate";
-import type { MigrationsGateway } from "~/modules/system/server/gateways/migrations";
 import type { DatabaseConfig } from "~/server/shared/config/config";
-import { Paths } from "~/server/shared/config/paths";
+import { migrationsDir } from "~/server/shared/config/paths";
 import type { DatabaseGateway } from "~/server/shared/database/database";
+import type { MigrationsGateway } from "./migrations";
 
 const noopLogger = { debug: noop, info: noop, warn: noop, error: noop };
 const UNDEFINED_TABLE_ERROR_CODE = "42P01";
@@ -19,7 +19,7 @@ export class NodePgMigrationsGateway implements MigrationsGateway {
   ) {}
 
   async listPending(): Promise<string[]> {
-    const files = fs.readdirSync(Paths.migrationsDir());
+    const files = fs.readdirSync(migrationsDir());
     const allFiles = files
       .filter((f) => /^\d+_.+\.(ts|js)$/.test(f))
       .sort()
@@ -46,7 +46,7 @@ export class NodePgMigrationsGateway implements MigrationsGateway {
   private runnerOptions() {
     return {
       databaseUrl: this.databaseConfig.connectionString,
-      dir: Paths.migrationsDir(),
+      dir: migrationsDir(),
       migrationsTable: "pgmigrations",
       noLock: true,
       logger: noopLogger,

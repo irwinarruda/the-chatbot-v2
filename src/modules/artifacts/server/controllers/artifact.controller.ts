@@ -13,7 +13,7 @@ import { getServer } from "~/server/production";
 import { UnauthorizedException } from "~/server/shared/errors/application-errors";
 import { requireBearerToken } from "~/server/shared/http/utils/bearer-token";
 import { handle } from "~/server/shared/http/utils/handle";
-import { Http } from "~/server/shared/http/utils/http";
+import { jsonResponse } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
 import { getWebAuthToken } from "~/server/shared/http/utils/web-auth-cookie";
 
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/v1/artifacts/$artifactId")({
             params.artifactId,
             await getOptionalViewerUserId(request),
           );
-        return Http.json(toArtifactViewerResponse(artifact), {
+        return jsonResponse(toArtifactViewerResponse(artifact), {
           headers: { "Cache-Control": "private, no-store" },
         });
       }),
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/v1/artifacts/$artifactId")({
           artifactId,
           body,
         );
-        return Http.json(toPublishArtifactResponse(artifact, request.url));
+        return jsonResponse(toPublishArtifactResponse(artifact, request.url));
       },
     },
   },

@@ -2,12 +2,12 @@ import { v4 as uuidv4 } from "uuid";
 import { assertValid } from "~/shared/domain/domain-errors";
 import { CredentialType } from "./credential-type";
 import { Credential } from "./credentials";
-import { PhoneNumberUtils } from "./phone-number";
+import { isValidPhoneNumber, sanitizePhoneNumber } from "./phone-number";
 
 const MAX_USER_NAME_LENGTH = 29;
 const EMOJI_CUT_IN_HALF = /[\uD800-\uDBFF]$/;
 
-interface RestoredUserConfig {
+type RestoredUserConfig = {
   id: string;
   name: string;
   phoneNumber?: string;
@@ -17,7 +17,7 @@ interface RestoredUserConfig {
   createdAt: Date;
   updatedAt: Date;
   googleCredential?: Credential;
-}
+};
 
 export class User {
   id: string;
@@ -110,9 +110,9 @@ export function shortenUserName(name: string): string {
 
 function parsePhoneNumber(phoneNumber?: string): string | undefined {
   if (!phoneNumber) return undefined;
-  const sanitized = PhoneNumberUtils.sanitize(phoneNumber);
+  const sanitized = sanitizePhoneNumber(phoneNumber);
   assertValid(
-    PhoneNumberUtils.isValid(sanitized),
+    isValidPhoneNumber(sanitized),
     "User phone number is not valid",
     "Chose another phone number and continue",
   );

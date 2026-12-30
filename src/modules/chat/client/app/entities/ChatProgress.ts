@@ -1,24 +1,24 @@
 import type { ToolResultOutcome } from "~/modules/chat/domain/message";
 
-export interface ChatProgressReasoning {
+export type ChatProgressReasoning = {
   contentIndex: number;
   text: string;
-}
+};
 
-export interface ChatProgressTool {
+export type ChatProgressTool = {
   contentIndex?: number;
   callId: string;
   name: string;
   arguments?: unknown;
   outcome?: ToolResultOutcome;
-}
+};
 
-export interface ChatProgressRound {
+export type ChatProgressRound = {
   round: number;
   reasoning: ChatProgressReasoning[];
   tools: ChatProgressTool[];
-}
+};
 
-export interface ChatProgress {
+export type ChatProgress = {
   rounds: ChatProgressRound[];
-}
+};

@@ -19,12 +19,13 @@ export class ToolRouter {
       context: AiToolContext,
     ) => Promise<unknown>,
     options: ToolOptions = {},
-  ) {
+  ): void {
     this.tools.push({
       ...tool,
       ...options,
-      run: async (args, context) =>
-        handler(tool.inputSchema.parse(args), context),
+      async run(args, context) {
+        return handler(tool.inputSchema.parse(args), context);
+      },
     });
   }
 

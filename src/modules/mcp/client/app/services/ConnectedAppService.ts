@@ -9,14 +9,14 @@ export const ConnectedAppErrorCode = {
 } as const;
 export type ConnectedAppErrorCode = ValueOf<typeof ConnectedAppErrorCode>;
 
-export interface ConnectedAppService {
+export type ConnectedAppService = {
   connectedApps?: ConnectedAppDTO[];
   isConnectedAppRevoking: boolean;
   connectedAppError?: ConnectedAppErrorCode | ApiError;
-  loadConnectedApps: () => Promise<void>;
-  revokeConnectedApp: (clientId: string) => Promise<void>;
-  resetConnectedApps: () => void;
-}
+  loadConnectedApps(): Promise<void>;
+  revokeConnectedApp(clientId: string): Promise<void>;
+  resetConnectedApps(): void;
+};
 
 const initialConnectedAppState = {
   connectedApps: undefined,
@@ -51,8 +51,8 @@ export const createConnectedAppService: ServiceCreator<ConnectedAppService> = (
       const { isConnectedAppRevoking } = get();
       if (isConnectedAppRevoking) return;
       const revokingSession = session;
-      set({ isConnectedAppRevoking: true, connectedAppError: undefined });
       try {
+        set({ isConnectedAppRevoking: true, connectedAppError: undefined });
         await container
           .get("IConnectedAppRepository")
           .revokeConnectedApp(clientId);

@@ -14,7 +14,7 @@ import type {
   UpdateKanbanTagRequestDTO,
 } from "~/modules/kanban/contracts/http/kanban";
 
-export interface IKanbanRepository {
+export type IKanbanRepository = {
   getBoard(): Promise<KanbanBoardResponseDTO>;
   createColumn(
     dto: CreateKanbanColumnRequestDTO,
@@ -45,4 +45,4 @@ export interface IKanbanRepository {
     dto: MoveKanbanCardRequestDTO,
   ): Promise<KanbanCardPositionResponseDTO[]>;
   deleteCard(cardId: string): Promise<KanbanCardPositionResponseDTO[]>;
-}
+};

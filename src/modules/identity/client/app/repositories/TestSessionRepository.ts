@@ -1,5 +1,5 @@
 import { mockDb } from "~/client/mock/db";
-import type { ISessionRepository } from "~/modules/identity/client/app/repositories/ISessionRepository";
+import type { ISessionRepository } from "./ISessionRepository";
 
 const SignedOutPaths = ["/login", "/not-registered"];
 

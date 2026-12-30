@@ -135,7 +135,7 @@ function toTodoRecord(row: DbTodo): TodoRecord {
   };
 }
 
-interface DbTodo {
+type DbTodo = {
   id: string;
   id_user: string;
   id_source_message: string | null;
@@ -145,4 +145,4 @@ interface DbTodo {
   status: TodoStatus;
   created_at: Date;
   updated_at: Date;
-}
+};

@@ -1,0 +1,15 @@
+language js
+
+JsPropertyObjectMember(value = $function) as $member where {
+  or {
+    $function <: JsFunctionExpression(),
+    and {
+      $function <: JsArrowFunctionExpression(),
+      not $function <: contains JsThisExpression()
+    }
+  },
+  register_diagnostic(
+    span = $member,
+    message = "Write it as a method, as in save(id) { ... }."
+  )
+}

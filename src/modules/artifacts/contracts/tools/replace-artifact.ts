@@ -2,9 +2,9 @@ import {
   ArtifactIdDTO,
   ArtifactVisibilityDTO,
 } from "~/modules/artifacts/contracts/http/artifact";
-import { publishArtifact } from "~/modules/artifacts/contracts/tools/publish-artifact";
 import { defineTool } from "~/modules/chat/contracts/tools/tool";
 import { ToolRisk, ToolTopic } from "~/modules/chat/domain/tool-exposure";
+import { publishArtifact } from "./publish-artifact";
 
 export const replaceArtifact = defineTool({
   name: "replace_artifact",

@@ -1,9 +1,6 @@
 import { DemoNow, mockDb } from "~/client/mock/db";
-import type {
-  IChatRepository,
-  SendWebAudioDTO,
-} from "~/modules/chat/client/app/repositories/IChatRepository";
 import type { SendWebMessageRequestDTO } from "~/modules/chat/contracts/http/chat";
+import type { IChatRepository, SendWebAudioDTO } from "./IChatRepository";
 
 export class TestChatRepository implements IChatRepository {
   async getChat() {

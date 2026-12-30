@@ -7,7 +7,7 @@ import type {
 import type { CashFlowSpreadsheetPickerResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow-spreadsheet";
 import type { SaveCashFlowTransferRequestDTO } from "~/modules/cash-flow/contracts/http/cash-flow-transfer";
 
-export interface ICashFlowRepository {
+export type ICashFlowRepository = {
   load(): Promise<CashFlowDashboardResponseDTO>;
   create(dto: CreateCashFlowTransactionRequestDTO): Promise<void>;
   sync(dto: SyncCashFlowBankAccountRequestDTO): Promise<void>;
@@ -21,4 +21,4 @@ export interface ICashFlowRepository {
   deleteTransfer(id: string): Promise<void>;
   getSpreadsheetPicker(): Promise<CashFlowSpreadsheetPickerResponseDTO>;
   connectSpreadsheet(url: string): Promise<void>;
-}
+};

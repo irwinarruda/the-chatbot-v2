@@ -1,6 +1,6 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { IConnectedAppRepository } from "~/modules/mcp/client/app/repositories/IConnectedAppRepository";
 import { connectedAppEndpoints } from "~/modules/mcp/contracts/http/connected-app-endpoints";
+import type { IConnectedAppRepository } from "./IConnectedAppRepository";
 
 export class ApiConnectedAppRepository implements IConnectedAppRepository {
   constructor(private readonly client: ApiClient) {}

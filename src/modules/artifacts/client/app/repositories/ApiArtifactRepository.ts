@@ -1,7 +1,7 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { IArtifactRepository } from "~/modules/artifacts/client/app/repositories/IArtifactRepository";
 import { artifactEndpoints } from "~/modules/artifacts/contracts/http/artifact-endpoints";
 import type { ArtifactVisibility } from "~/modules/artifacts/domain/artifact-visibility";
+import type { IArtifactRepository } from "./IArtifactRepository";
 
 export class ApiArtifactRepository implements IArtifactRepository {
   constructor(private readonly client: ApiClient) {}

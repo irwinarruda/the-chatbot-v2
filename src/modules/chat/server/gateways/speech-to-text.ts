@@ -1,5 +1,5 @@
 import type { TranscribeAudioDTO } from "~/modules/chat/domain/speech-to-text";
 
-export interface SpeechToTextGateway {
+export type SpeechToTextGateway = {
   transcribe(dto: TranscribeAudioDTO): Promise<string>;
-}
+};

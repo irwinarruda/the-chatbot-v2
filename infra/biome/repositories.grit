@@ -1,0 +1,11 @@
+language js
+
+or {
+  JsExport() as $row where {
+    $row <: r"(?s)export\s+(?:type|interface)\s+Db[A-Z].*",
+    $message = "A database row stays private to the repository that reads it."
+  },
+  JsExtendsClause() as $row where {
+    $message = "A repository has no base class; it owns the SQL of its own tables."
+  }
+} where { register_diagnostic(span = $row, message = $message) }

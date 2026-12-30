@@ -11,7 +11,7 @@ import {
 import { usePrefs } from "~/client/shared/hooks/usePrefs";
 import { getDictionary } from "~/client/shared/i18n/dictionary";
 import { useApp } from "~/client/shared/stores/app";
-import { ChatErrorCode } from "~/modules/chat/client/app/services/ChatService";
+import { ChatErrorCode } from "~/modules/chat/client/app/entities/ChatErrorCode";
 import type { ChatMessageDTO } from "~/modules/chat/contracts/http/chat";
 import { ChatMessage } from "./ChatMessage";
 import { ChatResponseProgress } from "./ChatResponseProgress";
@@ -196,7 +196,6 @@ export function ChatMessageList({ composer }: { composer: ReactNode }) {
           </div>
         )}
       </section>
-
       <div
         ref={composerRef}
         className="relative shrink-0 bg-background px-[max(0.75rem,env(safe-area-inset-left))] pt-2.5 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pt-3 sm:pb-4"

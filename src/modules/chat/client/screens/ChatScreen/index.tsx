@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "~/client/shared/components/ui/alert";
 import { clientErrorMessage } from "~/client/shared/error/ApiError";
 import { useDictionary } from "~/client/shared/hooks/useDictionary";
 import { useApp } from "~/client/shared/stores/app";
-import type { ChatErrorCode } from "~/modules/chat/client/app/services/ChatService";
+import type { ChatErrorCode } from "~/modules/chat/client/app/entities/ChatErrorCode";
 import { ChatComposer } from "./ChatComposer";
 import { ChatMessageList } from "./ChatMessageList";
 import { TooltipButton } from "./TooltipButton";
@@ -112,7 +112,6 @@ export function ChatScreen() {
           </AlertDescription>
         </Alert>
       )}
-
       <header className="hidden h-14 shrink-0 items-center gap-2 border-border border-b px-6 lg:flex">
         <h1 className="m-0 font-semibold text-foreground text-sm">
           {dictionary.nav.chat}

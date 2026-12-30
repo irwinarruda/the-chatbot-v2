@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getServer } from "~/server/production";
-import { Http } from "~/server/shared/http/utils/http";
+import { redirectResponse } from "~/server/shared/http/utils/http";
 
 export const Route = createFileRoute("/api/v1/google/redirect")({
   server: {
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/v1/google/redirect")({
           searchParams.get("state") ?? "",
           searchParams.get("code") ?? "",
         );
-        return Http.redirect(new URL("/google/thank-you", request.url).href);
+        return redirectResponse(new URL("/google/thank-you", request.url).href);
       },
     },
   },

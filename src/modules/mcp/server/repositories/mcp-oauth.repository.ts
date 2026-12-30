@@ -4,38 +4,38 @@ import type {
   DatabaseGatewaySql,
 } from "~/server/shared/database/database";
 
-export interface McpOAuthClient {
+export type McpOAuthClient = {
   id: string;
   name?: string;
   redirectUris: string[];
   createdAt: Date;
-}
+};
 
-export interface McpOAuthGrant {
+export type McpOAuthGrant = {
   idClient: string;
   idUser: string;
   expiresAt: Date;
-}
+};
 
-export interface McpOAuthCode extends McpOAuthGrant {
+export type McpOAuthCode = McpOAuthGrant & {
   redirectUri: string;
   codeChallenge: string;
-}
+};
 
-export interface McpOAuthRefreshGrant extends McpOAuthGrant {
+export type McpOAuthRefreshGrant = McpOAuthGrant & {
   idFamily: string;
   familyCreatedAt: Date;
-}
+};
 
-export interface McpConnectedApp {
+export type McpConnectedApp = {
   idClient: string;
   name?: string;
   redirectUris: string[];
   connectedAt: Date;
   lastActiveAt: Date;
-}
+};
 
-export interface McpOAuthTokenPair {
+export type McpOAuthTokenPair = {
   idClient: string;
   idUser: string;
   idFamily: string;
@@ -44,7 +44,7 @@ export interface McpOAuthTokenPair {
   refreshToken: string;
   refreshExpiresAt: Date;
   createdAt: Date;
-}
+};
 
 export class McpOAuthRepository {
   constructor(private readonly database: DatabaseGateway) {}
@@ -326,33 +326,33 @@ function toConnectedApp(row: DbMcpConnectedApp): McpConnectedApp {
   };
 }
 
-interface DbMcpOAuthClient {
+type DbMcpOAuthClient = {
   id: string;
   name: string | null;
   redirect_uris: string[];
   created_at: Date;
-}
+};
 
-interface DbMcpOAuthGrant {
+type DbMcpOAuthGrant = {
   id_client: string;
   id_user: string;
   expires_at: Date;
-}
+};
 
-interface DbMcpOAuthCode extends DbMcpOAuthGrant {
+type DbMcpOAuthCode = DbMcpOAuthGrant & {
   redirect_uri: string;
   code_challenge: string;
-}
+};
 
-interface DbMcpOAuthRefreshGrant extends DbMcpOAuthGrant {
+type DbMcpOAuthRefreshGrant = DbMcpOAuthGrant & {
   id_family: string;
   family_created_at: Date;
-}
+};
 
-interface DbMcpConnectedApp {
+type DbMcpConnectedApp = {
   id: string;
   name: string | null;
   redirect_uris: string[];
   connected_at: Date;
   last_active_at: Date;
-}
+};

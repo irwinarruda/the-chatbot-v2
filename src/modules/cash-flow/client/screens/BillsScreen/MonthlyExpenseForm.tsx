@@ -21,13 +21,13 @@ import {
 import type { Dictionary } from "~/client/shared/i18n/dictionary";
 import type { MonthlyExpenseDTO } from "~/modules/cash-flow/contracts/http/monthly-expense";
 
-export interface MonthlyExpenseFormValue {
+export type MonthlyExpenseFormValue = {
   name: string;
   expectedAmount?: number;
   dueDay?: number;
   category?: string;
   defaultBankAccount?: string;
-}
+};
 
 type MonthlyExpenseFormErrors = {
   name?: string;
@@ -78,15 +78,6 @@ export function MonthlyExpenseForm({
   );
   const optionalHintId = `${fieldId}-optional-hint`;
 
-  useEffect(() => {
-    setName(expense?.name ?? "");
-    setExpectedAmount(expense?.expectedAmount?.toFixed(2) ?? "");
-    setDueDay(expense?.dueDay?.toString() ?? "");
-    setCategory(expense?.category ?? "");
-    setDefaultBankAccount(expense?.defaultBankAccount ?? "");
-    setErrors({});
-  }, [expense]);
-
   function onFormSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = expectedAmount ? Number(expectedAmount) : undefined;
@@ -129,6 +120,15 @@ export function MonthlyExpenseForm({
       defaultBankAccount: defaultBankAccount || undefined,
     });
   }
+
+  useEffect(() => {
+    setName(expense?.name ?? "");
+    setExpectedAmount(expense?.expectedAmount?.toFixed(2) ?? "");
+    setDueDay(expense?.dueDay?.toString() ?? "");
+    setCategory(expense?.category ?? "");
+    setDefaultBankAccount(expense?.defaultBankAccount ?? "");
+    setErrors({});
+  }, [expense]);
 
   return (
     <form

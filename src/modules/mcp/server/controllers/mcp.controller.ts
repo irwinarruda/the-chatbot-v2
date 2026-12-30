@@ -10,7 +10,7 @@ import { toProtectedResourceMetadataUrl } from "~/modules/mcp/contracts/http/oau
 import { getServer } from "~/server/production";
 import { readBearerToken } from "~/server/shared/http/utils/bearer-token";
 import { corsPreflight, withCors } from "~/server/shared/http/utils/cors";
-import { Http } from "~/server/shared/http/utils/http";
+import { jsonResponse } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
 import { getPublicOrigin } from "~/server/shared/http/utils/public-origin";
 
@@ -44,7 +44,7 @@ export const Route = createFileRoute("/api/v1/mcp")({
         });
         if (!response)
           return withCors(new Response(undefined, { status: 202 }));
-        return withCors(Http.json(response));
+        return withCors(jsonResponse(response));
       },
     },
   },
@@ -57,7 +57,7 @@ function unauthorized(publicOrigin: string, hasToken: boolean): Response {
   ]
     .filter(Boolean)
     .join(", ");
-  const response = Http.json(
+  const response = jsonResponse(
     { error: "invalid_token", error_description: "Sign in again." },
     { status: 401 },
   );
@@ -67,9 +67,12 @@ function unauthorized(publicOrigin: string, hasToken: boolean): Response {
 
 function invalidRequest(message: string): Response {
   return withCors(
-    Http.json(toJsonRpcError(null, JsonRpcErrorCode.InvalidRequest, message), {
-      status: 400,
-    }),
+    jsonResponse(
+      toJsonRpcError(null, JsonRpcErrorCode.InvalidRequest, message),
+      {
+        status: 400,
+      },
+    ),
   );
 }
 

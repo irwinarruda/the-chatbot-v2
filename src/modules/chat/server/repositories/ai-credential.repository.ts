@@ -122,11 +122,11 @@ export class AiCredentialRepository implements AiCredentialStore {
   }
 }
 
-interface DbAiProviderCredential {
+type DbAiProviderCredential = {
   credential_envelope: unknown;
-}
+};
 
-interface DbAiProviderCredentialInfo {
+type DbAiProviderCredentialInfo = {
   provider_id: string;
   credential_type: string;
-}
+};

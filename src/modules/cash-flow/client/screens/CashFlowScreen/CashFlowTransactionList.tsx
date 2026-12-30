@@ -71,7 +71,8 @@ export function CashFlowTransactionList({
               locale={locale}
               onDelete={() => {
                 if (transaction.transferId) {
-                  onDeleteTransfer?.(transaction.transferId);
+                  if (onDeleteTransfer)
+                    onDeleteTransfer(transaction.transferId);
                   return;
                 }
                 onDelete(transaction);

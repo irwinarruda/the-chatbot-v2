@@ -1,0 +1,9 @@
+language js
+
+TsTypeAliasDeclaration(binding_identifier = $name, ty = TsObjectType()) where {
+  $name <: r".*DTO",
+  register_diagnostic(
+    span = $name,
+    message = "A payload has one schema, and its type is inferred from it: z.infer<typeof TodoResponseDTO>."
+  )
+}

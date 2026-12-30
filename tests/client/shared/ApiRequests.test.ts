@@ -3,12 +3,12 @@ import { bootstrapAppContainer } from "~/client/shared/container/app";
 
 const Id = "00000000-0000-4000-8000-000000000001";
 
-interface SentRequest {
+type SentRequest = {
   request: string;
   headers?: HeadersInit;
   body?: unknown;
   keepalive?: boolean;
-}
+};
 
 function recordRequests() {
   const sent: SentRequest[] = [];

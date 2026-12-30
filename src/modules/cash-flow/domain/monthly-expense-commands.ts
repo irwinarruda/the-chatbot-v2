@@ -1,13 +1,13 @@
 import type { MonthlyExpense } from "./monthly-expense";
 
-export interface MonthlyExpenseItemDTO {
+export type MonthlyExpenseItemDTO = {
   expense: MonthlyExpense;
   month: string;
   isPaid: boolean;
   paidAt?: Date;
-}
+};
 
-export interface UpdateMonthlyExpenseDTO {
+export type UpdateMonthlyExpenseDTO = {
   idUser: string;
   id: string;
   name?: string;
@@ -20,12 +20,12 @@ export interface UpdateMonthlyExpenseDTO {
   defaultBankAccount?: string;
   clearDefaultBankAccount?: boolean;
   month?: string;
-}
+};
 
-export interface SaveMonthlyExpensePaymentDetailsDTO {
+export type SaveMonthlyExpensePaymentDetailsDTO = {
   idUser: string;
   id: string;
   month: string;
   category?: string;
   defaultBankAccount?: string;
-}
+};

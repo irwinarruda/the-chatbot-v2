@@ -1,4 +1,4 @@
-export interface TranscribeAudioDTO {
+export type TranscribeAudioDTO = {
   audioStream: Buffer;
   mimeType: string;
-}
+};

@@ -14,7 +14,7 @@ import { Button } from "~/client/shared/components/ui/button";
 import type { AiGenerationTraceDTO } from "~/modules/chat/contracts/http/chat";
 import { ToolResultStatus } from "~/modules/chat/domain/tool-result-status";
 
-export interface ChatActivityLabels {
+export type ChatActivityLabels = {
   traceShow: string;
   traceHide: string;
   traceReasoning: string;
@@ -29,7 +29,7 @@ export interface ChatActivityLabels {
   toolUnknown: string;
   toolInput: string;
   toolOutput: string;
-}
+};
 
 export function GenerationTrace({
   trace,

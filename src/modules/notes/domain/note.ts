@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { assertValid } from "~/shared/domain/domain-errors";
 
-export interface NoteConfig {
+export type NoteConfig = {
   id?: string;
   idUser: string;
   idSourceMessage?: string;
@@ -9,24 +9,24 @@ export interface NoteConfig {
   markdown?: string;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredNoteConfig extends NoteConfig {
+export type RestoredNoteConfig = NoteConfig & {
   id: string;
   markdown: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export const NOTE_EXCERPT_LENGTH = 400;
 
-export interface NoteSummaryDTO {
+export type NoteSummaryDTO = {
   id: string;
   name: string;
   excerpt: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class Note {
   id: string;

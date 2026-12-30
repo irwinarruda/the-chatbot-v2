@@ -182,7 +182,7 @@ function selectUsers(sql: DatabaseGatewaySql) {
   `;
 }
 
-interface DbUser {
+type DbUser = {
   id: string;
   name: string;
   phone_number: string | null;
@@ -192,13 +192,13 @@ interface DbUser {
   created_at: Date;
   updated_at: Date;
   google_credential: DbGoogleCredentialJson | null;
-}
+};
 
-interface DbGoogleCredentialJson {
+type DbGoogleCredentialJson = {
   id: string;
   token_envelope: unknown;
   expires_in_seconds: number | null;
   expiration_date: string | null;
   created_at: string;
   updated_at: string;
-}
+};

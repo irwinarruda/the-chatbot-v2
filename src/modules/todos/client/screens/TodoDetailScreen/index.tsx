@@ -51,7 +51,6 @@ export function TodoDetailScreen({
     <TodoDetailDialog
       hasLoadError={hasLoadError}
       isSubmitting={isTodoSubmitting}
-      mode="edit"
       onClose={onCloseDialog}
       onDelete={onDeleteTodo}
       onSave={onSaveTodo}

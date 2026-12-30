@@ -10,11 +10,11 @@ import { AiCredentialRepository } from "~/modules/chat/server/repositories/ai-cr
 import { AiCredentialEncryption } from "~/modules/chat/server/utils/ai-credential-encryption";
 import { GoogleAuthGateway } from "~/modules/identity/server/gateways/google.auth";
 import { NodePgMigrationsGateway } from "~/modules/system/server/gateways/node-pg.migrations";
-import { createServer, type Server } from "~/server/server";
 import { loadConfig } from "~/server/shared/config/config";
 import { Database } from "~/server/shared/database/postgres.database";
 import { ConsoleLoggerGateway } from "~/server/shared/gateways/console.logger";
 import { OtelLoggerGateway } from "~/server/shared/gateways/otel.logger";
+import { createServer, type Server } from "./server";
 
 registerBunOAuthFlows();
 

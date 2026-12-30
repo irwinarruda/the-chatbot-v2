@@ -1,13 +1,13 @@
-export interface AddTransactionDTO extends TransactionDTO {
+export type AddTransactionDTO = TransactionDTO & {
   sheetAccessToken: string;
-}
+};
 
-export interface SheetConfigDTO {
+export type SheetConfigDTO = {
   sheetId: string;
   sheetAccessToken: string;
-}
+};
 
-export interface SaveSpreadsheetTransferDTO extends SheetConfigDTO {
+export type SaveSpreadsheetTransferDTO = SheetConfigDTO & {
   id: string;
   from: string;
   to: string;
@@ -15,9 +15,9 @@ export interface SaveSpreadsheetTransferDTO extends SheetConfigDTO {
   date: Date;
   description: string;
   category: string;
-}
+};
 
-export interface TransactionDTO {
+export type TransactionDTO = {
   sheetId: string;
   transferId?: string;
   paymentId?: string;
@@ -26,16 +26,16 @@ export interface TransactionDTO {
   category: string;
   description: string;
   bankAccount: string;
-}
+};
 
-export interface BankAccountStatusDTO {
+export type BankAccountStatusDTO = {
   bankAccount: string;
   balance: number;
-}
+};
 
-export interface CashFlowListsDTO {
+export type CashFlowListsDTO = {
   expenseCategories: string[];
   earningCategories: string[];
   bankAccounts: string[];
   transferCategory: string;
-}
+};

@@ -1,6 +1,6 @@
 import type { Chat } from "./chat";
 
-export interface ChatPageDTO {
+export type ChatPageDTO = {
   chat: Chat;
   olderCursor?: number;
-}
+};

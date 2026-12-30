@@ -4,7 +4,7 @@ import type {
   GoogleUserInfoDTO,
 } from "~/modules/identity/domain/google-auth";
 
-export interface AuthGateway {
+export type AuthGateway = {
   getAppLoginUrl(challenge: string): string;
   createAuthorizationCodeUrl(
     state: string,
@@ -19,4 +19,4 @@ export interface AuthGateway {
     accessToken: string,
     refreshToken: string,
   ): Promise<GoogleTokensDTO>;
-}
+};

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineTool } from "~/modules/chat/contracts/tools/tool";
+import { defineTool } from "./tool";
 
 export const replyWithOptions = defineTool({
   name: "reply_with_options",

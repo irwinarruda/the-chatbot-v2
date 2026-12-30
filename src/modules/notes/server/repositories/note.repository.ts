@@ -113,15 +113,15 @@ function toNote(row: DbNote): Note {
   });
 }
 
-interface DbNoteSummary {
+type DbNoteSummary = {
   id: string;
   name: string;
   excerpt: string;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbNote {
+type DbNote = {
   id: string;
   id_user: string;
   id_source_message: string | null;
@@ -129,4 +129,4 @@ interface DbNote {
   markdown: string;
   created_at: Date;
   updated_at: Date;
-}
+};

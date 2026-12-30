@@ -1,4 +1,4 @@
-import type { ISpreadsheetPickerGateway } from "~/modules/cash-flow/client/app/gateways/ISpreadsheetPickerGateway";
+import type { ISpreadsheetPickerGateway } from "./ISpreadsheetPickerGateway";
 
 export class TestSpreadsheetPickerGateway implements ISpreadsheetPickerGateway {
   async pickSpreadsheet() {

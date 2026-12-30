@@ -1,0 +1,14 @@
+language js
+
+or {
+  `$node.getElementsByClassName($_)`,
+  `$node.$query($selector)` where {
+    $query <: r"querySelector(?:All)?|closest|matches",
+    $selector <: r"(?s)[\"'`](?:.*[^\w])?\.[A-Za-z_-].*"
+  }
+} as $call where {
+  register_diagnostic(
+    span = $call,
+    message = "Query by role, label or visible text, what the user meets, never by class name."
+  )
+}

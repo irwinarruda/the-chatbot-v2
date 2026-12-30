@@ -3,21 +3,21 @@ import path from "node:path";
 import type { BundleChunk, BundleReport } from "../../plugins/bundle-report";
 import type { PackageBoundaryId, SizeBudgetId } from "./budgets";
 
-export interface SizeMeasurement {
+export type SizeMeasurement = {
   bytes: number;
   subject?: string;
   packages?: Record<string, number>;
-}
+};
 
-export interface BundleMeasurements {
+export type BundleMeasurements = {
   sizes: Record<SizeBudgetId, SizeMeasurement>;
   packages: Record<PackageBoundaryId, string[]>;
-}
+};
 
-interface Page {
+type Page = {
   route: string;
   chunks: BundleChunk[];
-}
+};
 
 const PageSource =
   /^src\/(?:modules\/[^/]+\/)?client\/routes\/(.+)\.tsx\?tsr-split=component$/;

@@ -35,11 +35,14 @@ export function computed<Store extends object>(
   createState: StateCreator<Store>,
 ): StateCreator<Store> {
   return (set, get, api) => {
-    const setState: typeof api.setState = (update) =>
+    function setState(
+      update: Partial<Store> | ((state: Store) => Partial<Store>),
+    ) {
       set((state) => {
         const changes = typeof update === "function" ? update(state) : update;
         return withComputed({ ...state, ...changes });
       });
+    }
     api.setState = setState;
     return withComputed(createState(setState, get, api));
   };

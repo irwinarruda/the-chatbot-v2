@@ -3,7 +3,7 @@ import type {
   AiProviderCredentialInfoDTO,
 } from "~/modules/chat/domain/ai-provider-credential";
 
-export interface AiCredentialStore {
+export type AiCredentialStore = {
   read(
     idUser: string,
     providerId: string,
@@ -17,4 +17,4 @@ export interface AiCredentialStore {
     ) => Promise<AiProviderCredentialDTO | undefined>,
   ): Promise<AiProviderCredentialDTO | undefined>;
   delete(idUser: string, providerId: string): Promise<void>;
-}
+};

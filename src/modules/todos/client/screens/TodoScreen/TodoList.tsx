@@ -86,6 +86,7 @@ export function TodoList({
     );
   }
   if (todos.length === 0) return emptyState;
+
   return (
     <ul
       className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0"

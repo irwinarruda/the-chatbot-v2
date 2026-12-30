@@ -2,14 +2,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 
-export interface BundleChunk {
+export type BundleChunk = {
   fileName: string;
   isEntry: boolean;
   source?: string;
   imports: string[];
   dynamicImports: string[];
   modules: Record<string, number>;
-}
+};
 
 export type BundleReport = Record<string, BundleChunk[]>;
 

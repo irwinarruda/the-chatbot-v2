@@ -10,12 +10,12 @@ import {
   ToolActivity,
 } from "./ChatActivity";
 
-interface ChatResponseProgressProps {
+type ChatResponseProgressProps = {
   progress?: ChatProgress;
   respondingLabel: string;
   respondingElapsedLabel: string;
   labels: ChatActivityLabels;
-}
+};
 
 type ProgressActivity =
   | {

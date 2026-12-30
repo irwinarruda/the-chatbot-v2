@@ -71,7 +71,6 @@ export function KanbanCardDetailScreen({
       isLoading={isKanbanBootstrapping}
       isSubmitting={isKanbanSubmitting}
       key={cardId}
-      mode="edit"
       onClose={onCloseDialog}
       onCreateTag={createKanbanTag}
       onDelete={onDeleteCard}

@@ -20,6 +20,16 @@ or { JsModuleSource(), JsImportCallExpression() } as $source where {
       $message = "The client reaches the server through HTTP or shared/http/functions."
     },
     and {
+      $filename <: r".*src/.*/app/services/.*",
+      $source <: r"(?s).*[\"'](?:\./|~/.*/app/services/).*",
+      $message = "A service never imports another one; it reads the rest of the store from get()."
+    },
+    and {
+      $filename <: r".*src/.*/app/(?:entities|repositories|gateways)/.*",
+      $source <: r"(?s).*[\"'](?:zustand[/\"']|~/client/(?:libs/zustand|shared/(?:stores|container))|~/.*/app/services/).*",
+      $message = "Entities, repositories and gateways sit below the services and know nothing of the store."
+    },
+    and {
       $filename <: r".*src/.*",
       not $filename <: r".*src/(?:client/mock/|client/shared/container/dev\.ts|modules/[^/]+/client/app/(?:repositories|gateways)/Test).*",
       $source <: r"(?s).*[\"']~/(?:client/(?:mock/|shared/container/dev[\"'])|modules/[^/]+/client/app/(?:repositories|gateways)/Test).*",

@@ -8,10 +8,10 @@ import type {
   DatabaseGatewaySql,
 } from "~/server/shared/database/database";
 
-export interface GoogleAuthChallenge {
+export type GoogleAuthChallenge = {
   id: string;
   channelAddress: string;
-}
+};
 
 export class GoogleAuthChallengeRepository {
   constructor(private readonly database: DatabaseGateway) {}
@@ -89,11 +89,11 @@ export class GoogleAuthChallengeRepository {
   }
 }
 
-interface DbGoogleAuthChallenge {
+type DbGoogleAuthChallenge = {
   id: string;
   token_hash: Buffer;
   channel_address: string;
   expires_at: Date;
   consumed_at: Date | null;
   created_at: Date;
-}
+};

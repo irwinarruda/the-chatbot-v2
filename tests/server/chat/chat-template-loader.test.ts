@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { MessageLocale } from "~/modules/chat/domain/message-locale";
 import { ChatTemplateLoader } from "~/modules/chat/server/utils/chat-template-loader";
 import {
-  MessageLoader,
+  getMessage,
   MessageTemplate,
 } from "~/modules/chat/server/utils/message-loader";
 import { NotFoundException } from "~/server/shared/errors/application-errors";
@@ -56,12 +56,12 @@ describe("ChatTemplateLoader", () => {
 
 describe("message templates", () => {
   test("substitutes message parameters without retaining another call's values", () => {
-    const first = MessageLoader.getMessage(
+    const first = getMessage(
       MessageTemplate.ThankYou,
       { loginUrl: "https://first.example" },
       MessageLocale.En,
     );
-    const second = MessageLoader.getMessage(
+    const second = getMessage(
       MessageTemplate.ThankYou,
       { loginUrl: "https://second.example" },
       MessageLocale.En,
@@ -70,11 +70,7 @@ describe("message templates", () => {
     expect(second).toContain("https://second.example");
     expect(second).not.toContain("https://first.example");
     expect(
-      MessageLoader.getMessage(
-        MessageTemplate.ThankYou,
-        undefined,
-        MessageLocale.En,
-      ),
+      getMessage(MessageTemplate.ThankYou, undefined, MessageLocale.En),
     ).toContain("{{LoginUrl}}");
   });
 });

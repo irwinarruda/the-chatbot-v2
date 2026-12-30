@@ -15,7 +15,7 @@ import type { TodoResponseDTO } from "~/modules/todos/contracts/http/todo";
 export const DemoNow = "2026-11-03T15:00:00.000Z";
 export const DemoMonth = "2026-11";
 
-export interface MockDb {
+export type MockDb = {
   user: CurrentUserDTO;
   chat: WebChatDTO;
   todos: TodoResponseDTO[];
@@ -26,7 +26,7 @@ export interface MockDb {
   artifacts: ArtifactViewerDTO[];
   isUploadTokenConfigured: boolean;
   connectedApps: ConnectedAppDTO[];
-}
+};
 
 export function demoId(sequence: number): string {
   return `00000000-0000-4000-8000-${String(sequence).padStart(12, "0")}`;

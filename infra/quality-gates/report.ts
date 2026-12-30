@@ -3,21 +3,21 @@ import type { TestRun } from "./test-run";
 
 export const ReportMarker = "<!-- the-chatbot-quality-gates -->";
 
-export interface CoreCheck {
+export type CoreCheck = {
   name: string;
   command: string;
   result: string;
   run?: TestRun;
-}
+};
 
-export interface QualityReport {
+export type QualityReport = {
   status: GateStatus;
   commit: string;
   runUrl?: string;
   checks: CoreCheck[];
   bundleGates: GateResult[];
   behaviorGates: GateResult[];
-}
+};
 
 export function createReport(
   report: Omit<QualityReport, "status">,

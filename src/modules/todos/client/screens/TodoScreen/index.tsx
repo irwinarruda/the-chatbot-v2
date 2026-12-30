@@ -165,7 +165,7 @@ export function TodoScreen({ search }: { search: TodoSearch }) {
       <TodoDetailDialog
         isSubmitting={isTodoSubmitting}
         initialName={createName}
-        mode="create"
+        isCreate
         onClose={() => setIsCreateOpen(false)}
         onSave={onCreateTodo}
         open={isCreateOpen}

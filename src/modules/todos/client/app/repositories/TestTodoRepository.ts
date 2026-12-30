@@ -1,6 +1,5 @@
 import { DemoNow, mockDb } from "~/client/mock/db";
 import { NotFoundError } from "~/client/mock/NotFoundError";
-import type { ITodoRepository } from "~/modules/todos/client/app/repositories/ITodoRepository";
 import type { TodoSearch } from "~/modules/todos/client/parsers/TodoSearch";
 import type {
   CreateTodoRequestDTO,
@@ -10,6 +9,7 @@ import type {
 import { TodoDueFilter } from "~/modules/todos/domain/todo-due-filter";
 import { TodoStatus } from "~/modules/todos/domain/todo-status";
 import { calendarDate } from "~/shared/domain/calendar-date";
+import type { ITodoRepository } from "./ITodoRepository";
 
 export class TestTodoRepository implements ITodoRepository {
   async listTodos(filters: TodoSearch = {}) {

@@ -1,9 +1,9 @@
-export interface BehaviorGuard {
+export type BehaviorGuard = {
   pull: number;
   invariant: string;
   file: string;
   tests: string[];
-}
+};
 
 export const BehaviorGuards = {
   "chat-tool-result-cap": {

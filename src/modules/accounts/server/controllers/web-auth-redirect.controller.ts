@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getServer } from "~/server/production";
-import { Http } from "~/server/shared/http/utils/http";
+import { redirectResponse } from "~/server/shared/http/utils/http";
 import {
   deleteWebAuthCookie,
   setWebAuthCookie,
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/v1/web/auth/redirect")({
         setWebAuthCookie(headers, request, token);
         deleteWebLoginCookies(headers, request);
         const pageUrl = new URL(getWebLoginRedirect(request), request.url);
-        return Http.redirect(pageUrl.href, { headers });
+        return redirectResponse(pageUrl.href, { headers });
       },
     },
   },
@@ -43,5 +43,5 @@ function refuseSignIn(request: Request, page: string): Response {
   deleteWebLoginCookies(headers, request);
   const pageUrl = new URL(page, request.url);
   pageUrl.searchParams.set("redirect", getWebLoginRedirect(request));
-  return Http.redirect(pageUrl.href, { headers });
+  return redirectResponse(pageUrl.href, { headers });
 }

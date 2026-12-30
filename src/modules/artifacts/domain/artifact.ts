@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import { assertValid } from "~/shared/domain/domain-errors";
 import type { ArtifactVisibility } from "./artifact-visibility";
 
-export interface ArtifactConfig {
+export type ArtifactConfig = {
   id?: string;
   idUser: string;
   title: string;
@@ -13,14 +13,14 @@ export interface ArtifactConfig {
   version?: number;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredArtifactConfig extends ArtifactConfig {
+export type RestoredArtifactConfig = ArtifactConfig & {
   id: string;
   version: number;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export type ArtifactSummaryDTO = Pick<
   Artifact,

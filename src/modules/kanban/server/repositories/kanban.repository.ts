@@ -8,11 +8,11 @@ import type {
   DatabaseGatewaySql,
 } from "~/server/shared/database/database";
 
-export interface KanbanBoardContents {
+export type KanbanBoardContents = {
   columns: KanbanColumn[];
   tags: KanbanTag[];
   cards: KanbanCard[];
-}
+};
 
 export class KanbanRepository {
   constructor(private readonly database: DatabaseGateway) {}
@@ -521,34 +521,34 @@ function toKanbanCard(row: DbKanbanCard): KanbanCard {
   });
 }
 
-interface DbKanbanBoard {
+type DbKanbanBoard = {
   id: string;
   id_user: string;
   name: string;
   is_default: boolean;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbKanbanColumn {
+type DbKanbanColumn = {
   id: string;
   id_board: string;
   name: string;
   position: number;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbKanbanTag {
+type DbKanbanTag = {
   id: string;
   id_board: string;
   name: string;
   color: KanbanTagColor;
   created_at: Date;
   updated_at: Date;
-}
+};
 
-interface DbKanbanCard {
+type DbKanbanCard = {
   id: string;
   id_board: string;
   id_column: string;
@@ -559,4 +559,4 @@ interface DbKanbanCard {
   tag_ids: string[] | null;
   created_at: Date;
   updated_at: Date;
-}
+};

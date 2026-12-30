@@ -1,11 +1,11 @@
 import type { ApiClient } from "~/client/shared/app/gateways/ApiClient";
-import type { IOAuthConsentRepository } from "~/modules/mcp/client/app/repositories/IOAuthConsentRepository";
 import {
   OAUTH_CONSENT_API_PATH,
   type OAuthConsentDecision,
   OAuthConsentDecisionResponseDTO,
   OAuthConsentPromptResponseDTO,
 } from "~/modules/mcp/contracts/http/oauth";
+import type { IOAuthConsentRepository } from "./IOAuthConsentRepository";
 
 export class ApiOAuthConsentRepository implements IOAuthConsentRepository {
   constructor(private readonly client: ApiClient) {}

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { defineTool } from "~/modules/chat/contracts/tools/tool";
 import { ToolRisk, ToolTopic } from "~/modules/chat/domain/tool-exposure";
+import { defineTool } from "./tool";
 
 export const getCurrentDatetime = defineTool({
   name: "get_current_datetime",

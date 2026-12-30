@@ -1,3 +1,5 @@
+import type { Theme } from "~/shared/domain/prefs";
+
 export const SceneViewport = {
   desktop: { width: 1280, height: 800 },
   phone: { width: 390, height: 844 },
@@ -5,12 +7,12 @@ export const SceneViewport = {
 
 export type SceneViewport = keyof typeof SceneViewport;
 
-export interface Scene {
+export type Scene = {
   path: string;
-  theme: "dark" | "light";
+  theme: Theme;
   viewport: SceneViewport;
   waitFor: string;
-}
+};
 
 export const Scenes: Record<string, Scene> = {
   "chat-dark": {

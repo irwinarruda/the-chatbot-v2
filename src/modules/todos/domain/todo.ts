@@ -3,7 +3,7 @@ import type { Message } from "~/modules/chat/domain/message";
 import { assertValid } from "~/shared/domain/domain-errors";
 import { TodoStatus } from "./todo-status";
 
-export interface TodoConfig {
+export type TodoConfig = {
   id?: string;
   idUser: string;
   idSourceMessage?: string;
@@ -14,13 +14,13 @@ export interface TodoConfig {
   status?: TodoStatus;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
-export interface RestoredTodoConfig extends TodoConfig {
+export type RestoredTodoConfig = TodoConfig & {
   id: string;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export class Todo {
   id: string;

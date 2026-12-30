@@ -12,19 +12,19 @@ export const OAuthConsentErrorCode = {
 } as const;
 export type OAuthConsentErrorCode = ValueOf<typeof OAuthConsentErrorCode>;
 
-export interface OAuthConsentService {
+export type OAuthConsentService = {
   consentPrompt?: OAuthConsentPromptResponseDTO;
   consentRedirectUrl?: string;
   isConsentLoading: boolean;
   isConsentDeciding: boolean;
   consentError?: OAuthConsentErrorCode | ApiError;
-  loadConsent: (authorizationQuery: string) => Promise<void>;
-  decideConsent: (
+  loadConsent(authorizationQuery: string): Promise<void>;
+  decideConsent(
     authorizationQuery: string,
     decision: OAuthConsentDecision,
-  ) => Promise<void>;
-  resetConsent: () => void;
-}
+  ): Promise<void>;
+  resetConsent(): void;
+};
 
 const initialConsentState = {
   consentPrompt: undefined,
@@ -62,21 +62,23 @@ export const createOAuthConsentService: ServiceCreator<OAuthConsentService> = (
       const { isConsentDeciding, consentRedirectUrl } = get();
       if (isConsentDeciding || consentRedirectUrl) return;
       const request = generation;
-      set({ isConsentDeciding: true, consentError: undefined });
       try {
+        set({ isConsentDeciding: true, consentError: undefined });
         const { redirectUrl } = await container
           .get("IOAuthConsentRepository")
           .decide(authorizationQuery, decision);
         if (request !== generation) return;
-        if (!isWebUrl(redirectUrl)) throw new Error("Unsafe redirect");
+        if (!_isWebUrl(redirectUrl)) throw new Error("Unsafe redirect");
         set({ consentRedirectUrl: redirectUrl });
       } catch (error) {
-        if (request === generation) {
+        if (request === generation)
           set({
             consentError: clientError(error, OAuthConsentErrorCode.Deciding),
-            isConsentDeciding: false,
           });
-        }
+      } finally {
+        const { consentRedirectUrl } = get();
+        if (request === generation && !consentRedirectUrl)
+          set({ isConsentDeciding: false });
       }
     },
     resetConsent() {
@@ -86,7 +88,7 @@ export const createOAuthConsentService: ServiceCreator<OAuthConsentService> = (
   };
 };
 
-function isWebUrl(value: string) {
+function _isWebUrl(value: string) {
   if (!URL.canParse(value)) return false;
   const { protocol } = new URL(value);
   return protocol === "https:" || protocol === "http:";

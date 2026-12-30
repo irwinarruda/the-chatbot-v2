@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
-  PromptLoader,
+  getAiChatGatewayPrompt,
   PromptLocale,
 } from "~/modules/chat/server/utils/prompt-loader";
 
 describe("PromptLoader", () => {
   test("requires the clock tool before interpreting relative dates", () => {
-    const prompt = PromptLoader.getAiChatGateway(PromptLocale.PtBr, {
+    const prompt = getAiChatGatewayPrompt(PromptLocale.PtBr, {
       channelAddress: "5511999999999",
     });
 
@@ -16,7 +16,7 @@ describe("PromptLoader", () => {
   });
 
   test("requires confirmation before completing a suggested monthly bill", () => {
-    const prompt = PromptLoader.getAiChatGateway(PromptLocale.PtBr, {
+    const prompt = getAiChatGatewayPrompt(PromptLocale.PtBr, {
       channelAddress: "5511999999999",
     });
 
@@ -25,7 +25,7 @@ describe("PromptLoader", () => {
   });
 
   test("ends a cash-flow record with the balances its result carries", () => {
-    const prompt = PromptLoader.getAiChatGateway(PromptLocale.PtBr, {
+    const prompt = getAiChatGatewayPrompt(PromptLocale.PtBr, {
       channelAddress: "5511999999999",
     });
 
@@ -49,7 +49,7 @@ describe("PromptLoader", () => {
   });
 
   test("separates notes from todos and keeps chat edits append-only", () => {
-    const prompt = PromptLoader.getAiChatGateway(PromptLocale.PtBr, {
+    const prompt = getAiChatGatewayPrompt(PromptLocale.PtBr, {
       channelAddress: "5511999999999",
     });
 

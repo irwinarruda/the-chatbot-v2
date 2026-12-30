@@ -25,24 +25,24 @@ const tagSwatchStyles: Record<KanbanTagColor, string> = {
 
 export function KanbanTagChip({
   color,
+  isCompact = false,
   isSelected,
   name,
   onClick,
   onRemove,
   removeLabel,
-  size = "sm",
 }: {
   color: KanbanTagColor;
+  isCompact?: boolean;
   isSelected?: boolean;
   name: string;
   onClick?: () => void;
   onRemove?: () => void;
   removeLabel?: string;
-  size?: "xs" | "sm";
 }) {
   const baseClassName = cn(
     "inline-flex max-w-full items-center gap-1.5 rounded-md border font-medium text-xs leading-tight transition-all",
-    size === "xs" ? "px-1.5 py-0.5" : "px-2 py-0.5",
+    isCompact ? "px-1.5 py-0.5" : "px-2 py-0.5",
     tagPillStyles[color],
   );
   const dot = (
@@ -50,7 +50,7 @@ export function KanbanTagChip({
       aria-hidden="true"
       className={cn(
         "shrink-0 rounded-full",
-        size === "xs" ? "size-2" : "size-2.5",
+        isCompact ? "size-2" : "size-2.5",
         tagSwatchStyles[color],
       )}
     />

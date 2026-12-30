@@ -93,9 +93,7 @@ function getDueLabel(
   return formattedDate;
 }
 
-function getDueVariant(
-  urgency: KanbanDueUrgency,
-): "destructive" | "warning" | "outline" {
+function getDueVariant(urgency: KanbanDueUrgency) {
   if (urgency === KanbanDueUrgency.Overdue) return "destructive";
   if (
     urgency === KanbanDueUrgency.Today ||

@@ -9,7 +9,7 @@ import {
 } from "~/modules/mcp/contracts/http/oauth-mapper";
 import { getServer } from "~/server/production";
 import { corsPreflight, withCors } from "~/server/shared/http/utils/cors";
-import { Http } from "~/server/shared/http/utils/http";
+import { jsonResponse } from "~/server/shared/http/utils/http";
 import { parseJsonRequest } from "~/server/shared/http/utils/json-request";
 
 export const Route = createFileRoute("/api/v1/oauth/register")({
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/v1/oauth/register")({
             (issue) => issue.path[0] === "redirect_uris",
           );
           return withCors(
-            Http.json(
+            jsonResponse(
               toOAuthErrorResponse(
                 isRedirectIssue
                   ? OAuthErrorCode.InvalidRedirectUri
@@ -40,7 +40,9 @@ export const Route = createFileRoute("/api/v1/oauth/register")({
           parsed.data,
         );
         return withCors(
-          Http.json(toOAuthClientRegistrationResponse(client), { status: 201 }),
+          jsonResponse(toOAuthClientRegistrationResponse(client), {
+            status: 201,
+          }),
         );
       },
     },

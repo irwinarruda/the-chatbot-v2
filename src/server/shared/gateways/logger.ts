@@ -10,14 +10,14 @@ export type LogAttributes = Record<
   string | number | boolean | undefined
 >;
 
-export interface LogEventDTO {
+export type LogEventDTO = {
   name: string;
   severity: LogSeverity;
   message: string;
   attributes?: LogAttributes;
-}
+};
 
-export interface LoggerGateway {
+export type LoggerGateway = {
   emit(event: LogEventDTO): void;
   scope<T>(attributes: LogAttributes, run: () => T): T;
-}
+};

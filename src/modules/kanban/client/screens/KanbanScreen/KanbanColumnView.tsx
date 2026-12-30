@@ -186,6 +186,43 @@ export function KanbanColumnView({
     transform: CSS.Translate.toString(transform),
     transition: prefersReducedMotion ? undefined : transition,
   };
+  const composer = composerPlacement && (
+    <div className="space-y-2" ref={composerContainerRef}>
+      <Textarea
+        aria-label={t.addCardTitlePlaceholder}
+        className="resize-none border-border bg-background p-3 font-medium leading-snug shadow-scrim/20 shadow-xs"
+        maxLength={MAX_KANBAN_CARD_TITLE_LENGTH}
+        onBlur={onComposerBlur}
+        onChange={(event) => setNewCardTitle(event.target.value)}
+        onKeyDown={onComposerKeyDown}
+        placeholder={t.addCardTitlePlaceholder}
+        ref={composerInputRef}
+        rows={2}
+        value={newCardTitle}
+      />
+      <div className="flex items-center gap-1.5">
+        <Button
+          disabled={isAddingCard || !newCardTitle.trim()}
+          onBlur={onComposerBlur}
+          onClick={() => void onSubmitNewCard()}
+          size="sm"
+          type="button"
+        >
+          {t.addCardConfirm}
+        </Button>
+        <Button
+          aria-label={t.cancelAction}
+          onBlur={onComposerBlur}
+          onClick={onCloseComposer}
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+        >
+          <X />
+        </Button>
+      </div>
+    </div>
+  );
 
   function onStartRename() {
     setColumnNameDraft(column.name);
@@ -286,44 +323,6 @@ export function KanbanColumnView({
     if (!composerPlacement || isAddingCard) return;
     composerContainerRef.current?.scrollIntoView({ block: "nearest" });
   }, [composerPlacement, isAddingCard, newCardTitle]);
-
-  const composer = composerPlacement && (
-    <div className="space-y-2" ref={composerContainerRef}>
-      <Textarea
-        aria-label={t.addCardTitlePlaceholder}
-        className="resize-none border-border bg-background p-3 font-medium leading-snug shadow-scrim/20 shadow-xs"
-        maxLength={MAX_KANBAN_CARD_TITLE_LENGTH}
-        onBlur={onComposerBlur}
-        onChange={(event) => setNewCardTitle(event.target.value)}
-        onKeyDown={onComposerKeyDown}
-        placeholder={t.addCardTitlePlaceholder}
-        ref={composerInputRef}
-        rows={2}
-        value={newCardTitle}
-      />
-      <div className="flex items-center gap-1.5">
-        <Button
-          disabled={isAddingCard || !newCardTitle.trim()}
-          onBlur={onComposerBlur}
-          onClick={() => void onSubmitNewCard()}
-          size="sm"
-          type="button"
-        >
-          {t.addCardConfirm}
-        </Button>
-        <Button
-          aria-label={t.cancelAction}
-          onBlur={onComposerBlur}
-          onClick={onCloseComposer}
-          size="icon-sm"
-          type="button"
-          variant="ghost"
-        >
-          <X />
-        </Button>
-      </div>
-    </div>
-  );
 
   return (
     <section

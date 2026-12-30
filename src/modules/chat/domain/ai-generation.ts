@@ -3,7 +3,7 @@ import { assertValid } from "~/shared/domain/domain-errors";
 import type { AiUsageDTO } from "./ai-usage";
 import { isReasoningEffort, type ReasoningEffort } from "./reasoning-effort";
 
-export interface AiGenerationConfig {
+export type AiGenerationConfig = {
   idChat: string;
   turnId: string;
   provider?: string;
@@ -15,13 +15,13 @@ export interface AiGenerationConfig {
   finishReason: string;
   usage?: AiUsageDTO;
   diagnostics?: unknown[];
-}
+};
 
-export interface RestoredAiGenerationConfig extends AiGenerationConfig {
+export type RestoredAiGenerationConfig = AiGenerationConfig & {
   id: string;
   sequence: number;
   createdAt: Date;
-}
+};
 
 export class AiGeneration {
   id: string;

@@ -1,34 +1,34 @@
-import type { ISpreadsheetPickerGateway } from "~/modules/cash-flow/client/app/gateways/ISpreadsheetPickerGateway";
 import type { CashFlowSpreadsheetPickerResponseDTO } from "~/modules/cash-flow/contracts/http/cash-flow-spreadsheet";
+import type { ISpreadsheetPickerGateway } from "./ISpreadsheetPickerGateway";
 
 const PICKER_SCRIPT_URL = "https://apis.google.com/js/api.js";
 
-interface PickerResult {
+type PickerResult = {
   action: string;
   docs?: { id: string }[];
-}
+};
 
-interface PickerView {
+type PickerView = {
   setMode(mode: string): PickerView;
   setFileIds(fileIds: string): PickerView;
-}
+};
 
-interface PickerBuilder {
+type PickerBuilder = {
   setAppId(appId: string): PickerBuilder;
   setOAuthToken(accessToken: string): PickerBuilder;
   setDeveloperKey(developerKey: string): PickerBuilder;
   addView(view: PickerView): PickerBuilder;
   setCallback(callback: (result: PickerResult) => void): PickerBuilder;
   build(): { setVisible(isVisible: boolean): void };
-}
+};
 
-interface GooglePicker {
+type GooglePicker = {
   Action: { PICKED: string; CANCEL: string };
   DocsView: new (viewId: string) => PickerView;
   DocsViewMode: { LIST: string };
   PickerBuilder: new () => PickerBuilder;
   ViewId: { SPREADSHEETS: string };
-}
+};
 
 declare global {
   interface Window {

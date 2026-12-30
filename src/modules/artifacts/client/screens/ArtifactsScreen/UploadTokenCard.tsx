@@ -71,6 +71,8 @@ export function UploadTokenCard() {
     mutation: t.errorToken,
     copy: t.errorCopy,
   });
+  const isOpen =
+    isExpanded ?? (!tokenStatus?.configured || revealedConfig !== undefined);
 
   async function onUploadTokenRotate() {
     if (!tokenStatus || isSubmitting) return;
@@ -98,9 +100,6 @@ export function UploadTokenCard() {
     void loadUploadTokenStatus();
     return hideUploadToken;
   }, []);
-
-  const isOpen =
-    isExpanded ?? (!tokenStatus?.configured || revealedConfig !== undefined);
 
   return (
     <>

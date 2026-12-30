@@ -73,10 +73,10 @@ function getReducedMotionSnapshot() {
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
-const kanbanKeyboardCoordinateGetter: KeyboardCoordinateGetter = (
-  event,
-  args,
-) => {
+function kanbanKeyboardCoordinateGetter(
+  event: KeyboardEvent,
+  args: Parameters<KeyboardCoordinateGetter>[1],
+): ReturnType<KeyboardCoordinateGetter> {
   const { context } = args;
   const activeType = context.active?.data.current?.type;
   if (activeType !== "card") {
@@ -119,7 +119,7 @@ const kanbanKeyboardCoordinateGetter: KeyboardCoordinateGetter = (
     x: targetRect.left + Math.min(24, targetRect.width / 2),
     y: Math.max(minY, Math.min(activeRect.top, maxY)),
   };
-};
+}
 
 export function KanbanBoard({
   allCards,
@@ -240,62 +240,6 @@ export function KanbanBoard({
       (totalCountsByColumn.get(activeCard.columnId) ?? 0) + 1,
     );
   }
-
-  const collisionDetection: CollisionDetection = (args) => {
-    if (activeItem?.type === "column") {
-      return closestCenter({
-        ...args,
-        droppableContainers: args.droppableContainers.filter((container) =>
-          columnIdSet.has(String(container.id)),
-        ),
-      });
-    }
-    if (
-      recentlyMovedToNewContainerRef.current &&
-      lastOverIdRef.current !== undefined
-    ) {
-      return [{ id: lastOverIdRef.current }];
-    }
-    const pointerIntersections = pointerWithin(args);
-    const intersections =
-      pointerIntersections.length > 0
-        ? pointerIntersections
-        : rectIntersection(args);
-    let overId = getFirstCollision(intersections, "id") ?? undefined;
-    if (overId !== undefined) {
-      const overIdString = String(overId);
-      if (columnIdSet.has(overIdString)) {
-        const cardsInColumn = getColumnCards(displayedCards, overIdString);
-        if (cardsInColumn.length > 0) {
-          const cardIdSet = new Set(cardsInColumn.map((card) => card.id));
-          const closestCard = closestCenter({
-            ...args,
-            droppableContainers: args.droppableContainers.filter((container) =>
-              cardIdSet.has(String(container.id)),
-            ),
-          })[0];
-          if (closestCard) {
-            overId = closestCard.id;
-          }
-        }
-      }
-      lastOverIdRef.current = overId;
-      return [{ id: overId }];
-    }
-    if (lastOverIdRef.current !== undefined) {
-      return [{ id: lastOverIdRef.current }];
-    }
-    return [];
-  };
-
-  function findColumnOfItem(
-    cards: KanbanCardResponseDTO[],
-    id: string,
-  ): string | undefined {
-    if (columnIdSet.has(id)) return id;
-    return cards.find((card) => card.id === id)?.columnId;
-  }
-
   const announcements: Announcements = {
     onDragStart({ active }) {
       const id = String(active.id);
@@ -343,6 +287,63 @@ export function KanbanBoard({
       return t.dnd.cancelledDrag;
     },
   };
+
+  function collisionDetection(
+    args: Parameters<CollisionDetection>[0],
+  ): ReturnType<CollisionDetection> {
+    if (activeItem?.type === "column") {
+      return closestCenter({
+        ...args,
+        droppableContainers: args.droppableContainers.filter((container) =>
+          columnIdSet.has(String(container.id)),
+        ),
+      });
+    }
+    if (
+      recentlyMovedToNewContainerRef.current &&
+      lastOverIdRef.current !== undefined
+    ) {
+      return [{ id: lastOverIdRef.current }];
+    }
+    const pointerIntersections = pointerWithin(args);
+    const intersections =
+      pointerIntersections.length > 0
+        ? pointerIntersections
+        : rectIntersection(args);
+    let overId = getFirstCollision(intersections, "id") ?? undefined;
+    if (overId !== undefined) {
+      const overIdString = String(overId);
+      if (columnIdSet.has(overIdString)) {
+        const cardsInColumn = getColumnCards(displayedCards, overIdString);
+        if (cardsInColumn.length > 0) {
+          const cardIdSet = new Set(cardsInColumn.map((card) => card.id));
+          const closestCard = closestCenter({
+            ...args,
+            droppableContainers: args.droppableContainers.filter((container) =>
+              cardIdSet.has(String(container.id)),
+            ),
+          })[0];
+          if (closestCard) {
+            overId = closestCard.id;
+          }
+        }
+      }
+      lastOverIdRef.current = overId;
+      return [{ id: overId }];
+    }
+    if (lastOverIdRef.current !== undefined) {
+      return [{ id: lastOverIdRef.current }];
+    }
+    return [];
+  }
+
+  function findColumnOfItem(
+    cards: KanbanCardResponseDTO[],
+    id: string,
+  ): string | undefined {
+    if (columnIdSet.has(id)) return id;
+    return cards.find((card) => card.id === id)?.columnId;
+  }
 
   function onDragStart(event: DragStartEvent) {
     const type = event.active.data.current?.type;

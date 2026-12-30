@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { MonetaryValue } from "~/client/shared/components/MonetaryValue";
@@ -14,7 +14,10 @@ import {
   TodoDueUrgency,
 } from "~/modules/todos/client/parsers/TodoDueDate";
 
-type SummaryPath = "/todo" | "/bills" | "/cash-flow" | "/notes";
+type SummaryPath = Extract<
+  LinkProps["to"],
+  "/todo" | "/bills" | "/cash-flow" | "/notes"
+>;
 
 function SummaryTile({
   children,

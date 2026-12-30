@@ -1,0 +1,9 @@
+language js
+
+TsInterfaceDeclaration() as $interface where {
+  $interface <: not within TsModuleBlock(),
+  register_diagnostic(
+    span = $interface,
+    message = "Declare a shape with type, and add to one with &. Only a declaration merged into a library's own stays an interface."
+  )
+}

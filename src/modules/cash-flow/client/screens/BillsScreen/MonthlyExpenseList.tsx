@@ -45,6 +45,7 @@ export function MonthlyExpenseList({
       />
     );
   }
+
   return (
     <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0">
       {[...expenses].sort(compareBillsByUrgency).map((expense) => (

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { CreateCashFlowTransactionRequestDTO } from "~/modules/cash-flow/contracts/http/cash-flow";
-import { deleteTransaction } from "~/modules/cash-flow/contracts/tools/delete-transaction";
 import { defineTool } from "~/modules/chat/contracts/tools/tool";
 import { ToolRisk, ToolTopic } from "~/modules/chat/domain/tool-exposure";
+import { deleteTransaction } from "./delete-transaction";
 
 export const updateTransaction = defineTool({
   name: "update_transaction",

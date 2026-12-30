@@ -5,11 +5,11 @@ export const ChatCommandName = {
 } as const;
 export type ChatCommandName = ValueOf<typeof ChatCommandName>;
 
-export interface ParsedChatCommand {
+export type ParsedChatCommand = {
   raw: string;
   name: ChatCommandName;
   arguments: Record<string, string>;
-}
+};
 
 export function parseChatCommand(text: string): ParsedChatCommand | undefined {
   const raw = text.trim();

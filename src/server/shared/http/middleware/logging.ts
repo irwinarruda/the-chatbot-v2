@@ -7,13 +7,13 @@ import { createRouteTemplateMatcher } from "~/server/shared/http/utils/route-tem
 
 const matchRouteTemplate = createRouteTemplateMatcher(routes);
 
-export interface RequestLog {
+export type RequestLog = {
   failure?: unknown;
-}
+};
 
-export interface RequestLogContext {
+export type RequestLogContext = {
   requestLog: RequestLog;
-}
+};
 
 export const loggingMiddleware = createMiddleware({
   type: "request",

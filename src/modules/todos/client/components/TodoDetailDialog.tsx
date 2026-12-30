@@ -1,5 +1,5 @@
 import { Calendar, CheckCircle2, Circle, Trash2, Volume2 } from "lucide-react";
-import { type SubmitEventHandler, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import { AudioWaveform } from "~/client/shared/components/AudioWaveform";
 import { ConfirmDialog } from "~/client/shared/components/ConfirmDialog";
 import { TerminalResponsiveOverlay } from "~/client/shared/components/terminal/TerminalResponsiveOverlay";
@@ -38,8 +38,8 @@ import { TodoStatus } from "~/modules/todos/domain/todo-status";
 export function TodoDetailDialog({
   hasLoadError = false,
   initialName = "",
+  isCreate = false,
   isSubmitting,
-  mode = "edit",
   onClose,
   onDelete,
   onSave,
@@ -50,7 +50,7 @@ export function TodoDetailDialog({
   hasLoadError?: boolean;
   initialName?: string;
   isSubmitting: boolean;
-  mode?: "create" | "edit";
+  isCreate?: boolean;
   onClose: () => void;
   onDelete?: () => void;
   onSave: (input: TodoInput) => void;
@@ -59,7 +59,6 @@ export function TodoDetailDialog({
   todo?: TodoDTO;
 }) {
   const prefs = usePrefs();
-  const isCreate = mode === "create";
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -75,7 +74,7 @@ export function TodoDetailDialog({
     if (!nextOpen) onClose();
   }
 
-  const onFormSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
+  function onFormSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     onSave({
       name,
@@ -83,7 +82,7 @@ export function TodoDetailDialog({
       dueDate: toTodoDueDateRequestValue(dueDate),
       status,
     });
-  };
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -275,10 +274,8 @@ export function TodoDetailDialog({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 px-3">
-                {source.mediaUrl ? (
-                  <AudioWaveform src={source.mediaUrl} />
-                ) : null}
-                {source.transcript ? (
+                {source.mediaUrl && <AudioWaveform src={source.mediaUrl} />}
+                {source.transcript && (
                   <div>
                     <div className="mb-1 text-2xs text-muted-foreground uppercase tracking-wide">
                       {t.transcriptLabel}
@@ -287,7 +284,7 @@ export function TodoDetailDialog({
                       {source.transcript}
                     </p>
                   </div>
-                ) : null}
+                )}
               </CardContent>
             </Card>
           )}

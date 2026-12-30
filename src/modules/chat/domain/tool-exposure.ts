@@ -16,8 +16,8 @@ export const ToolRisk = {
 } as const;
 export type ToolRisk = ValueOf<typeof ToolRisk>;
 
-export interface ToolExposureDTO {
+export type ToolExposureDTO = {
   topic: ToolTopic;
   risk: ToolRisk;
   isExternalOnly?: boolean;
-}
+};

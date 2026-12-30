@@ -3,14 +3,14 @@ import { memo, useState } from "react";
 import { AudioWaveform } from "~/client/shared/components/AudioWaveform";
 import { Button } from "~/client/shared/components/ui/button";
 import {
+  parseWhatsAppMessage,
   type WhatsAppBlockNode,
   type WhatsAppInlineNode,
-  WhatsAppMessageParser,
 } from "~/modules/chat/client/parsers/WhatsAppMessageParser";
 import type { ChatMessageDTO } from "~/modules/chat/contracts/http/chat";
 import { type ChatActivityLabels, GenerationTrace } from "./ChatActivity";
 
-interface ChatMessageProps {
+type ChatMessageProps = {
   dayLabel?: string;
   message: ChatMessageDTO;
   locale: string;
@@ -23,7 +23,7 @@ interface ChatMessageProps {
   copiedLabel: string;
   copyLabel: string;
   onButtonReply: (text: string) => void;
-}
+};
 
 export const ChatMessage = memo(function ChatMessage({
   dayLabel,
@@ -227,6 +227,7 @@ function MessageContent({
       </p>
     );
   }
+
   return <FormattedChatText text={message.buttonReply ?? message.text ?? ""} />;
 }
 
@@ -269,7 +270,7 @@ function AudioTranscript({
 }
 
 function FormattedChatText({ text }: { text: string }) {
-  const { blocks } = WhatsAppMessageParser.parse(text);
+  const { blocks } = parseWhatsAppMessage(text);
   const getBlockKey = createSiblingKeyFactory();
 
   if (blocks.length === 0) {
@@ -356,6 +357,7 @@ function MessageBlock({ block }: { block: WhatsAppBlockNode }) {
 
 function InlineNodes({ nodes }: { nodes: WhatsAppInlineNode[] }) {
   const getInlineKey = createSiblingKeyFactory();
+
   return (
     <>
       {nodes.map((node) => (
@@ -457,6 +459,7 @@ function serializeInlineNode(node: WhatsAppInlineNode): string {
 
 function createSiblingKeyFactory(): (signature: string) => string {
   const seen = new Map<string, number>();
+
   return (signature: string) => {
     const count = seen.get(signature) ?? 0;
     seen.set(signature, count + 1);
