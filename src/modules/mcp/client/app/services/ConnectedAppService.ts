@@ -51,8 +51,8 @@ export const createConnectedAppService: ServiceCreator<ConnectedAppService> = (
       const { isConnectedAppRevoking } = get();
       if (isConnectedAppRevoking) return;
       const revokingSession = session;
-      set({ isConnectedAppRevoking: true, connectedAppError: undefined });
       try {
+        set({ isConnectedAppRevoking: true, connectedAppError: undefined });
         await container
           .get("IConnectedAppRepository")
           .revokeConnectedApp(clientId);

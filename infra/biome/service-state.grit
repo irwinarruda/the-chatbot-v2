@@ -7,11 +7,11 @@ or {
       message = "Take it out first, as in const { todos } = get(). Read again the same way after an await."
     )
   },
-  `set({ $fields })` as $call where {
+  or { `set({ $fields })`, `set(($_) => ({ $fields }))` } as $call where {
     $fields <: contains bubble JsPropertyObjectMember(
       name = $name,
       value = `true`
-    ) where { $name <: r"is(?:[A-Z][a-z]+ing(?:[A-Z].*)?|.*(?:Loading|Busy))" },
+    ) where { $name <: r"is(?:[A-Z][A-Za-z]*ing(?:[A-Z].*)?|.*(?:Loading|Busy))" },
     not $call <: within JsTryFinallyStatement(),
     register_diagnostic(
       span = $call,

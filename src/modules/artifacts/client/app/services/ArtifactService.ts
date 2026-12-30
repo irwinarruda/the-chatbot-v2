@@ -198,8 +198,8 @@ async function _submitUploadToken(
   const { isUploadTokenSubmitting } = get();
   if (isUploadTokenSubmitting) return;
   requests.token += 1;
-  set({ isUploadTokenSubmitting: true, uploadTokenError: undefined });
   try {
+    set({ isUploadTokenSubmitting: true, uploadTokenError: undefined });
     await send();
   } catch (error) {
     set({
@@ -218,8 +218,8 @@ async function _submitArtifact(
 ) {
   const { isArtifactSubmitting } = get();
   if (isArtifactSubmitting) return;
-  set({ isArtifactSubmitting: true, artifactError: undefined });
   try {
+    set({ isArtifactSubmitting: true, artifactError: undefined });
     await send();
     const { isArtifactsLoading, loadArtifacts } = get();
     if (isArtifactsLoading) void loadArtifacts();

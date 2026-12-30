@@ -267,8 +267,8 @@ async function _submit<T>(
   const requestGeneration = requests.generation;
   const previousListRequest = requests.list;
   const requestView = requests.view;
-  set({ isTodoSubmitting: true, todoError: undefined });
   try {
+    set({ isTodoSubmitting: true, todoError: undefined });
     const result = await send();
     if (requestGeneration !== requests.generation) return undefined;
     show(result, _reconcileTodos(set, get, requests, previousListRequest));
@@ -363,11 +363,11 @@ async function _refreshTodos(
 ) {
   const request = ++requests.list;
   requests.isListStale = true;
-  set({
-    isTodoBootstrapping: true,
-    todoError: undefined,
-  });
   try {
+    set({
+      isTodoBootstrapping: true,
+      todoError: undefined,
+    });
     let todos: TodoDTO[];
     let includedChanges: number;
     do {

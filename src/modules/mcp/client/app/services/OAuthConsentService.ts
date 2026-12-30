@@ -62,8 +62,8 @@ export const createOAuthConsentService: ServiceCreator<OAuthConsentService> = (
       const { isConsentDeciding, consentRedirectUrl } = get();
       if (isConsentDeciding || consentRedirectUrl) return;
       const request = generation;
-      set({ isConsentDeciding: true, consentError: undefined });
       try {
+        set({ isConsentDeciding: true, consentError: undefined });
         const { redirectUrl } = await container
           .get("IOAuthConsentRepository")
           .decide(authorizationQuery, decision);
@@ -71,12 +71,14 @@ export const createOAuthConsentService: ServiceCreator<OAuthConsentService> = (
         if (!_isWebUrl(redirectUrl)) throw new Error("Unsafe redirect");
         set({ consentRedirectUrl: redirectUrl });
       } catch (error) {
-        if (request === generation) {
+        if (request === generation)
           set({
             consentError: clientError(error, OAuthConsentErrorCode.Deciding),
-            isConsentDeciding: false,
           });
-        }
+      } finally {
+        const { consentRedirectUrl } = get();
+        if (request === generation && !consentRedirectUrl)
+          set({ isConsentDeciding: false });
       }
     },
     resetConsent() {

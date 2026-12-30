@@ -185,6 +185,16 @@ const Bad: Fixture[] = [
     "export const createA: ServiceCreator<A> = (set) => ({\n  async load() {\n    set({ isTodosLoading: true });\n    await read();\n    set({ isTodosLoading: false });\n  },\n});",
   ],
   [
+    "Set it inside a try whose finally",
+    `${TodoApp}/services/PrefixedFlagService.ts`,
+    "export const createA: ServiceCreator<A> = (set) => ({\n  submit() {\n    set({ isTodoSubmitting: true });\n  },\n});",
+  ],
+  [
+    "Set it inside a try whose finally",
+    `${TodoApp}/services/UpdaterFlagService.ts`,
+    "export const createA: ServiceCreator<A> = (set) => ({\n  submit() {\n    set((state) => ({ todos: state.todos, isTodoSubmitting: true }));\n  },\n});",
+  ],
+  [
     "A private helper of a service starts with _",
     `${TodoApp}/services/HelperNameService.ts`,
     "function submit() {}\nexport function run() { submit(); }",

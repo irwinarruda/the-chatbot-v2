@@ -112,11 +112,11 @@ export const createMonthlyExpenseService: ServiceCreator<
       if (isMonthlyExpenseSubmitting) return false;
       const requestGeneration = requests.generation;
       const requestView = requests.view;
-      set({
-        isMonthlyExpenseSubmitting: true,
-        monthlyExpenseError: undefined,
-      });
       try {
+        set({
+          isMonthlyExpenseSubmitting: true,
+          monthlyExpenseError: undefined,
+        });
         const monthlyExpenseRepository = container.get(
           "IMonthlyExpenseRepository",
         );
@@ -202,8 +202,8 @@ async function _saveMonthlyExpense(
   const requestGeneration = requests.generation;
   const previousListRequest = requests.list;
   const requestView = requests.view;
-  set({ isMonthlyExpenseSubmitting: true, monthlyExpenseError: undefined });
   try {
+    set({ isMonthlyExpenseSubmitting: true, monthlyExpenseError: undefined });
     const expense = await send(
       container.get("IMonthlyExpenseRepository"),
       monthlyExpenseMonth || undefined,
@@ -273,12 +273,12 @@ async function _refreshMonthlyExpenses(
   month?: string,
 ) {
   const request = ++requests.list;
-  set({
-    isMonthlyExpenseBootstrapping: true,
-    isMonthlyExpenseStale: true,
-    monthlyExpenseError: undefined,
-  });
   try {
+    set({
+      isMonthlyExpenseBootstrapping: true,
+      isMonthlyExpenseStale: true,
+      monthlyExpenseError: undefined,
+    });
     const result = await container.get("IMonthlyExpenseRepository").list(month);
     if (request !== requests.list) return;
     set({

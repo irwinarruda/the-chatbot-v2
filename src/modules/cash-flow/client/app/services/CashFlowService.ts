@@ -89,12 +89,12 @@ export const createCashFlowService: ServiceCreator<CashFlowService> = (
     },
     async bootstrapCashFlow() {
       const request = ++requests.list;
-      set({
-        isCashFlowBootstrapping: true,
-        isCashFlowStale: true,
-        cashFlowError: undefined,
-      });
       try {
+        set({
+          isCashFlowBootstrapping: true,
+          isCashFlowStale: true,
+          cashFlowError: undefined,
+        });
         const dashboard = await container.get("ICashFlowRepository").load();
         if (request === requests.list)
           set({ cashFlowDashboard: dashboard, isCashFlowStale: false });
@@ -180,8 +180,8 @@ export const createCashFlowService: ServiceCreator<CashFlowService> = (
       const { isCashFlowSubmitting } = get();
       if (isCashFlowSubmitting) return false;
       const request = requests.generation;
-      set({ isCashFlowSubmitting: true, cashFlowError: undefined });
       try {
+        set({ isCashFlowSubmitting: true, cashFlowError: undefined });
         const repository = container.get("ICashFlowRepository");
         const picker = await repository.getSpreadsheetPicker();
         const url = await container
@@ -222,12 +222,12 @@ async function _mutateCashFlow(
   if (isCashFlowSubmitting) return false;
   const request = requests.generation;
   requests.list += 1;
-  set({
-    isCashFlowBootstrapping: false,
-    isCashFlowSubmitting: true,
-    cashFlowError: undefined,
-  });
   try {
+    set({
+      isCashFlowBootstrapping: false,
+      isCashFlowSubmitting: true,
+      cashFlowError: undefined,
+    });
     await send(container.get("ICashFlowRepository"));
     if (request !== requests.generation) return false;
     if (show) show();

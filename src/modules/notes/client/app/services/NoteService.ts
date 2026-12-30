@@ -211,8 +211,8 @@ export const createNoteService: ServiceCreator<NoteService> = (set, get) => {
       const { isNoteRefining } = get();
       if (!instruction.trim() || isNoteRefining) return undefined;
       const request = ++requests.refine;
-      set({ isNoteRefining: true, noteError: undefined });
       try {
+        set({ isNoteRefining: true, noteError: undefined });
         const result = await container
           .get("INoteRepository")
           .refineNote({ markdown, instruction });
@@ -245,8 +245,8 @@ async function _submit<T>(
   const requestGeneration = requests.generation;
   const previousListRequest = requests.list;
   const requestView = requests.view;
-  set({ isNoteSubmitting: true, noteError: undefined });
   try {
+    set({ isNoteSubmitting: true, noteError: undefined });
     const result = await send();
     if (requestGeneration !== requests.generation) return undefined;
     show(result, _reconcileNotes(set, get, requests, previousListRequest));
@@ -265,8 +265,8 @@ async function _submit<T>(
 async function _refreshNotes(set: SetOwn<NoteService>, requests: NoteRequests) {
   const request = ++requests.list;
   requests.listError = undefined;
-  set({ isNoteBootstrapping: true, noteError: undefined });
   try {
+    set({ isNoteBootstrapping: true, noteError: undefined });
     let notes: NoteSummaryResponseDTO[];
     let includedChanges: number;
     do {

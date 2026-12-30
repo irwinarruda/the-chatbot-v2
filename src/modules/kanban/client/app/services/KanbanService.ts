@@ -158,12 +158,12 @@ export const createKanbanService: ServiceCreator<KanbanService> = (
     async bootstrapKanban() {
       const request = ++sync.bootstrap;
       const requestGeneration = sync.generation;
-      set({
-        isKanbanBootstrapping: true,
-        isKanbanStale: true,
-        kanbanError: undefined,
-      });
       try {
+        set({
+          isKanbanBootstrapping: true,
+          isKanbanStale: true,
+          kanbanError: undefined,
+        });
         let board: KanbanBoardResponseDTO;
         let settledQueue: Promise<unknown>;
         do {
@@ -416,26 +416,28 @@ async function _mutateBoard<T>(
 ): Promise<T | undefined> {
   const requestGeneration = sync.generation;
   sync.pendingSubmissions += 1;
-  set({ isKanbanSubmitting: true, kanbanError: undefined });
-  return _enqueueMutation(sync, async () => {
-    if (requestGeneration !== sync.generation) return undefined;
-    try {
-      const answer = await send(container.get("IKanbanRepository"));
+  try {
+    set({ isKanbanSubmitting: true, kanbanError: undefined });
+    return await _enqueueMutation(sync, async () => {
       if (requestGeneration !== sync.generation) return undefined;
-      await show(answer);
-      return answer;
-    } catch (error) {
-      if (requestGeneration !== sync.generation) return undefined;
-      if (onFailure) onFailure(error);
-      set({ kanbanError: clientError(error, errorCode) });
-      return undefined;
-    } finally {
-      if (requestGeneration === sync.generation) {
-        sync.pendingSubmissions = Math.max(0, sync.pendingSubmissions - 1);
-        if (sync.pendingSubmissions === 0) set({ isKanbanSubmitting: false });
+      try {
+        const answer = await send(container.get("IKanbanRepository"));
+        if (requestGeneration !== sync.generation) return undefined;
+        await show(answer);
+        return answer;
+      } catch (error) {
+        if (requestGeneration !== sync.generation) return undefined;
+        if (onFailure) onFailure(error);
+        set({ kanbanError: clientError(error, errorCode) });
+        return undefined;
       }
+    });
+  } finally {
+    if (requestGeneration === sync.generation) {
+      sync.pendingSubmissions = Math.max(0, sync.pendingSubmissions - 1);
+      if (sync.pendingSubmissions === 0) set({ isKanbanSubmitting: false });
     }
-  });
+  }
 }
 
 function _enqueueMutation<T>(

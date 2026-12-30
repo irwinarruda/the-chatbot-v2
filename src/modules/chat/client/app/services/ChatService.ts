@@ -127,8 +127,8 @@ export const createChatService: ServiceCreator<ChatService> = (set, get) => {
       const { isChatSubmitting } = get();
       if (isChatSubmitting) return "ok";
       const request = ++requests.generation;
-      set({ isChatBootstrapping: true, chatError: undefined });
       try {
+        set({ isChatBootstrapping: true, chatError: undefined });
         const { bootstrapSession } = get();
         const result = await bootstrapSession();
         if (result === "not_registered") return result;
@@ -314,17 +314,17 @@ async function _submitMessage(
     userType: "user",
     createdAt: new Date().toISOString(),
   };
-  set((state) => ({
-    chatMessages: [...state.chatMessages, optimistic],
-    chatResponseProgress: undefined,
-    chatError: undefined,
-    isChatSubmitting: true,
-  }));
   const progressBatcher = createChatProgressBatcher((chatResponseProgress) => {
     if (request === requests.generation) set({ chatResponseProgress });
   });
   requests.progressBatchers.add(progressBatcher);
   try {
+    set((state) => ({
+      chatMessages: [...state.chatMessages, optimistic],
+      chatResponseProgress: undefined,
+      chatError: undefined,
+      isChatSubmitting: true,
+    }));
     const deadline = Date.now() + answerDeadlineMs;
     let chat = await _sendMessage(
       get,

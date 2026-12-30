@@ -796,7 +796,7 @@
         "src/**",
         "tests/**",
         "infra/**/*.ts",
-        "!src/{global.d,routeTree.gen}.ts"
+        "!src/routeTree.gen.ts"
       ]
     },
     {

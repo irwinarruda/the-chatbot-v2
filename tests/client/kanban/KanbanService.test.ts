@@ -116,6 +116,29 @@ describe("KanbanService", () => {
     expect(store.getState().isKanbanBootstrapping).toBe(false);
   });
 
+  test("stays submitting while a change waits behind a card move", async () => {
+    const move = createDeferred<KanbanCardPositionResponseDTO[]>();
+    const rename = createDeferred<KanbanColumnResponseDTO>();
+    const repo = createFakeRepository();
+    repo.moveCard.mockReturnValueOnce(move.promise);
+    repo.renameColumn.mockReturnValueOnce(rename.promise);
+    container.register("IKanbanRepository", repo);
+    const store = createServiceStore(createKanbanService);
+    await store.getState().bootstrapKanban();
+
+    const moving = store.getState().moveKanbanCard(cardOne.id, colB.id, 0);
+    const renaming = store.getState().renameKanbanColumn(colA.id, "Later");
+    expect(store.getState().isKanbanSubmitting).toBe(true);
+
+    move.resolve([]);
+    await moving;
+    expect(store.getState().isKanbanSubmitting).toBe(true);
+
+    rename.resolve({ ...colA, name: "Later" });
+    await renaming;
+    expect(store.getState().isKanbanSubmitting).toBe(false);
+  });
+
   test("preserves kanbanColumns array reference when unrelated state updates", async () => {
     const repo = createFakeRepository();
     container.register("IKanbanRepository", repo);
