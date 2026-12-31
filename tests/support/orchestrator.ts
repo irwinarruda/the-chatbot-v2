@@ -94,6 +94,7 @@ export class Orquestrator {
 
   constructor() {
     this.config = loadConfig(process.env);
+    this.config.database = workerDatabase(this.config.database);
     this.database = new Database(this.config.database.connectionString, {
       onnotice: () => {},
     });
@@ -153,6 +154,21 @@ export class Orquestrator {
     this.aiToolService = this.server.services.tools;
     this.mcpService = this.server.services.mcp;
     this.mcpOAuthService = this.server.services.mcpOAuth;
+  }
+
+  async createDatabase(): Promise<void> {
+    const configured = loadConfig(process.env).database;
+    if (this.databaseConfig.name === configured.name) return;
+    const database = new Database(configured.connectionString);
+    const existing = await database.sql`
+      SELECT 1 FROM pg_database WHERE datname = ${this.databaseConfig.name}
+    `;
+    if (existing.length === 0) {
+      await database.sql`
+        CREATE DATABASE ${database.sql(this.databaseConfig.name)}
+      `;
+    }
+    await database.close();
   }
 
   async wipeDatabase(): Promise<void> {
@@ -335,10 +351,22 @@ type TestDbMessage = {
   created_at: Date;
 };
 
+// Test files run in parallel, so each worker wipes a database of its own. The
+// first one uses the configured database.
+function workerDatabase(configured: DatabaseConfig): DatabaseConfig {
+  const worker = process.env.VITEST_POOL_ID ?? "1";
+  if (worker === "1") return configured;
+  const name = `${configured.name}_${worker}`;
+  const url = new URL(configured.connectionString);
+  url.pathname = `/${name}`;
+  return { connectionString: url.toString(), name };
+}
+
 export let orquestrator: Orquestrator;
 
 beforeAll(async () => {
   orquestrator = new Orquestrator();
+  await orquestrator.createDatabase();
   await orquestrator.rebuildDatabase();
 });
 
