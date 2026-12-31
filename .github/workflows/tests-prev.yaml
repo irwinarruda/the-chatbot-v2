@@ -1,13 +1,24 @@
 on:
   push:
     branches: [main]
+  # Only a change to how the suite uses the database needs the preview database
+  # before it is merged.
+  pull_request:
+    paths:
+      - .github/workflows/tests-prev.yaml
+      - tests/support/orchestrator.ts
+      - vitest.config.ts
 
+# Every run wipes the same databases, so only one runs at a time. A pull request
+# waits for main instead of cancelling it.
 concurrency:
   group: tests-prev
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   run-prev-tests:
+    # A fork cannot read the preview secret.
+    if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

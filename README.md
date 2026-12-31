@@ -176,7 +176,7 @@ Keep real credentials in the ignored mode-specific files. Never add production s
 | `bun run dev` | Start the development server on port 3000. |
 | `bun run dev:local` | Start the app, local PostgreSQL, seeded access, and ngrok. |
 | `bun run build` | Build the production application. |
-| `bun run test` | Prepare test PostgreSQL and run the serial Node test suite. |
+| `bun run test` | Prepare test PostgreSQL and run the Node test suite. |
 | `bun run test:ui` | Run the separate jsdom React UI suite. |
 | `bun run typecheck` | Run TypeScript without emitting files. |
 | `bun run check` | Run Biome formatting and lint checks. |
@@ -220,7 +220,7 @@ Then log in: create an upload token on the Artifacts page, press the copy button
 
 ## Testing
 
-- The main Vitest suite runs serially, with a 60-second timeout, against a real PostgreSQL test database the project scripts prepare.
+- The main Vitest suite runs its files in parallel, with a 60-second timeout, against a real PostgreSQL the project scripts prepare. Each worker has a database of its own.
 - Entity, DTO and provider-independent service tests stay deterministic and free of infrastructure where they can.
 - PostgreSQL integration tests own database, migration, transaction, hydration and concurrency behavior.
 - UI tests run separately under jsdom with `bun run test:ui`.

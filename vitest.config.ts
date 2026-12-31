@@ -17,7 +17,9 @@ export default defineConfig(({ mode = "test" }) => {
       globals: true,
       environment: "node",
       include: ["tests/**/*.test.ts"],
-      fileParallelism: false,
+      // Database tests mostly wait on the network, so this does not follow the
+      // number of cores.
+      maxWorkers: 8,
       server: { deps: { inline: [/@tanstack\/(react-start|start-)/] } },
       hookTimeout: 60_000,
       testTimeout: 60_000,
